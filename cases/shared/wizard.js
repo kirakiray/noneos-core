@@ -137,10 +137,6 @@ export function createCodeHistory(element) {
         ].join("\n");
       });
     element.ele.value = parts.join("\n\n---\n\n");
-    setTimeout(() => {
-      const scroller = element.ele.closest(".case-code");
-      if (scroller) scroller.scrollTop = scroller.scrollHeight;
-    }, 80);
   }
 
   return {

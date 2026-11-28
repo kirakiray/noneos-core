@@ -351,7 +351,6 @@ a {
 
 .case-code-panel .case-code {
   min-height: 320px;
-  max-height: 500px;
   padding: 6px 18px 18px;
 }
 
@@ -395,8 +394,7 @@ a {
 }
 
 .case-code {
-  max-height: 360px;
-  overflow: auto;
+  overflow: visible;
   padding: 8px 14px 14px;
   font-size: 0.78rem;
 }
