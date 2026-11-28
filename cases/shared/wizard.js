@@ -38,11 +38,23 @@ export function createCaseWizard({
     busy = true;
     render();
     try {
-      if (onLeave) await onLeave(current, index);
-      const previous = current;
-      current = index;
-      render();
-      if (onEnter) await onEnter(index, previous);
+      if (index > current) {
+        // 向前跳转时逐步执行中间步骤，保证连接、写入等前置状态不会缺失
+        while (current < index) {
+          const previous = current;
+          const next = current + 1;
+          if (onLeave) await onLeave(previous, next);
+          current = next;
+          render();
+          if (onEnter) await onEnter(next, previous);
+        }
+      } else {
+        if (onLeave) await onLeave(current, index);
+        const previous = current;
+        current = index;
+        render();
+        if (onEnter) await onEnter(index, previous);
+      }
     } finally {
       busy = false;
       render();
@@ -92,7 +104,7 @@ export function createCaseWizard({
     const button = event.target.closest("[data-step]");
     if (!button) return;
     const index = Number(button.dataset.step);
-    if (index < current) go(index);
+    if (index !== current) go(index);
   });
 
   prev.on("click", () => go(current - 1));
