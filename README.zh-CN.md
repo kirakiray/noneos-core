@@ -88,6 +88,7 @@ scripts/              # 构建、签名、打包工具
 
 ### Peer 用户互联(`nos/peer/`)
 - `PeerNode` — 业务入口：本地身份、一条 Relay 连接、远端 `Peer` 句柄、服务发现与生命周期
+- `PeerCard` — 随身份保存、连接后自动交换的公开资料卡片
 - `PeerSession` — 与传输无关的可靠性：序号、累计 ACK、重传、乱序缓冲与去重
 - `RelayMux` — 一条 WebSocket 复用多个 peer；SharedWorker 持有连接并广播到标签页
 - 可选 WebRTC — leader 标签页持有 `RTCPeerConnection`；SharedWorker 代理帧，失败自动回退中继

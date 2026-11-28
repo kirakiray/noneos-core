@@ -12,6 +12,7 @@
  */
 import { getStorage } from "../storage/main.js";
 import { DEFAULT_ACCOUNT, normalizeAccount } from "./accounts.js";
+import { PeerCard } from "./card.js";
 import {
   createIdentity,
   identityFromKeys,
@@ -24,6 +25,11 @@ const LEGACY_IDENTITY_KEY = "identity";
 const store = getStorage(STORAGE_ID);
 
 const keyFor = (account) => `${ACCOUNT_PREFIX}${account}`;
+
+const serializeIdentity = (identity) => ({
+  ...identityToJSON(identity),
+  card: identity.card?.toJSON?.() ?? identity.card,
+});
 
 export const loadIdentity = async (account = DEFAULT_ACCOUNT) => {
   const name = normalizeAccount(account);
@@ -40,7 +46,9 @@ export const loadIdentity = async (account = DEFAULT_ACCOUNT) => {
   }
 
   if (!saved?.publicKey || !saved?.privateKey) return null;
-  return identityFromKeys(saved);
+  const identity = await identityFromKeys(saved);
+  identity.card = PeerCard.from(saved.card);
+  return identity;
 };
 
 export const loadOrCreateIdentity = async (account = DEFAULT_ACCOUNT) => {
@@ -49,13 +57,14 @@ export const loadOrCreateIdentity = async (account = DEFAULT_ACCOUNT) => {
   if (existing) return existing;
 
   const identity = await createIdentity();
-  await store.setItem(keyFor(name), identityToJSON(identity));
+  identity.card = PeerCard.createDefault(name);
+  await store.setItem(keyFor(name), serializeIdentity(identity));
   return identity;
 };
 
 export const saveIdentity = async (identity, account = DEFAULT_ACCOUNT) => {
   const name = normalizeAccount(account);
-  await store.setItem(keyFor(name), identityToJSON(identity));
+  await store.setItem(keyFor(name), serializeIdentity(identity));
 };
 
 export const clearIdentity = async (account = DEFAULT_ACCOUNT) => {

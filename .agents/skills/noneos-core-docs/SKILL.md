@@ -58,7 +58,7 @@ const work = await PeerIdentity.loadOrCreate("work");    // 同一域名下的�
 console.log(identity.id); // sha256(publicKey)
 ```
 
-`PeerIdentity` 负责密钥与签名。`loadOrCreate(account)` 按账号名加载，没有才创建；省略账号名使用 `default`。同一域名可保存多个账号。`PeerNode.connect()` 省略 `identity` 时由 SharedWorker 按 `account` 加载/生成并持久化到 `nos/storage`，页面侧只拿到公钥。
+`PeerIdentity` 负责密钥与签名。`loadOrCreate(account)` 按账号名加载，没有才创建；省略账号名使用 `default`。同一域名可保存多个账号。`PeerNode.connect()` 省略 `identity` 时由 SharedWorker 按 `account` 加载/生成并持久化到 `nos/storage`，页面侧只拿到公钥。身份自带公开卡片：`identity.updateCard({ name, bio })`，PeerSession 建立后自动交换，`peer.card` 读取对方卡片。
 
 ### 推荐入口：PeerNode
 

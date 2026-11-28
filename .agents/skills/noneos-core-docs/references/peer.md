@@ -35,6 +35,20 @@ const signature = await local.sign("message");
 
 身份按账号名保存在 `nos/storage` 的 `nos-peer-identity` 空间：`loadOrCreate()` 使用 `default`，`loadOrCreate("work")` 使用 `work`。有则复用，没有才创建；旧版本的默认身份会自动迁移，私钥只在本机。
 
+### 身份卡片
+
+```js
+await identity.updateCard({
+  name: "林墨",
+  bio: "正在用 NoneOS Core 做一个去中心化应用。",
+});
+console.log(identity.card.toJSON());
+```
+
+- `identity.card`：`PeerCard`，包含 `name` / `bio` / `avatar` / `updatedAt`
+- `identity.updateCard(patch)`：更新并持久化
+- 卡片是公开资料，不包含私钥；PeerSession 建立后（通常首次发送消息时）自动交换
+
 ## PeerNode（应用推荐入口）
 
 `PeerNode` 表示“我”：持有身份、一条 Relay 连接、所有远端 `Peer` 和服务发现。
@@ -58,6 +72,9 @@ const bob = node.peer(remoteUserId); // 同一 userId 返回同一 Peer
 
 bob.on("message", (message) => console.log(message.text));
 bob.on("state", ({ state, previous }) => console.log(previous, "->", state));
+bob.on("card", (card) => console.log("card:", card.name)); // 自动交换的公开卡片
+
+console.log(bob.card);
 
 await bob.sendText("hello");
 await bob.sendJson({ type: "ping" });
@@ -71,7 +88,8 @@ const peers = await node.services.find("chat-v1");
 - `account` 省略时为 `"default"`；同一页面多个账号时 `PeerNode` 会自动使用不同的 SharedWorker 名称。
 - 手动传入 `identity` 时也要传对应的 `account`，避免身份和 SharedWorker 账号标签不一致。
 - `Peer.state`：`idle` → `connecting` → `open` → `closed`。
-- `PeerNode` 事件：`peer` / `message` / `state` / `error` / `close`；`Peer` 事件：`message` / `state` / `error`。
+- `PeerNode` 事件：`peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 事件：`message` / `card` / `state` / `error`。
+- `node.card` / `node.updateCard(patch)` 管理本机卡片；`peer.card` 是远端卡片，连接建立后自动同步。
 - 需要手动控制共享范围时再传 `name`；普通多账号场景直接传 `account` 即可。
 - `node.close()` 会关闭所有 Peer 和底层 Hub。
 

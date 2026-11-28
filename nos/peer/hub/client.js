@@ -6,6 +6,7 @@
  */
 import { toBytes } from "../bytes.js";
 import { normalizeAccount } from "../accounts.js";
+import { PeerCard } from "../card.js";
 import { RtcLeader } from "../rtc/leader.js";
 
 export class PeerHubClient {
@@ -19,6 +20,8 @@ export class PeerHubClient {
   #userId = null;
   #publicKey = null;
   #account = null;
+  #card = null;
+  #cardHandler = null;
   #leader = null;
 
   constructor({ url = "/nos/peer/hub/shared-worker.js", name = "noneos-peer" } = {}) {
@@ -49,6 +52,14 @@ export class PeerHubClient {
     };
   }
 
+  /** 订阅远端用户卡片。 */
+  onCard(handler) {
+    this.#cardHandler = handler;
+    return () => {
+      if (this.#cardHandler === handler) this.#cardHandler = null;
+    };
+  }
+
   request(type, payload = {}) {
     if (this.#closed) return Promise.reject(new Error("hub client is closed"));
     const id = this.#requestId++;
@@ -70,6 +81,10 @@ export class PeerHubClient {
     return this.#account;
   }
 
+  get card() {
+    return this.#card;
+  }
+
   async connect({ url, identity, account } = {}) {
     if (identity && (!identity.publicKey || !identity.privateKey)) {
       throw new TypeError("identity must include publicKey and privateKey");
@@ -78,6 +93,7 @@ export class PeerHubClient {
     if (identity) {
       this.#userId = identity.userId;
       this.#publicKey = identity.publicKey;
+      this.#card = PeerCard.from(identity.card);
     }
     const info = await this.request("connect", {
       url,
@@ -87,6 +103,7 @@ export class PeerHubClient {
             userId: identity.userId,
             publicKey: identity.publicKey,
             privateKey: identity.privateKey,
+            card: identity.card?.toJSON?.() ?? identity.card,
           }
         : undefined,
     });
@@ -94,12 +111,20 @@ export class PeerHubClient {
       this.#userId = info.userId;
       this.#publicKey = info.publicKey ?? this.#publicKey;
       this.#account = normalizeAccount(info.account ?? this.#account);
+      if (info.card) this.#card = PeerCard.from(info.card);
     }
     return this;
   }
 
   send(peerId, data, { reliable = true } = {}) {
     return this.request("send", { peerId, data: toBytes(data), reliable });
+  }
+
+  setCard(card) {
+    return this.request("set-card", { card }).then((result) => {
+      this.#card = PeerCard.from(result ?? card);
+      return this.#card;
+    });
   }
 
   registerServices(appIds) {
@@ -158,6 +183,14 @@ export class PeerHubClient {
       return;
     }
 
+    if (message.type === "card") {
+      this.#cardHandler?.({
+        peerId: message.peerId,
+        card: PeerCard.from(message.card),
+      });
+      return;
+    }
+
     if (message.type === "peer-open") {
       this.#peerHandler?.({ peerId: message.peerId, state: "open" });
       return;
@@ -183,6 +216,7 @@ export class PeerHubClient {
       if (message.userId) this.#userId = message.userId;
       if (message.publicKey) this.#publicKey = message.publicKey;
       if (message.account) this.#account = normalizeAccount(message.account);
+      if (message.card) this.#card = PeerCard.from(message.card);
       const pending = this.#pending.get(message.id);
       if (pending) {
         this.#pending.delete(message.id);
@@ -190,6 +224,7 @@ export class PeerHubClient {
           userId: message.userId,
           publicKey: message.publicKey,
           account: this.#account,
+          card: this.#card?.toJSON(),
         });
       }
       return;

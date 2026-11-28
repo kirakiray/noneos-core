@@ -9,15 +9,20 @@
  *   hub -> tab: { type: "sent", id, result } | { type: "send-error", id, message }
  *   hub -> tab: { type: "message", peerId, seq, payload }
  *   hub -> tab: { type: "peer-open", peerId } | { type: "peer-close", peerId, reason }
+ *   hub -> tab: { type: "card", peerId, card }
+ *   tab -> hub: { type: "set-card", id, card }
  */
 import { PeerSession } from "../session.js";
 import { toBytes } from "../bytes.js";
 import { RtcProxyLink } from "./rtc-proxy-link.js";
 import { createCodec } from "../e2ee.js";
 import { lookupService, registerServices } from "../services.js";
+import { PeerCard } from "../card.js";
+import { normalizeAccount } from "../accounts.js";
 
 const APP = 0;
 const CONTROL = 1;
+const CARD = 2;
 
 export class PeerHub {
   #mux;
@@ -29,17 +34,29 @@ export class PeerHub {
   #rtcRequested = new Set();
   #portMeta = new Map();
   #identity = null;
+  #account;
   #transport = null;
   #resolvePublicKey = null;
   #codecs = new Map();
   #unbindLink;
   #closed = false;
 
-  constructor({ mux, transport = null, identity = null, resolvePublicKey = null, sessionOptions = {} } = {}) {
+  constructor({
+    mux,
+    transport = null,
+    identity = null,
+    account = "default",
+    resolvePublicKey = null,
+    sessionOptions = {},
+  } = {}) {
     if (!mux) throw new TypeError("PeerHub requires a mux");
     this.#mux = mux;
     this.#transport = transport;
     this.#identity = identity;
+    this.#account = normalizeAccount(account);
+    if (this.#identity) {
+      this.#identity.card = PeerCard.from(this.#identity.card);
+    }
     this.#resolvePublicKey = resolvePublicKey;
     this.#sessionOptions = sessionOptions;
     this.#unbindLink = mux.onLink((link) => this.#ensureSession(link.remoteId, link));
@@ -59,8 +76,29 @@ export class PeerHub {
     return lookupService({ transport: this.#transport, appId });
   }
 
+  async setCard(card) {
+    if (!this.#identity) throw new Error("PeerHub has no identity");
+    this.#identity.card = PeerCard.from(card);
+    try {
+      const { saveIdentity } = await import("../identity-store.js");
+      await saveIdentity(this.#identity, this.#account);
+    } catch (err) {
+      console.warn("[PeerHub] persist card failed:", err);
+    }
+    for (const peerId of this.#sessions.keys()) {
+      this.#sendCard(peerId).catch((err) => {
+        console.warn("[PeerHub] send card failed:", err);
+      });
+    }
+    return this.#identity.card.toJSON();
+  }
+
   get sessionCount() {
     return this.#sessions.size;
+  }
+
+  get card() {
+    return this.#identity?.card?.toJSON?.() ?? this.#identity?.card ?? null;
   }
 
   registerPort(port) {
@@ -128,6 +166,9 @@ export class PeerHub {
     this.#sessions.set(peerId, session);
     this.#broadcast({ type: "peer-open", peerId });
     this.#requestRtc(peerId);
+    this.#sendCard(peerId).catch((err) => {
+      console.warn("[PeerHub] send card failed:", err);
+    });
     return session;
   }
 
@@ -139,13 +180,23 @@ export class PeerHub {
     return out;
   }
 
-  async #sendControl(peerId, signal) {
+  async #sendFramed(peerId, type, value) {
     const session = this.#ensureSession(peerId);
-    const json = new TextEncoder().encode(JSON.stringify(signal));
+    const json = new TextEncoder().encode(JSON.stringify(value));
     const payload = new Uint8Array(json.byteLength + 1);
-    payload[0] = CONTROL;
+    payload[0] = type;
     payload.set(json, 1);
     return session.send(await this.#encode(peerId, payload));
+  }
+
+  async #sendControl(peerId, signal) {
+    return this.#sendFramed(peerId, CONTROL, signal);
+  }
+
+  async #sendCard(peerId) {
+    const card = this.#identity?.card;
+    if (!card) return;
+    return this.#sendFramed(peerId, CARD, card.toJSON?.() ?? card);
   }
 
   async #getCodec(peerId) {
@@ -235,6 +286,15 @@ export class PeerHub {
       }
       return;
     }
+    if (decoded[0] === CARD) {
+      try {
+        const card = JSON.parse(new TextDecoder().decode(decoded.subarray(1)));
+        this.#broadcast({ type: "card", peerId, card });
+      } catch (err) {
+        console.warn("[PeerHub] invalid card message:", err);
+      }
+      return;
+    }
     this.#broadcast({
       type: "message",
       peerId,
@@ -297,6 +357,21 @@ export class PeerHub {
             error: err?.message || String(err),
           }),
         );
+      return;
+    }
+
+    if (message.type === "set-card") {
+      this.setCard(message.card)
+        .then((result) => {
+          port.postMessage({ type: "response", id: message.id, result });
+        })
+        .catch((err) => {
+          port.postMessage({
+            type: "response",
+            id: message.id,
+            error: err?.message || String(err),
+          });
+        });
       return;
     }
 

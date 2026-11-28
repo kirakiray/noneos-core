@@ -30,8 +30,8 @@
         <h1>创建一个用户， 然后慢慢完善资料</h1>
         <p>
           NoneOS Core 5.0 的身份是一对 ECDSA P-256 密钥，<code>userId</code>
-          由公钥哈希得到。用户名、简介这些资料属于应用数据，由应用自己保存和更新——
-          这正是本案例要演示的分层。
+          由公钥哈希得到。用户名、简介这些卡片信息直接挂在
+          <code>PeerIdentity</code> 上保存和更新，不需要应用再手写一套存储逻辑。
         </p>
         <div class="case-tags">
           <span class="case-tag">ECDSA P-256</span>
@@ -95,8 +95,8 @@
               <div class="case-copy">
                 <p>
                   身份只负责“你是谁”，资料负责“别人怎么认识你”。
-                  这里用一个应用层的 <code>UserProfileStore</code> 封装 key、
-                  时间戳和合并逻辑，再把昵称与简介写入以 userId 为键的存储空间。
+                  这里直接更新 <code>identity.card</code>，由身份层负责保存；
+                  不再需要应用自己维护存储 key 和时间戳。
                 </p>
               </div>
               <div class="case-field">
@@ -121,8 +121,9 @@
               <h2>更新资料</h2>
               <div class="case-copy">
                 <p>
-                  同一个 <code>userId</code>，同一把存储键。修改昵称和简介后再保存，
-                  读取时就会得到更新后的版本和新的 <code>updatedAt</code>。
+                  同一个 <code>identity</code>，同一张卡片。修改昵称和简介后再保存，
+                  读取 <code>identity.card</code> 就会得到更新后的版本和新的
+                  <code>updatedAt</code>。
                 </p>
               </div>
               <div class="case-field">
@@ -147,12 +148,12 @@
               <h2>读取并验证</h2>
               <div class="case-copy">
                 <p>
-                  最后从存储里按 <code>profile:&lt;userId&gt;</code>
-                  读取一次。右侧会显示完整的资料 JSON 和更新时间。
+                  最后直接读取 <code>identity.card.toJSON()</code>。
+                  右侧会显示完整的卡片 JSON 和更新时间。
                 </p>
                 <div class="case-callout">
-                  这说明：身份是稳定的，资料是可迭代的。应用可以随时扩展字段，
-                  而不会改变用户的 <code>userId</code>。
+                  这说明：身份是稳定的，卡片是可迭代的。应用可以随时更新卡片，
+                  而不会改变用户的 <code>userId</code>，互联时也能直接交换。
                 </div>
               </div>
               <div class="case-actions">
@@ -185,34 +186,7 @@
 
     <script type="module">
       import { PeerIdentity } from "/nos/peer/index.js";
-      import { getStorage } from "/nos/storage/main.js";
       import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
-
-      class UserProfileStore {
-        constructor(userId) {
-          this.userId = userId;
-          this.store = getStorage("noneos-case-profile");
-          this.key = `profile:${userId}`;
-        }
-
-        load() {
-          return this.store.getItem(this.key);
-        }
-
-        async update(patch) {
-          const current = await this.load();
-          const now = new Date().toISOString();
-          const next = {
-            ...current,
-            ...patch,
-            userId: this.userId,
-            createdAt: current?.createdAt || now,
-            updatedAt: now,
-          };
-          await this.store.setItem(this.key, next);
-          return next;
-        }
-      }
 
       const codeBox = $("#case-code");
       const codeHistory = createCodeHistory(codeBox);
@@ -223,7 +197,6 @@
       const name2 = $("#name-2");
       const bio2 = $("#bio-2");
       let identity;
-      let profileStore;
       let profile;
 
       const escapeHtml = (value) =>
@@ -260,7 +233,8 @@
       }
 
       async function saveProfile(values) {
-        profile = await profileStore.update(values);
+        await identity.updateCard(values);
+        profile = identity.card;
         renderProfile();
       }
 
@@ -296,17 +270,7 @@
             setStatus(status, "运行中", "busy");
             if (index === 0) {
               identity = await PeerIdentity.loadOrCreate();
-              profileStore = new UserProfileStore(identity.id);
-              profile = await profileStore.load();
-              if (!profile) {
-                profile = {
-                  name: "新用户",
-                  bio: "这是我在 NoneOS Core 里的第一个身份。",
-                  userId: identity.id,
-                  createdAt: new Date().toISOString(),
-                  updatedAt: null,
-                };
-              }
+              profile = identity.card;
               renderProfile();
               setStatus(status, "身份已就绪", "ok");
               codeHistory.set(index, "创建/加载用户", `import { PeerIdentity } from "/nos/peer/index.js";
@@ -320,63 +284,38 @@ console.log("publicKey:", identity.publicKey);`);
 
             if (index === 1) {
               fillForm(name1, bio1, profile);
-              codeHistory.set(index, "写入用户资料", `import { getStorage } from "/nos/storage/main.js";
-
-class UserProfileStore {
-  constructor(userId) {
-    this.userId = userId;
-    this.store = getStorage("noneos-case-profile");
-    this.key = \`profile:\${userId}\`;
-  }
-
-  load() {
-    return this.store.getItem(this.key);
-  }
-
-  async update(patch) {
-    const current = await this.load();
-    const now = new Date().toISOString();
-    const next = {
-      ...current,
-      ...patch,
-      userId: this.userId,
-      createdAt: current?.createdAt || now,
-      updatedAt: now,
-    };
-    await this.store.setItem(this.key, next);
-    return next;
-  }
-}
-
-const profiles = new UserProfileStore(identity.id);
-await profiles.update({
+              codeHistory.set(index, "写入用户资料", `// 卡片直接挂在 identity 上
+await identity.updateCard({
   name: "林墨",
   bio: "正在用 NoneOS Core 做一个去中心化应用。",
-});`);
+});
+
+console.log(identity.card);`);
               setStatus(status, "填写资料", "ok");
               return;
             }
 
             if (index === 2) {
               fillForm(name2, bio2, profile);
-              codeHistory.set(index, "更新用户资料", `// UserProfileStore 内部负责 key、createdAt 与 updatedAt
-const updated = await profiles.update({
+              codeHistory.set(index, "更新用户资料", `// 同一个 identity.card，直接更新
+await identity.updateCard({
   name: "林墨 · 更新版",
   bio: "资料已经更新，但 userId 不变。",
 });
 
-console.log(updated);`);
+console.log(identity.card);`);
               setStatus(status, "编辑更新", "ok");
               return;
             }
 
-            const saved = await profileStore.load();
-            codeHistory.set(index, "读取资料", `const saved = await profiles.load();
+            profile = identity.card;
+            const saved = profile.toJSON();
+            codeHistory.set(index, "读取资料", `const saved = identity.card.toJSON();
 
 console.log(saved);
 // {
-//   name, bio, userId,
-//   createdAt, updatedAt
+//   name, bio, avatar,
+//   updatedAt
 // }`);
             profileBox.html = `
               <div class="case-profile">

@@ -12,6 +12,7 @@ export { PeerHubClient } from "./hub/client.js";
 export { PeerNode } from "./node.js";
 export { Peer, PeerMessage, MessageReceipt } from "./peer.js";
 export { PeerIdentity } from "./peer-identity.js";
+export { PeerCard } from "./card.js";
 export { PeerDirectory } from "./directory.js";
 export { createIdentity, identityFromKeys, identityToJSON, verifySignature } from "./identity.js";
 export { loadOrCreateIdentity, loadIdentity, saveIdentity } from "./identity-store.js";

@@ -156,6 +156,47 @@ test("PeerHub broadcasts to all tabs and accepts sends from any tab", async () =
   assert.equal(messagesA2.at(-1) && text(messagesA2.at(-1).payload), "from-b");
 });
 
+test("PeerHub exchanges public cards when sessions open", async () => {
+  const [ta, tb] = createTransportPair();
+  const muxA = new RelayMux({ transport: ta, localId: "alice" });
+  const muxB = new RelayMux({ transport: tb, localId: "bob" });
+  const hubA = new PeerHub({
+    mux: muxA,
+    identity: {
+      userId: "alice",
+      publicKey: "alice-public",
+      card: { name: "Alice", bio: "A" },
+    },
+  });
+  const hubB = new PeerHub({
+    mux: muxB,
+    identity: {
+      userId: "bob",
+      publicKey: "bob-public",
+      card: { name: "Bob", bio: "B" },
+    },
+  });
+  const tabA = new FakePort("a");
+  const tabB = new FakePort("b");
+  hubA.registerPort(tabA);
+  hubB.registerPort(tabB);
+
+  await hubA.send("bob", bytes("hello"));
+  await tick();
+  await tick();
+  await tick();
+
+  const cardForBob = tabB.messages.find(
+    (message) => message.type === "card" && message.peerId === "alice",
+  );
+  const cardForAlice = tabA.messages.find(
+    (message) => message.type === "card" && message.peerId === "bob",
+  );
+  assert.equal(cardForBob?.card?.name, "Alice");
+  assert.equal(cardForAlice?.card?.name, "Bob");
+  assert.equal(hubA.card.name, "Alice");
+});
+
 test("PeerHub announces peer session open and close", async () => {
   const [ta, tb] = createTransportPair();
   const muxA = new RelayMux({ transport: ta, localId: "alice" });

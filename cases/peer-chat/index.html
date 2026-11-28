@@ -114,12 +114,13 @@
               <div class="case-copy">
                 <p>
                   从 A 或 B 输入一句话并发送。消息经 E2EE 加密后由
-                  PeerSession 可靠投递，另一端解密并显示。
+                  PeerSession 可靠投递，另一端解密并显示；会话建立时双方也会自动
+                  交换 <code>PeerCard</code>。
                 </p>
               </div>
               <div class="case-chat" style="margin-top: 16px">
                 <div class="case-chat-column">
-                  <h4>用户 A · default · <span id="label-a">未连接</span></h4>
+                  <h4><span id="label-a">用户 A</span> · default</h4>
                   <div class="case-chat-log" id="chat-a">
                     <div class="case-empty">还没有消息</div>
                   </div>
@@ -129,7 +130,7 @@
                   <st-button id="send-a" disabled>发送</st-button>
                 </div>
                 <div class="case-chat-column">
-                  <h4>用户 B · demo-b · <span id="label-b">未连接</span></h4>
+                  <h4><span id="label-b">用户 B</span> · demo-b</h4>
                   <div class="case-chat-log" id="chat-b">
                     <div class="case-empty">还没有消息</div>
                   </div>
@@ -233,6 +234,8 @@
         resetLogs();
         identityA = await PeerIdentity.loadOrCreate();
         identityB = await PeerIdentity.loadOrCreate("demo-b");
+        await identityA.updateCard({ name: "用户 A", bio: "PeerNode 演示账号" });
+        await identityB.updateCard({ name: "用户 B", bio: "同一页面里的第二个账号" });
         const suffix = crypto.randomUUID();
 
         try {
@@ -263,17 +266,19 @@
           appendMessage("b", message.text, false);
           log(`B 收到来自 A 的消息`, "ok");
         });
+        nodeA.on("card", ({ card }) => log(`A 收到卡片：${card.name}`, "ok"));
+        nodeB.on("card", ({ card }) => log(`B 收到卡片：${card.name}`, "ok"));
 
-        $("#label-a").text = `${identityA.id.slice(0, 8)}…`;
-        $("#label-b").text = `${identityB.id.slice(0, 8)}…`;
+        $("#label-a").text = `${identityA.card.name} · ${identityA.id.slice(0, 8)}…`;
+        $("#label-b").text = `${identityB.card.name} · ${identityB.id.slice(0, 8)}…`;
         ready = true;
         sendA.attr("disabled", null);
         sendB.attr("disabled", null);
         log("两个用户已连接并完成 ECDSA 认证", "ok");
         sideResult.html = `
           <div class="case-log" style="margin: 0; max-height: 210px">
-            <div><strong>A · default</strong> ${identityA.id}</div>
-            <div><strong>B · demo-b</strong> ${identityB.id}</div>
+            <div><strong>A · default</strong> ${identityA.card.name}</div>
+            <div><strong>B · demo-b</strong> ${identityB.card.name}</div>
           </div>`;
         setStatus(status, "已连接", "ok");
       }
@@ -306,7 +311,8 @@
         appendMessage(side, text, true);
         log(`${side.toUpperCase()} 发送消息`, "ok");
         try {
-          await node.peer(target).sendText(text);
+          const peer = node.peer(target);
+          await peer.sendText(text);
         } catch (error) {
           log(`${side.toUpperCase()} 发送失败：${error.message}`, "err");
         }
@@ -359,6 +365,10 @@ const identityA = await PeerIdentity.loadOrCreate();
 
 // B：同一域名下的另一个账号；有则复用，没有才创建
 const identityB = await PeerIdentity.loadOrCreate("demo-b");
+
+// 卡片随身份保存，连接后自动交换
+await identityA.updateCard({ name: "用户 A" });
+await identityB.updateCard({ name: "用户 B" });
 
 // 同一页面演示两个用户，所以各自使用独立的 SharedWorker 名称
 const nodeA = await PeerNode.connect({

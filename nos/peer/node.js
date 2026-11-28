@@ -12,6 +12,7 @@ import { Emitter } from "./emitter.js";
 import { toBytes } from "./bytes.js";
 import { PeerIdentity } from "./peer-identity.js";
 import { Peer, PeerMessage, MessageReceipt } from "./peer.js";
+import { PeerCard } from "./card.js";
 import { PeerDirectory } from "./directory.js";
 import { PeerHubClient } from "./hub/client.js";
 import { normalizeAccount } from "./accounts.js";
@@ -50,6 +51,9 @@ export class PeerNode {
     });
     this.#hub.onPeer?.((event = {}) => {
       this.#handlePeerState(event);
+    });
+    this.#hub.onCard?.((event = {}) => {
+      this.#handleCard(event);
     });
   }
 
@@ -100,6 +104,10 @@ export class PeerNode {
     return this.#identity;
   }
 
+  get card() {
+    return this.#identity?.card ?? null;
+  }
+
   get account() {
     return this.#account;
   }
@@ -118,7 +126,7 @@ export class PeerNode {
   }
 
   on(type, handler) {
-    if (!["peer", "message", "state", "error", "close"].includes(type)) {
+    if (!["peer", "message", "card", "state", "error", "close"].includes(type)) {
       throw new TypeError(`unsupported PeerNode event: ${type}`);
     }
     return this.#emitter.on(type, handler);
@@ -169,6 +177,13 @@ export class PeerNode {
     }
   }
 
+  async updateCard(patch = {}) {
+    if (!this.#identity) throw new Error("PeerNode is not connected");
+    await this.#identity.updateCard(patch);
+    const card = await this.#hub.setCard(this.#identity.card);
+    return this.#identity._setCard(card);
+  }
+
   async registerServices(appIds) {
     if (this.#state !== "open") {
       throw new Error("PeerNode is not connected");
@@ -203,6 +218,9 @@ export class PeerNode {
         });
       }
       if (this.#hub.account) this.#account = normalizeAccount(this.#hub.account);
+      if (this.#identity && this.#hub.card) {
+        this.#identity._setCard(this.#hub.card);
+      }
 
       if (this.#identity) {
         if (this.#hub.userId && this.#hub.userId !== this.#identity.userId) {
@@ -214,10 +232,14 @@ export class PeerNode {
         if (!this.#hub.userId || !this.#hub.publicKey) {
           throw new Error("PeerNode could not resolve the local identity");
         }
-        this.#identity = PeerIdentity.fromPublic({
-          userId: this.#hub.userId,
-          publicKey: this.#hub.publicKey,
-        });
+        this.#identity = PeerIdentity.fromPublic(
+          {
+            userId: this.#hub.userId,
+            publicKey: this.#hub.publicKey,
+            card: this.#hub.card,
+          },
+          this.#account,
+        );
       }
 
       this.#id = this.#identity.userId;
@@ -247,6 +269,14 @@ export class PeerNode {
     });
     this.peer(from)._receive(message);
     this.#emitter.emit("message", message);
+  }
+
+  #handleCard({ peerId, card } = {}) {
+    if (this.#state !== "open") return;
+    if (typeof peerId !== "string" || !peerId) return;
+    const peer = this.peer(peerId);
+    peer._setCard(card);
+    this.#emitter.emit("card", { peer, card: peer.card });
   }
 
   #handlePeerState({ peerId, state, reason } = {}) {

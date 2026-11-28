@@ -88,6 +88,7 @@ scripts/              # Build, signing, packing utilities
 
 ### Peer Interconnect (`nos/peer/`)
 - `PeerNode` — domain entry: local identity, one relay connection, remote `Peer` handles, service discovery and lifecycle
+- `PeerCard` — public profile card stored with the identity and exchanged automatically between peers
 - `PeerSession` — transport-agnostic reliability: sequence numbers, cumulative ACK, retransmit, reorder buffer and dedup
 - `RelayMux` — many peers over one WebSocket; SharedWorker owns the socket and broadcasts to tabs
 - Optional WebRTC — leader tab owns `RTCPeerConnection`; SharedWorker proxies frames and falls back to the relay

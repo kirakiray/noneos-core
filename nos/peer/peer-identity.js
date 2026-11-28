@@ -1,10 +1,12 @@
 /**
  * PeerIdentity：本地身份领域对象
  *
- * 只负责 ECDSA 密钥、userId 与签名，不持有网络连接。
- * 底层仍复用 identity.js / identity-store.js 的既有实现。
+ * 负责 ECDSA 密钥、userId、签名，以及随身份保存的公开资料卡片。
+ * 不持有网络连接。底层仍复用 identity.js / identity-store.js。
  */
 import { identityFromJSON, identityFromKeys, identityToJSON } from "./identity.js";
+import { normalizeAccount } from "./accounts.js";
+import { PeerCard } from "./card.js";
 
 const assertIdentity = (identity) => {
   if (!identity?.userId || !identity.publicKey) {
@@ -17,23 +19,33 @@ const assertIdentity = (identity) => {
 
 export class PeerIdentity {
   #identity;
+  #account;
 
-  constructor(identity) {
+  constructor(identity, account = "default") {
     assertIdentity(identity);
+    this.#account = normalizeAccount(account);
+    identity.card = PeerCard.from(
+      identity.card || PeerCard.createDefault(this.#account),
+    );
     this.#identity = identity;
   }
 
-  static async fromKeys({ publicKey, privateKey } = {}) {
-    return new PeerIdentity(await identityFromKeys({ publicKey, privateKey }));
+  static async fromKeys({ publicKey, privateKey } = {}, account = "default") {
+    return new PeerIdentity(
+      await identityFromKeys({ publicKey, privateKey }),
+      account,
+    );
   }
 
   /** 仅有公开身份（例如由 SharedWorker 持有私钥时）。 */
-  static fromPublic({ userId, publicKey } = {}) {
-    return new PeerIdentity({ userId, publicKey });
+  static fromPublic({ userId, publicKey, card } = {}, account = "default") {
+    return new PeerIdentity({ userId, publicKey, card }, account);
   }
 
-  static async fromJSON(json) {
-    return new PeerIdentity(await identityFromJSON(json));
+  static async fromJSON(json, account = "default") {
+    const identity = await identityFromJSON(json);
+    identity.card = json?.card;
+    return new PeerIdentity(identity, account);
   }
 
   /**
@@ -43,7 +55,11 @@ export class PeerIdentity {
    */
   static async loadOrCreate(account = "default") {
     const { loadOrCreateIdentity } = await import("./identity-store.js");
-    return new PeerIdentity(await loadOrCreateIdentity(account));
+    return new PeerIdentity(await loadOrCreateIdentity(account), account);
+  }
+
+  get account() {
+    return this.#account;
   }
 
   get userId() {
@@ -67,6 +83,16 @@ export class PeerIdentity {
     return typeof this.#identity.sign === "function";
   }
 
+  get card() {
+    return this.#identity.card;
+  }
+
+  /** @internal 由 Hub / PeerNode 同步卡片时使用 */
+  _setCard(card) {
+    this.#identity.card = PeerCard.from(card);
+    return this.#identity.card;
+  }
+
   async sign(message) {
     if (!this.hasPrivateKey) {
       throw new Error("PeerIdentity has no private key");
@@ -74,13 +100,31 @@ export class PeerIdentity {
     return this.#identity.sign(message);
   }
 
+  /**
+   * 更新公开卡片。
+   * 有私钥时会写回 nos/storage；Worker 管理的公开身份由 Hub 负责持久化。
+   */
+  async updateCard(patch = {}) {
+    this.#identity.card.update(patch);
+    if (this.hasPrivateKey) {
+      const { saveIdentity } = await import("./identity-store.js");
+      await saveIdentity(this.#identity, this.#account);
+    }
+    return this.#identity.card;
+  }
+
   toJSON() {
-    return this.hasPrivateKey
+    const base = this.hasPrivateKey
       ? identityToJSON(this.#identity)
       : this.toPublicJSON();
+    return { ...base, card: this.card.toJSON() };
   }
 
   toPublicJSON() {
-    return { userId: this.userId, publicKey: this.publicKey };
+    return {
+      userId: this.userId,
+      publicKey: this.publicKey,
+      card: this.card.toJSON(),
+    };
   }
 }

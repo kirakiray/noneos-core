@@ -8,6 +8,7 @@
 |---|---|
 | `emitter.js` | 轻量事件发射器（浏览器 / Node 共用） |
 | `accounts.js` | 账号名规范化（默认 `default`） |
+| `card.js` | `PeerCard`：随身份保存、连接时交换的公开资料卡片 |
 | `framing.js` | 16 字节二进制帧（version/type/flags/seq/ack/length） |
 | `reorder-buffer.js` | 接收端重排、去重、窗口控制 |
 | `outbox.js` | 发送端未确认队列（当前内存实现） |
@@ -21,7 +22,7 @@
 | `hub/rtc-proxy-link.js` | SharedWorker 内把帧代理给 leader 标签页 |
 | `rtc/leader.js` | leader 标签页内的 RTC：每个 peer 一个 RTCPeerConnection、DataChannel、SDP/ICE |
 | `identity.js` | ECDSA P-256 身份；`userId = SHA-256(publicKey)` |
-| `peer-identity.js` | `PeerIdentity`：身份领域对象（创建 / 加载 / 签名） |
+| `peer-identity.js` | `PeerIdentity`：身份领域对象（密钥 / 账号 / 卡片） |
 | `peer.js` | `Peer` / `PeerMessage` / `MessageReceipt`：远端用户句柄 |
 | `directory.js` | `PeerDirectory`：appId 服务发现，返回 `Peer` 对象 |
 | `node.js` | `PeerNode`：本地用户聚合根（身份 + 连接 + peers + 服务发现） |
@@ -47,6 +48,37 @@ await sender.send(new TextEncoder().encode("hello"));
 
 `send(data, { reliable })`：可靠消息返回的 Promise 在对端 ACK 后 resolve；`reliable:false` 只保证交给链路。
 `replaceLink(link)`：切换底层链路，并按原 seq 重发所有未确认消息；接收端按 seq 去重。
+
+## 身份卡片
+
+每个 `PeerIdentity` 自带一张公开卡片 `identity.card`，随身份一起持久化：
+
+```js
+const identity = await PeerIdentity.loadOrCreate("work");
+
+await identity.updateCard({
+  name: "林墨",
+  bio: "正在用 NoneOS Core 做一个去中心化应用。",
+  avatar: "",
+});
+
+console.log(identity.card.name);
+console.log(identity.card.toJSON());
+```
+
+卡片只包含公开资料，不包含私钥。PeerSession 建立后（通常首次发送消息时）会自动交换卡片：
+
+```js
+const node = await PeerNode.connect({ relay, account: "work" });
+const bob = node.peer(remoteId);
+
+bob.card;                    // 对方的 PeerCard，可能先为 null
+bob.on("card", (card) => {   // 收到/更新时触发
+  console.log(card.name);
+});
+
+await node.updateCard({ name: "新的名字" });
+```
 
 ## PeerNode（应用推荐入口）
 
@@ -81,9 +113,11 @@ console.log(peers.map((peer) => peer.id));
 - 如果手动传入 `identity`，同时传入对应的 `account`，避免页面身份和 SharedWorker 账号标签不一致
 - 同一页面使用多个账号时，`PeerNode` 会自动为每个账号使用不同的 SharedWorker 名称；只有手动传 `name` 时才需要自己保证唯一
 - `node.peer(id)` 对同一 `userId` 返回同一个 `Peer` 实例
+- `node.updateCard(patch)` 更新本机卡片并同步给已连接的对端
+- `peer.card` 是对端的公开卡片（会话建立后才有）；`peer.on("card", handler)` 监听卡片到达/更新
 - `Peer.state`：`idle` → `connecting` → `open` → `closed`
 - `PeerNode.close()` 会关闭所有 Peer 和底层 Hub
-- Event：`PeerNode` 的 `peer` / `message` / `state` / `error` / `close`；`Peer` 的 `message` / `state` / `error`
+- Event：`PeerNode` 的 `peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 的 `message` / `card` / `state` / `error`
 
 ## Hub（低层）
 

@@ -21,6 +21,7 @@ class FakeHub {
     this.directory = new Map();
     this.messageHandler = null;
     this.peerHandler = null;
+    this.cardHandler = null;
   }
 
   async connect({ url, identity, account }) {
@@ -45,6 +46,17 @@ class FakeHub {
     return () => {
       if (this.peerHandler === handler) this.peerHandler = null;
     };
+  }
+
+  onCard(handler) {
+    this.cardHandler = handler;
+    return () => {
+      if (this.cardHandler === handler) this.cardHandler = null;
+    };
+  }
+
+  emitCard(peerId, card) {
+    this.cardHandler?.({ peerId, card });
   }
 
   async send(peerId, data, { reliable = true } = {}) {
@@ -133,6 +145,23 @@ test("PeerNode routes incoming messages and node events", async () => {
   assert.equal(alice.state, "open");
 });
 
+test("PeerNode attaches remote cards to the matching Peer", async () => {
+  const { hub, node } = await createNode();
+  const bob = node.peer("bob");
+  const peerCards = [];
+  const nodeCards = [];
+
+  bob.on("card", (card) => peerCards.push(card));
+  node.on("card", ({ peer, card }) => nodeCards.push({ peer, card }));
+  hub.emitCard("bob", { name: "Bob", bio: "hello" });
+
+  assert.equal(bob.card.name, "Bob");
+  assert.equal(bob.card.bio, "hello");
+  assert.equal(peerCards.length, 1);
+  assert.equal(nodeCards.length, 1);
+  assert.equal(nodeCards[0].peer, bob);
+});
+
 test("service discovery returns Peer objects without the local user", async () => {
   const { hub, node } = await createNode();
   hub.directory.set("chat-v1", ["bob", node.id, "carol"]);
@@ -175,10 +204,9 @@ test("PeerNode can use an identity managed by the SharedWorker", async () => {
   assert.equal(node.id, "worker-user");
   assert.equal(node.identity.publicKey, "worker-public-key");
   assert.equal(node.identity.hasPrivateKey, false);
-  assert.deepEqual(node.identity.toJSON(), {
-    userId: "worker-user",
-    publicKey: "worker-public-key",
-  });
+  assert.equal(node.identity.userId, "worker-user");
+  assert.equal(node.identity.publicKey, "worker-public-key");
+  assert.equal(node.identity.card.name, "未命名用户");
   await assert.rejects(node.identity.sign("challenge"), /no private key/);
 });
 
@@ -238,8 +266,10 @@ test("PeerIdentity is a domain wrapper around the identity primitives", async ()
     privateKey: identity.privateKey,
   });
   assert.equal(restored.userId, identity.userId);
-  assert.deepEqual(restored.toPublicJSON(), {
-    userId: identity.userId,
-    publicKey: identity.publicKey,
-  });
+  assert.equal(restored.toPublicJSON().userId, identity.userId);
+  assert.equal(restored.toPublicJSON().publicKey, identity.publicKey);
+  assert.equal(identity.card.name, "未命名用户");
+  identity.card.update({ name: "Alice", bio: "hello" });
+  assert.equal(identity.card.name, "Alice");
+  assert.ok(identity.card.updatedAt);
 });

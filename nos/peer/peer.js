@@ -6,6 +6,7 @@
  */
 import { Emitter } from "./emitter.js";
 import { toBytes } from "./bytes.js";
+import { PeerCard } from "./card.js";
 
 const PEER_STATES = new Set(["idle", "connecting", "open", "closed"]);
 
@@ -56,6 +57,7 @@ export class Peer {
   #node;
   #id;
   #state = "idle";
+  #card = null;
   #emitter = new Emitter();
 
   constructor(node, id) {
@@ -79,8 +81,12 @@ export class Peer {
     return this.#state;
   }
 
+  get card() {
+    return this.#card;
+  }
+
   on(type, handler) {
-    if (!["message", "state", "error"].includes(type)) {
+    if (!["message", "state", "card", "error"].includes(type)) {
       throw new TypeError(`unsupported Peer event: ${type}`);
     }
     return this.#emitter.on(type, handler);
@@ -116,6 +122,12 @@ export class Peer {
   _receive(message) {
     this.#setState("open");
     this.#emitter.emit("message", message);
+  }
+
+  /** @internal 由 PeerNode 在收到远端卡片时调用 */
+  _setCard(card) {
+    this.#card = PeerCard.from(card);
+    this.#emitter.emit("card", this.#card);
   }
 
   /** @internal 由 PeerNode 在 Hub 报告会话建立时调用 */

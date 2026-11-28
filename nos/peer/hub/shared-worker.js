@@ -11,6 +11,7 @@ import { identityFromKeys } from "../identity.js";
 import { lookupPublicKey } from "../public-keys.js";
 import { loadOrCreateIdentity } from "../identity-store.js";
 import { normalizeAccount } from "../accounts.js";
+import { PeerCard } from "../card.js";
 
 let hub = null;
 let hubPromise = null;
@@ -50,6 +51,7 @@ const ensureHub = ({ url, identity, account }) => {
     const identityObject = identity
       ? await identityFromKeys(identity)
       : await loadOrCreateIdentity(requestedAccount);
+    identityObject.card = PeerCard.from(identity?.card ?? identityObject.card);
     localId = identityObject.userId;
     identityPublicKey = identityObject.publicKey;
     await authenticateTransport({ transport, identity: identityObject });
@@ -58,6 +60,7 @@ const ensureHub = ({ url, identity, account }) => {
       mux,
       transport,
       identity: identityObject,
+      account: localAccount,
       resolvePublicKey: (peerId) => lookupPublicKey({ transport, userId: peerId }),
     });
     return hub;
@@ -87,6 +90,7 @@ self.onconnect = (event) => {
           userId: localId,
           publicKey: identityPublicKey,
           account: localAccount,
+          card: current.card,
         });
         current.registerPort(port);
       } catch (err) {
