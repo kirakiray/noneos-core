@@ -323,8 +323,8 @@
           <span class="case-num">02</span>
           <div>
             <h2>创建用户，更新资料</h2>
-            <p>生成 ECDSA 身份、查看 userId，用 nos/storage 写入和更新昵称、简介。</p>
-            <div class="case-tags"><span>Identity</span><span>userId</span><span>Storage</span></div>
+            <p>生成 ECDSA 身份、查看 userId，直接更新 identity.card 上的昵称和简介。</p>
+            <div class="case-tags"><span>PeerIdentity</span><span>userId</span><span>PeerCard</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>
@@ -332,9 +332,19 @@
         <a class="case-row" href="/cases/peer-chat/index.html">
           <span class="case-num">03</span>
           <div>
-            <h2>两个用户，简单互联</h2>
-            <p>两个 SharedWorker Hub、ECDSA 认证、服务发现，然后互发消息。</p>
-            <div class="case-tags"><span>SharedWorker</span><span>Relay</span><span>E2EE</span></div>
+            <h2>两个用户，直接互联</h2>
+            <p>用对方卡片上的 userId 找到 Peer，直接发消息，不经过服务发现。</p>
+            <div class="case-tags"><span>PeerNode</span><span>PeerCard</span><span>E2EE</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/cases/peer-blog/index.html">
+          <span class="case-num">04</span>
+          <div>
+            <h2>服务发现，找到博客作者</h2>
+            <p>作者注册博客服务，读者用 services.find 找到作者并请求文章。</p>
+            <div class="case-tags"><span>PeerNode</span><span>services.find</span><span>PeerCard</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>

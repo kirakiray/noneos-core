@@ -31,6 +31,14 @@ const serializeIdentity = (identity) => ({
   card: identity.card?.toJSON?.() ?? identity.card,
 });
 
+const ensureSignedCard = async (identity) => {
+  const card = PeerCard.from(identity.card);
+  card.bindIdentity(identity);
+  if (!(await PeerCard.verify(card))) await card.sign(identity);
+  identity.card = card;
+  return card;
+};
+
 export const loadIdentity = async (account = DEFAULT_ACCOUNT) => {
   const name = normalizeAccount(account);
   const key = keyFor(name);
@@ -48,6 +56,7 @@ export const loadIdentity = async (account = DEFAULT_ACCOUNT) => {
   if (!saved?.publicKey || !saved?.privateKey) return null;
   const identity = await identityFromKeys(saved);
   identity.card = PeerCard.from(saved.card);
+  await ensureSignedCard(identity);
   return identity;
 };
 
@@ -58,12 +67,14 @@ export const ensureIdentity = async (account = DEFAULT_ACCOUNT) => {
 
   const identity = await createIdentity();
   identity.card = PeerCard.createDefault(name);
+  await ensureSignedCard(identity);
   await store.setItem(keyFor(name), serializeIdentity(identity));
   return identity;
 };
 
 export const saveIdentity = async (identity, account = DEFAULT_ACCOUNT) => {
   const name = normalizeAccount(account);
+  if (typeof identity.sign === "function") await ensureSignedCard(identity);
   await store.setItem(keyFor(name), serializeIdentity(identity));
 };
 

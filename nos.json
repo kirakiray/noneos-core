@@ -1,7 +1,7 @@
 {
   "version": "5.0.0",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1795879940614,
+  "signTime": 1795881042331,
   "hashes": [
     {
       "path": "crypto/crypto-aes.js",
@@ -105,8 +105,8 @@
     },
     {
       "path": "peer/card.js",
-      "hash": "e769b290640aec953d4fee75f1cb5b1c21320476533b6ea1a008c2adc7748b66",
-      "size": 1435
+      "hash": "74f36991f8786e7707260a13dc346dd918d205444e294a2ffb6f19b83fa34aa4",
+      "size": 3232
     },
     {
       "path": "peer/directory.js",
@@ -135,8 +135,8 @@
     },
     {
       "path": "peer/hub/hub.js",
-      "hash": "0cbfca350de96ab9a936fd628c66eaf2fc5157ce8744134aeee45d54aba41c74",
-      "size": 11933
+      "hash": "225059cc6952a1c5f1ca929d61b95f6a36563687e23599344db1f8040cfc5553",
+      "size": 12456
     },
     {
       "path": "peer/hub/rtc-proxy-link.js",
@@ -145,13 +145,13 @@
     },
     {
       "path": "peer/hub/shared-worker.js",
-      "hash": "7d6cce9fc8720cadd536fa536fc33b5be8b15127aefb775a6e0265e80c61a41d",
-      "size": 3369
+      "hash": "d662afec9a3098bf6a5a2cca2515a4de531fd3ac1e7a9da4da09dd5f597fb417",
+      "size": 3528
     },
     {
       "path": "peer/identity-store.js",
-      "hash": "c31e17791666183a97e86ea3185a3d8be7f827c86918cf6010a0c43f7bc50145",
-      "size": 2451
+      "hash": "91b51fbfcc708194acbd72b3a01e779041d21b21d04637328528df7386c4a16a",
+      "size": 2831
     },
     {
       "path": "peer/identity.js",
@@ -180,8 +180,8 @@
     },
     {
       "path": "peer/peer-identity.js",
-      "hash": "5117ac6d199a5355c8a69c5cbd1403024238a4a2f77677894d5c5775bb4ba379",
-      "size": 3638
+      "hash": "a8e76300469fbe06a03aa91c916372f0b662f9f3e554d8c1caf25e6798f0599c",
+      "size": 3799
     },
     {
       "path": "peer/peer.js",
@@ -274,5 +274,5 @@
       "size": 6211
     }
   ],
-  "signature": "nFH0xFksZYBCHnPyi2p2hcZOqQmG/uvoOJDCS2hyA4rbO/FdisfIgs/P7UXyh9qroRIXsDQjoMSHzIS7v0MuTw=="
+  "signature": "CUD58RpBRWZRk4bkHt4lJK0aC80hClbTTZFddWgRTUYF2XyOdnINNZC7ymcujQJESbG49Eeoynohoik22/Be1A=="
 }

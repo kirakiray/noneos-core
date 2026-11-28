@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 04 · 服务发现：找到博客作者 | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+    <style>
+      .blog-posts {
+        display: grid;
+        gap: 10px;
+        margin-top: 16px;
+      }
+
+      .blog-post {
+        padding: 14px 16px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 14px;
+        background: var(--md-sys-color-surface-container-low);
+      }
+
+      .blog-post h3 {
+        margin: 0 0 6px;
+        font-size: 0.9rem;
+      }
+
+      .blog-post p {
+        margin: 0;
+        font-size: 0.8rem;
+        line-height: 1.65;
+        color: var(--md-sys-color-on-surface-variant);
+      }
+
+      .blog-post-meta {
+        margin-top: 8px;
+        font-size: 0.68rem;
+        color: var(--md-sys-color-primary);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 04 / 04</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        </div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Peer services</div>
+        <h1>通过服务发现，找到博客作者</h1>
+        <p>
+          博客作者 B 注册一个博客服务；读者 A 不需要知道对方的 userId，
+          只用 <code>nodeA.services.find("noneos-case-blog")</code> 找到作者，
+          再向作者请求文章。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerNode</span>
+          <span class="case-tag">services.find</span>
+          <span class="case-tag">PeerCard</span>
+          <span class="case-tag">E2EE</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>演示步骤</strong>
+            <span id="case-counter">1 / 3</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              代码记录
+              <span>保留每一步</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>加载读者和博客作者</h2>
+              <div class="case-copy">
+                <p>
+                  A 是读者，B 是博客作者。两个账号各自启动一个
+                  <code>PeerNode</code>，连接后会自动交换公开卡片。
+                </p>
+                <div class="case-callout">
+                  读者 A 此时还不知道 B 的 userId；下一步会通过服务发现找到作者。
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新连接</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>注册博客服务并查找作者</h2>
+              <div class="case-copy">
+                <p>
+                  B 注册 <code>noneos-case-blog</code> 服务。
+                  A 通过 <code>nodeA.services.find()</code> 查询这个 appId，
+                  得到一个 <code>Peer</code> 列表，每条结果都对应一个在线作者。
+                </p>
+                <p>
+                  底层服务发现只返回公开的 userId，<code>PeerDirectory</code>
+                  已把它包装成 <code>Peer</code>，不会暴露私钥或连接信息。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新查询</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>向找到的作者请求文章</h2>
+              <div class="case-copy">
+                <p>
+                  A 拿到作者 <code>Peer</code> 后直接发送博客请求；
+                  B 收到请求后把文章通过 PeerSession 返回，消息仍然走 E2EE。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新获取</st-button>
+                <span class="spacer"></span>
+              </div>
+              <div id="blog-result"></div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              发现结果
+              <span id="case-status" class="case-status">等待运行</span>
+            </div>
+            <div class="case-result" id="case-result">
+              <div class="case-result-empty">连接后会显示作者和服务发现结果。</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerNode, PeerIdentity } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
+
+      // 本地默认 Relay
+      const RELAY_URL = "ws://localhost:8081";
+      const SERVICE_ID = "noneos-case-blog";
+      const POSTS = [
+        {
+          id: "browser-os",
+          title: "为什么我要把博客放进浏览器",
+          body: "因为内容、身份和连接都可以属于读者自己，而不是某个平台的数据库。",
+        },
+        {
+          id: "peer-card",
+          title: "PeerCard：一张可以验签的作者名片",
+          body: "卡片自带公钥和签名，读者拿到卡片就能验证作者身份，不依赖中心化资料服务。",
+        },
+      ];
+
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const result = $("#case-result");
+      const blogResult = $("#blog-result");
+      let identityA;
+      let identityB;
+      let nodeA;
+      let nodeB;
+      let author;
+      let ready = false;
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      async function closeNodes() {
+        ready = false;
+        author = null;
+        blogResult.html = "";
+        for (const node of [nodeA, nodeB]) {
+          try {
+            await node?.close();
+          } catch {
+            // 连接已经断开时忽略关闭错误
+          }
+        }
+        nodeA = null;
+        nodeB = null;
+      }
+
+      async function connect() {
+        await closeNodes();
+        identityA = await PeerIdentity.ensure();
+        identityB = await PeerIdentity.ensure("demo-b");
+        await identityA.updateCard({ name: "读者 A", bio: "正在找博客" });
+        await identityB.updateCard({ name: "作者 B", bio: "写浏览器里的博客" });
+
+        try {
+          [nodeA, nodeB] = await Promise.all([
+            PeerNode.connect({ relay: RELAY_URL, identity: identityA }),
+            PeerNode.connect({ relay: RELAY_URL, identity: identityB }),
+          ]);
+        } catch (error) {
+          await closeNodes();
+          throw error;
+        }
+
+        nodeB.on("message", async (message) => {
+          let data;
+          try {
+            data = message.json();
+          } catch {
+            return;
+          }
+          if (data.type !== "blog:list") return;
+
+          await nodeB.peer(message.from).sendJson({
+            type: "blog:posts",
+            requestId: data.requestId,
+            posts: POSTS,
+          });
+        });
+
+        ready = true;
+        setStatus(status, "已连接", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0; max-height: 210px">
+            <div><strong>读者 A</strong> ${identityA.card.name}</div>
+            <div><strong>作者 B</strong> ${identityB.card.name}</div>
+            <div><strong>A userId</strong> ${identityA.id}</div>
+            <div><strong>B userId</strong> ${identityB.id}</div>
+          </div>`;
+      }
+
+      async function discover() {
+        if (!nodeA || !nodeB) throw new Error("请先完成连接");
+
+        blogResult.html = "";
+        await nodeB.services.register(SERVICE_ID);
+        const authors = await nodeA.services.find(SERVICE_ID);
+        author = authors.find((peer) => peer.id !== nodeA.id) ?? authors[0];
+
+        if (!author) throw new Error("没有找到在线博客作者");
+
+        setStatus(status, "已找到作者", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0; max-height: 240px">
+            <div><strong>appId</strong> ${SERVICE_ID}</div>
+            <div><strong>作者 userId</strong> ${author.id}</div>
+            <div><strong>作者卡片</strong> ${escapeHtml(author.card?.name ?? "会话建立后同步")}</div>
+          </div>`;
+      }
+
+      function waitForPosts(authorId, requestId, timeout = 8000) {
+        return new Promise((resolve, reject) => {
+          let timer = null;
+          const off = nodeA.on("message", (message) => {
+            if (message.from !== authorId) return;
+            let data;
+            try {
+              data = message.json();
+            } catch {
+              return;
+            }
+            if (data.type !== "blog:posts" || data.requestId !== requestId) return;
+            cleanup();
+            resolve(data);
+          });
+          const cleanup = () => {
+            off();
+            clearTimeout(timer);
+          };
+          timer = setTimeout(() => {
+            cleanup();
+            reject(new Error("博客请求超时"));
+          }, timeout);
+        });
+      }
+
+      async function fetchPosts() {
+        if (!author) throw new Error("请先通过服务发现找到作者");
+
+        const requestId = crypto.randomUUID();
+        const pending = waitForPosts(author.id, requestId);
+        await author.sendJson({ type: "blog:list", requestId });
+        const response = await pending;
+
+        setStatus(status, "文章已返回", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0; max-height: 240px">
+            <div><strong>appId</strong> ${SERVICE_ID}</div>
+            <div><strong>作者 userId</strong> ${author.id}</div>
+            <div><strong>作者卡片</strong> ${escapeHtml(author.card?.name ?? "作者 B")}</div>
+            <div><strong>文章数</strong> ${response.posts.length}</div>
+          </div>`;
+        blogResult.html = `
+          <div class="blog-posts">
+            ${response.posts
+              .map(
+                (post) => `
+                  <article class="blog-post">
+                    <h3>${escapeHtml(post.title)}</h3>
+                    <p>${escapeHtml(post.body)}</p>
+                    <div class="blog-post-meta">作者 ${escapeHtml(author.card?.name ?? "作者 B")}</div>
+                  </article>`,
+              )
+              .join("")}
+          </div>`;
+      }
+
+      const steps = [
+        { title: "加载读者和作者", description: "两个 PeerNode" },
+        { title: "服务发现", description: "services.find 找作者" },
+        { title: "请求文章", description: "PeerSession 返回内容" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            if (index === 0) {
+              setStatus(status, "连接中", "busy");
+              codeHistory.set(index, "读者和作者", `import { PeerNode, PeerIdentity } from "/nos/peer/index.js";
+
+const RELAY_URL = "ws://localhost:8081";
+
+const identityA = await PeerIdentity.ensure();        // 读者 A
+const identityB = await PeerIdentity.ensure("demo-b"); // 作者 B
+
+await identityA.updateCard({ name: "读者 A" });
+await identityB.updateCard({ name: "作者 B" });
+
+const nodeA = await PeerNode.connect({ relay: RELAY_URL, identity: identityA });
+const nodeB = await PeerNode.connect({ relay: RELAY_URL, identity: identityB });`);
+              await connect();
+              return;
+            }
+
+            if (index === 1) {
+              setStatus(status, "查询作者", "busy");
+              codeHistory.set(index, "服务发现", `await nodeB.services.register("noneos-case-blog");
+
+const authors = await nodeA.services.find("noneos-case-blog");
+const author = authors[0];
+
+console.log(author.id, author.card);`);
+              await discover();
+              return;
+            }
+
+            setStatus(status, "请求文章中", "busy");
+            codeHistory.set(index, "请求文章", `author.sendJson({
+  type: "blog:list",
+  requestId: crypto.randomUUID(),
+});
+
+nodeA.on("message", (message) => {
+  if (message.from !== author.id) return;
+  const data = message.json();
+  if (data.type === "blog:posts") {
+    console.log(data.posts);
+  }
+});`);
+            await fetchPosts();
+          } catch (error) {
+            setStatus(status, "运行失败", "err");
+            result.html = `
+              <div class="case-result-empty" style="color: var(--md-sys-color-error)">
+                ${escapeHtml(error?.message || error)}
+              </div>`;
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

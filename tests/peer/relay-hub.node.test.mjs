@@ -6,6 +6,8 @@ import { WebSocketTransport } from "../../nos/peer/relay/websocket-transport.js"
 import { PeerHub } from "../../nos/peer/hub/hub.js";
 import { PeerSession } from "../../nos/peer/session.js";
 import { encodeFrame, FrameType } from "../../nos/peer/framing.js";
+import { createIdentity } from "../../nos/peer/identity.js";
+import { PeerCard } from "../../nos/peer/card.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const bytes = (s) => new TextEncoder().encode(s);
@@ -158,39 +160,38 @@ test("PeerHub broadcasts to all tabs and accepts sends from any tab", async () =
 
 test("PeerHub exchanges public cards when sessions open", async () => {
   const [ta, tb] = createTransportPair();
-  const muxA = new RelayMux({ transport: ta, localId: "alice" });
-  const muxB = new RelayMux({ transport: tb, localId: "bob" });
+  const identityA = await createIdentity();
+  const identityB = await createIdentity();
+  const muxA = new RelayMux({ transport: ta, localId: identityA.userId });
+  const muxB = new RelayMux({ transport: tb, localId: identityB.userId });
+  const cardA = PeerCard.from({ name: "Alice", bio: "A" }).bindIdentity(identityA);
+  const cardB = PeerCard.from({ name: "Bob", bio: "B" }).bindIdentity(identityB);
+  await cardA.sign(identityA);
+  await cardB.sign(identityB);
+
   const hubA = new PeerHub({
     mux: muxA,
-    identity: {
-      userId: "alice",
-      publicKey: "alice-public",
-      card: { name: "Alice", bio: "A" },
-    },
+    identity: { ...identityA, card: cardA },
   });
   const hubB = new PeerHub({
     mux: muxB,
-    identity: {
-      userId: "bob",
-      publicKey: "bob-public",
-      card: { name: "Bob", bio: "B" },
-    },
+    identity: { ...identityB, card: cardB },
   });
   const tabA = new FakePort("a");
   const tabB = new FakePort("b");
   hubA.registerPort(tabA);
   hubB.registerPort(tabB);
 
-  await hubA.send("bob", bytes("hello"));
-  await tick();
-  await tick();
-  await tick();
+  await hubA.send(identityB.userId, bytes("hello"));
+  await new Promise((resolve) => setTimeout(resolve, 100));
 
   const cardForBob = tabB.messages.find(
-    (message) => message.type === "card" && message.peerId === "alice",
+    (message) =>
+      message.type === "card" && message.peerId === identityA.userId,
   );
   const cardForAlice = tabA.messages.find(
-    (message) => message.type === "card" && message.peerId === "bob",
+    (message) =>
+      message.type === "card" && message.peerId === identityB.userId,
   );
   assert.equal(cardForBob?.card?.name, "Alice");
   assert.equal(cardForAlice?.card?.name, "Bob");

@@ -58,7 +58,7 @@ const work = await PeerIdentity.ensure("work");    // 同一域名下的另一�
 console.log(identity.id); // sha256(publicKey)
 ```
 
-`PeerIdentity` 负责密钥与签名。`ensure(account)` 按账号名加载，没有才创建；省略账号名使用 `default`。同一域名可保存多个账号。`PeerNode.connect()` 省略 `identity` 时由 SharedWorker 按 `account` 加载/生成并持久化到 `nos/storage`，页面侧只拿到公钥。身份自带公开卡片：`identity.updateCard({ name, bio })`，PeerSession 建立后自动交换，`peer.card` 读取对方卡片。
+`PeerIdentity` 负责密钥与签名。`ensure(account)` 按账号名加载，没有才创建；省略账号名使用 `default`。同一域名可保存多个账号。`PeerNode.connect()` 省略 `identity` 时由 SharedWorker 按 `account` 加载/生成并持久化到 `nos/storage`，页面侧只拿到公钥。身份自带公开卡片：`identity.updateCard({ name, bio })`，卡片带 `userId` / `publicKey` / `signature`，可用 `PeerCard.verify()` 独立验签；PeerSession 建立后自动交换，Hub 会拒绝无效卡片，`peer.card` 读取对方卡片。
 
 ### 推荐入口：PeerNode
 
@@ -81,7 +81,7 @@ await bob.sendText("hello");
 - 所有标签页共享一条 Relay WS 和同一身份
 - 自动尝试 RTC 直连，失败回退 WS
 - 可选 E2EE（身份 + 公钥解析）
-- 不传 `identity` 时用 `account` 选择账号（默认 `"default"`）；传了 `identity` 时账号自动取 `identity.account`，不用重复传
+- 不传 `identity` 时用 `account` 选择账号（默认 `"default"`）；传了 `identity` 时账号自动取 `identity.account`，不用重复传；`name` 只是 SharedWorker 通道名，不是卡片昵称，默认自动生成
 
 底层 `PeerHubClient` 仍保留，用于直接操作 MessagePort / 多标签页广播。
 

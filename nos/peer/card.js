@@ -1,9 +1,15 @@
 /**
- * PeerCard：随身份一起保存、在互联时交换的公开资料卡片
+ * PeerCard：带公钥与签名的公开资料卡片
  *
- * 卡片不是加密身份的一部分，但属于这个 userId。
- * 只包含公开信息，不包含私钥。
+ * 卡片自带 publicKey 与 signature，收到卡片的人可以直接验证：
+ * 1. userId === SHA-256(publicKey)
+ * 2. signature 能由 publicKey 验证通过
+ *
+ * account 只用于本机定位私钥，不会进入卡片。
  */
+import { getHash } from "../util/hash/get-hash.js";
+import { verifySignature } from "./identity.js";
+
 const MAX_NAME = 80;
 const MAX_BIO = 500;
 const MAX_AVATAR = 200_000;
@@ -12,11 +18,22 @@ const toString = (value, max) =>
   typeof value === "string" ? value.slice(0, max) : "";
 
 export class PeerCard {
-  constructor({ name, bio, avatar, updatedAt } = {}) {
+  constructor({
+    userId,
+    publicKey,
+    name,
+    bio,
+    avatar,
+    updatedAt,
+    signature,
+  } = {}) {
+    this.userId = typeof userId === "string" ? userId : "";
+    this.publicKey = typeof publicKey === "string" ? publicKey : "";
     this.name = toString(name, MAX_NAME);
     this.bio = toString(bio, MAX_BIO);
     this.avatar = toString(avatar, MAX_AVATAR);
     this.updatedAt = typeof updatedAt === "string" ? updatedAt : null;
+    this.signature = typeof signature === "string" ? signature : null;
   }
 
   static from(value) {
@@ -31,6 +48,47 @@ export class PeerCard {
     });
   }
 
+  /** 收到卡片后可直接用卡片自带的 publicKey 验证。 */
+  static async verify(value) {
+    const card = PeerCard.from(value);
+    if (!card.userId || !card.publicKey || !card.signature) return false;
+    if ((await getHash(card.publicKey)) !== card.userId) return false;
+    return verifySignature(card.publicKey, card.signingPayload, card.signature);
+  }
+
+  /** 实例方法，等价于 PeerCard.verify(card)。 */
+  verify() {
+    return PeerCard.verify(this);
+  }
+
+  get signingPayload() {
+    return JSON.stringify({
+      userId: this.userId,
+      publicKey: this.publicKey,
+      name: this.name,
+      bio: this.bio,
+      avatar: this.avatar,
+      updatedAt: this.updatedAt,
+    });
+  }
+
+  bindIdentity({ userId, publicKey } = {}) {
+    if (this.userId !== userId || this.publicKey !== publicKey) {
+      this.userId = userId || "";
+      this.publicKey = publicKey || "";
+      this.signature = null;
+    }
+    return this;
+  }
+
+  async sign(identity) {
+    if (!identity?.sign) throw new TypeError("card.sign requires an identity");
+    this.userId = identity.userId;
+    this.publicKey = identity.publicKey;
+    this.signature = await identity.sign(this.signingPayload);
+    return this;
+  }
+
   update(patch = {}) {
     if (Object.hasOwn(patch, "name")) this.name = toString(patch.name, MAX_NAME);
     if (Object.hasOwn(patch, "bio")) this.bio = toString(patch.bio, MAX_BIO);
@@ -38,15 +96,19 @@ export class PeerCard {
       this.avatar = toString(patch.avatar, MAX_AVATAR);
     }
     this.updatedAt = new Date().toISOString();
+    this.signature = null;
     return this;
   }
 
   toJSON() {
     return {
+      userId: this.userId,
+      publicKey: this.publicKey,
       name: this.name,
       bio: this.bio,
       avatar: this.avatar,
       updatedAt: this.updatedAt,
+      signature: this.signature,
     };
   }
 }

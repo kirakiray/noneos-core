@@ -149,7 +149,12 @@
               <div class="case-copy">
                 <p>
                   最后直接读取 <code>identity.card.toJSON()</code>。
-                  右侧会显示完整的卡片 JSON 和更新时间。
+                  右侧会显示完整的卡片 JSON，包括公钥和签名。
+                </p>
+                <p>
+                  收到这张卡片的人不需要查服务端，直接调用
+                  <code>PeerCard.verify(card)</code>，用卡片自带的
+                  <code>publicKey</code> 验证签名即可。
                 </p>
                 <div class="case-callout">
                   这说明：身份是稳定的，卡片是可迭代的。应用可以随时更新卡片，
@@ -158,6 +163,7 @@
               </div>
               <div class="case-actions">
                 <st-button variant="outlined" class="case-run">重新读取</st-button>
+                <st-button variant="outlined" id="case-verify">验证卡片</st-button>
                 <span class="spacer"></span>
                 <st-button id="case-copy">复制 userId</st-button>
               </div>
@@ -185,7 +191,7 @@
     </div>
 
     <script type="module">
-      import { PeerIdentity } from "/nos/peer/index.js";
+      import { PeerCard, PeerIdentity } from "/nos/peer/index.js";
       import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
 
       const codeBox = $("#case-code");
@@ -310,13 +316,14 @@ console.log(identity.card);`);
 
             profile = identity.card;
             const saved = profile.toJSON();
-            codeHistory.set(index, "读取资料", `const saved = identity.card.toJSON();
+            const cardValid = await PeerCard.verify(saved);
+            codeHistory.set(index, "读取并验证资料", `import { PeerCard } from "/nos/peer/index.js";
 
-console.log(saved);
-// {
-//   name, bio, avatar,
-//   updatedAt
-// }`);
+const card = identity.card.toJSON();
+
+console.log(card);
+console.log(await PeerCard.verify(card)); // true
+// 用卡片自带 publicKey 验证签名`);
             profileBox.html = `
               <div class="case-profile">
                 <div class="case-profile-row">
@@ -327,8 +334,11 @@ console.log(saved);
                   </div>
                 </div>
                 <pre class="case-response" style="max-height: 230px">${escapeHtml(JSON.stringify(saved, null, 2))}</pre>
+                <div class="case-code-inline" style="color: var(--md-sys-color-${cardValid ? "success" : "error"})">
+                  签名验证 · ${cardValid ? "有效" : "无效"}
+                </div>
               </div>`;
-            setStatus(status, "读取成功", "ok");
+            setStatus(status, cardValid ? "卡片签名有效" : "卡片签名无效", cardValid ? "ok" : "err");
           } catch (error) {
             setStatus(status, "运行失败", "err");
             profileBox.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
@@ -352,6 +362,11 @@ console.log(saved);
         if (!identity) return;
         await navigator.clipboard?.writeText(identity.id);
         setStatus(status, "userId 已复制", "ok");
+      });
+      $("#case-verify").on("click", async () => {
+        if (!identity) return;
+        const valid = await PeerCard.verify(identity.card);
+        setStatus(status, valid ? "卡片签名有效" : "卡片签名无效", valid ? "ok" : "err");
       });
       wizard.start();
     </script>

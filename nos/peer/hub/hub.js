@@ -194,9 +194,14 @@ export class PeerHub {
   }
 
   async #sendCard(peerId) {
-    const card = this.#identity?.card;
-    if (!card) return;
-    return this.#sendFramed(peerId, CARD, card.toJSON?.() ?? card);
+    const identity = this.#identity;
+    if (!identity?.card) return;
+    const card = PeerCard.from(identity.card).bindIdentity(identity);
+    if (typeof identity.sign === "function" && !(await PeerCard.verify(card))) {
+      await card.sign(identity);
+    }
+    identity.card = card;
+    return this.#sendFramed(peerId, CARD, card.toJSON());
   }
 
   async #getCodec(peerId) {
@@ -288,8 +293,15 @@ export class PeerHub {
     }
     if (decoded[0] === CARD) {
       try {
-        const card = JSON.parse(new TextDecoder().decode(decoded.subarray(1)));
-        this.#broadcast({ type: "card", peerId, card });
+        const card = PeerCard.from(
+          JSON.parse(new TextDecoder().decode(decoded.subarray(1))),
+        );
+        // 卡片必须属于当前已认证的 peer，并且自带签名可验证。
+        if (card.userId !== peerId || !(await PeerCard.verify(card))) {
+          console.warn("[PeerHub] rejected invalid card from", peerId);
+          return;
+        }
+        this.#broadcast({ type: "card", peerId, card: card.toJSON() });
       } catch (err) {
         console.warn("[PeerHub] invalid card message:", err);
       }

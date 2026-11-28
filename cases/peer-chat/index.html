@@ -10,7 +10,7 @@
       globalThis.$ = $;
     </script>
     <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
-    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/input/input.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/textarea/textarea.html"></l-m>
     <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
     <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
   </head>
@@ -19,7 +19,7 @@
       <header class="case-topbar">
         <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
         <div class="case-topbar-meta">
-          <span>Case 03 / 03</span>
+          <span>Case 03 / 04</span>
           <nos-version auto-install class="case-install"></nos-version>
         </div>
       </header>
@@ -29,14 +29,14 @@
         <h1>两个用户， 在一个页面里互相发消息</h1>
         <p>
           这个案例会加载两个独立账号，每个账号对应一个
-          <code>PeerNode</code>（各自一个 SharedWorker），通过 Relay 完成认证、
-          服务发现和消息投递。右侧聊天记录就是真实的
+          <code>PeerNode</code>。连接后直接使用对方卡片上的
+          <code>userId</code> 找到 <code>Peer</code> 并发送消息，右侧聊天记录就是真实的
           <code>PeerSession</code> 消息。
         </p>
         <div class="case-tags">
           <span class="case-tag">PeerNode</span>
+          <span class="case-tag">PeerCard</span>
           <span class="case-tag">ECDSA 认证</span>
-          <span class="case-tag">PeerSession</span>
           <span class="case-tag">E2EE</span>
         </div>
       </section>
@@ -45,7 +45,7 @@
         <aside class="case-rail">
           <div class="case-rail-head">
             <strong>演示步骤</strong>
-            <span id="case-counter">1 / 3</span>
+            <span id="case-counter">1 / 2</span>
           </div>
           <div class="case-progress"><i id="case-progress"></i></div>
           <ol class="case-steps" id="case-rail"></ol>
@@ -88,35 +88,22 @@
           <article class="case-step" data-step="1">
             <div class="case-panel">
               <div class="case-step-kicker">Step 02</div>
-              <h2>用服务发现找到对方</h2>
+              <h2>用卡片 userId 找到对方</h2>
               <div class="case-copy">
                 <p>
-                  两个用户都注册 <code>noneos-case-chat</code> 服务。
-                  <code>PeerNode</code> 通过 Relay 查询这个 appId 下的在线用户，
-                  拿到对方的 userId。
+                  对方卡片的 <code>userId</code> 就是稳定公开身份。
+                  直接用它调用 <code>node.peer(card.userId)</code> 即可发送消息，
+                  不需要先做服务发现。
                 </p>
-                <p>
-                  服务发现只返回公开的 userId；真正的消息仍然由
-                  PeerSession 点对点/中继传输。
-                </p>
-              </div>
-              <div class="case-actions">
-                <st-button variant="outlined" class="case-run">重新查询</st-button>
-                <span class="spacer"></span>
-              </div>
-            </div>
-          </article>
-
-          <article class="case-step" data-step="2">
-            <div class="case-panel">
-              <div class="case-step-kicker">Step 03</div>
-              <h2>开始聊天</h2>
-              <div class="case-copy">
                 <p>
                   从 A 或 B 输入一句话并发送。消息经 E2EE 加密后由
                   PeerSession 可靠投递，另一端解密并显示；会话建立时双方也会自动
                   交换 <code>PeerCard</code>。
                 </p>
+                <div class="case-callout">
+                  实际远端场景里，这张卡片可以来自邀请、扫码或上一轮交换；
+                  这里两个用户在同一个页面，所以直接拿到 B 的卡片。
+                </div>
               </div>
               <div class="case-chat" style="margin-top: 16px">
                 <div class="case-chat-column">
@@ -125,9 +112,11 @@
                     <div class="case-empty">还没有消息</div>
                   </div>
                   <div class="case-field">
-                    <st-input id="input-a" placeholder="以用户 A 发送消息"></st-input>
+                    <st-textarea id="input-a" rows="2" placeholder="以用户 A 发送消息"></st-textarea>
                   </div>
-                  <st-button id="send-a" disabled>发送</st-button>
+                  <div class="case-chat-send">
+                    <st-button id="send-a" disabled>发送</st-button>
+                  </div>
                 </div>
                 <div class="case-chat-column">
                   <h4><span id="label-b">用户 B</span> · demo-b</h4>
@@ -135,9 +124,11 @@
                     <div class="case-empty">还没有消息</div>
                   </div>
                   <div class="case-field">
-                    <st-input id="input-b" placeholder="以用户 B 发送消息"></st-input>
+                    <st-textarea id="input-b" rows="2" placeholder="以用户 B 发送消息"></st-textarea>
                   </div>
-                  <st-button id="send-b" disabled>发送</st-button>
+                  <div class="case-chat-send">
+                    <st-button id="send-b" disabled>发送</st-button>
+                  </div>
                 </div>
               </div>
               <div class="case-log" id="chat-log"></div>
@@ -160,7 +151,7 @@
               <span id="case-status" class="case-status">等待运行</span>
             </div>
             <div class="case-result" id="case-side-result">
-              <div class="case-result-empty">连接后会显示两个用户和服务发现结果。</div>
+              <div class="case-result-empty">连接后会显示两个用户和卡片。</div>
             </div>
           </section>
         </aside>
@@ -171,7 +162,6 @@
       import { PeerNode, PeerIdentity } from "/nos/peer/index.js";
       import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
 
-      const SERVICE_ID = "noneos-case-chat";
       // 本地默认 Relay
       const RELAY_URL = "ws://localhost:8081";
       const codeBox = $("#case-code");
@@ -236,20 +226,11 @@
         identityB = await PeerIdentity.ensure("demo-b");
         await identityA.updateCard({ name: "用户 A", bio: "PeerNode 演示账号" });
         await identityB.updateCard({ name: "用户 B", bio: "同一页面里的第二个账号" });
-        const suffix = crypto.randomUUID();
 
         try {
           [nodeA, nodeB] = await Promise.all([
-            PeerNode.connect({
-              relay: RELAY_URL,
-              identity: identityA,
-              name: `cases-peer-a-${suffix}`,
-            }),
-            PeerNode.connect({
-              relay: RELAY_URL,
-              identity: identityB,
-              name: `cases-peer-b-${suffix}`,
-            }),
+            PeerNode.connect({ relay: RELAY_URL, identity: identityA }),
+            PeerNode.connect({ relay: RELAY_URL, identity: identityB }),
           ]);
         } catch (error) {
           await closeNodes();
@@ -277,25 +258,10 @@
           <div class="case-log" style="margin: 0; max-height: 210px">
             <div><strong>A · default</strong> ${identityA.card.name}</div>
             <div><strong>B · demo-b</strong> ${identityB.card.name}</div>
+            <div><strong>A card userId</strong> ${identityA.card.userId}</div>
+            <div><strong>B card userId</strong> ${identityB.card.userId}</div>
           </div>`;
         setStatus(status, "已连接", "ok");
-      }
-
-      async function discover() {
-        if (!nodeA || !nodeB) throw new Error("请先完成连接");
-        await Promise.all([
-          nodeA.services.register(SERVICE_ID),
-          nodeB.services.register(SERVICE_ID),
-        ]);
-        const peers = await nodeA.services.find(SERVICE_ID);
-        const userIds = peers.map((peer) => peer.id);
-        log(`服务发现返回 ${peers.length} 个在线用户`, "ok");
-        sideResult.html = `
-          <div class="case-log" style="margin: 0; max-height: 210px">
-            <div><strong>appId</strong> ${SERVICE_ID}</div>
-            <div><strong>userIds</strong> ${JSON.stringify(userIds, null, 2)}</div>
-          </div>`;
-        setStatus(status, "服务已发现", "ok");
       }
 
       async function sendFrom(side) {
@@ -304,7 +270,8 @@
         const text = String(input.ele.value || "").trim();
         if (!text) return;
         const node = side === "a" ? nodeA : nodeB;
-        const target = side === "a" ? identityB.id : identityA.id;
+        const targetCard = side === "a" ? identityB.card : identityA.card;
+        const target = targetCard.userId;
         input.ele.value = "";
         appendMessage(side, text, true);
         log(`${side.toUpperCase()} 发送消息`, "ok");
@@ -320,8 +287,9 @@
         try {
           setStatus(status, "重新连接中", "busy");
           await connect();
-          await discover();
-          codeHistory.set(2, "发送消息", `const bob = nodeA.peer(identityB.id);
+          codeHistory.set(1, "通过卡片 userId 发消息", `const targetCard = identityB.card;
+
+const bob = nodeA.peer(targetCard.userId);
 
 bob.on("message", (message) => {
   console.log(message.text);
@@ -337,8 +305,7 @@ await bob.sendText("你好");`);
 
       const steps = [
         { title: "加载两个账号并连接", description: "ECDSA + PeerNode" },
-        { title: "服务发现", description: "appId 查询在线用户" },
-        { title: "发送消息", description: "PeerSession / E2EE" },
+        { title: "用卡片 userId 通信", description: "PeerCard + PeerSession" },
       ];
 
       const wizard = createCaseWizard({
@@ -368,38 +335,25 @@ const identityB = await PeerIdentity.ensure("demo-b");
 await identityA.updateCard({ name: "用户 A" });
 await identityB.updateCard({ name: "用户 B" });
 
-// 同一页面演示两个用户，所以各自使用独立的 SharedWorker 名称
-// 传 identity 时账号自动取 identity.account，不用再传 account
+// 传 identity 时账号自动取 identity.account
+// SharedWorker 名称也会按账号自动区分，不需要手动传 name
 const nodeA = await PeerNode.connect({
   relay: RELAY_URL,
   identity: identityA,
-  name: "peer-a",
 });
 const nodeB = await PeerNode.connect({
   relay: RELAY_URL,
   identity: identityB,
-  name: "peer-b",
 });
 
 console.log(nodeA.id, nodeB.id);`);
               await connect();
               return;
             }
-            if (index === 1) {
-              codeHistory.set(index, "服务发现", `await Promise.all([
-  nodeA.services.register("noneos-case-chat"),
-  nodeB.services.register("noneos-case-chat"),
-]);
-
-// 返回 Peer 对象，并且已经排除自己
-const peers = await nodeA.services.find("noneos-case-chat");
-console.log(peers.map((peer) => peer.id));`);
-              setStatus(status, "查询中", "busy");
-              await discover();
-              return;
-            }
             if (!ready) throw new Error("请先完成连接");
-            codeHistory.set(2, "发送消息", `const bob = nodeA.peer(identityB.id);
+            codeHistory.set(1, "通过卡片 userId 发消息", `const targetCard = identityB.card;
+
+const bob = nodeA.peer(targetCard.userId);
 
 bob.on("message", (message) => {
   console.log(message.text);
@@ -421,17 +375,17 @@ await bob.sendText("你好");`, "发送消息");
 
       document.querySelectorAll(".case-run").forEach((element) => {
         $(element).on("click", async () => {
-          if (wizard.current === 2) await reconnect();
+          if (wizard.current === 1) await reconnect();
           else wizard.rerun();
         });
       });
       sendA.on("click", () => sendFrom("a"));
       sendB.on("click", () => sendFrom("b"));
       inputA.on("keydown", (event) => {
-        if (event.key === "Enter") sendFrom("a");
+        if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) sendFrom("a");
       });
       inputB.on("keydown", (event) => {
-        if (event.key === "Enter") sendFrom("b");
+        if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) sendFrom("b");
       });
       wizard.start();
     </script>

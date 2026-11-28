@@ -572,6 +572,18 @@ a {
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.case-chat-send {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.case-chat-send st-button {
+  width: fit-content;
+  height: 32px;
+  font-size: 0.78rem;
+}
+
 .case-chat-log {
   display: flex;
   flex: 1;
@@ -590,6 +602,7 @@ a {
   font-size: 0.74rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
   background: var(--md-sys-color-surface-container-high);
 }
 

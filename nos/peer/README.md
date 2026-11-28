@@ -55,7 +55,7 @@ await sender.send(new TextEncoder().encode("hello"));
 |---|---|---|
 | `account` | 本机账号槽，用来定位保存的私钥；`default` / `work` | 否 |
 | `userId` | 由公钥哈希得到的稳定公开身份 | 是 |
-| `card` | 随身份保存的公开资料：名字、简介、头像 | 是（会话建立后交换） |
+| `card` | 随身份保存的公开资料：userId、publicKey、名字、简介、头像、签名 | 是（会话建立后交换） |
 
 `account` 不是用户名，也不能用 `card.name` 代替：卡片名字会变、可能重复，而且收到远端卡片时还没法用它定位本机私钥。
 
@@ -74,9 +74,27 @@ await identity.updateCard({
 
 console.log(identity.card.name);
 console.log(identity.card.toJSON());
+// {
+//   userId, publicKey,
+//   name, bio, avatar, updatedAt,
+//   signature
+// }
 ```
 
-卡片只包含公开资料，不包含私钥。PeerSession 建立后（通常首次发送消息时）会自动交换卡片：
+卡片自带公钥和签名，收到后可以独立验证：
+
+```js
+import { PeerCard } from "/nos/peer/index.js";
+
+const card = identity.card.toJSON();
+await PeerCard.verify(card); // true
+// 或者：identity.card.verify()
+
+// userId === SHA-256(publicKey)
+// signature 由 publicKey 验证
+```
+
+卡片只包含公开资料，不包含私钥。PeerSession 建立后（通常首次发送消息时）会自动交换卡片；Hub 收到卡片后会校验签名和 `userId`，不通过则丢弃：
 
 ```js
 const node = await PeerNode.connect({ relay, account: "work" });
@@ -121,7 +139,7 @@ console.log(peers.map((peer) => peer.id));
   ```
 - 身份层同样按账号名加载：`PeerIdentity.ensure()`（default）或 `PeerIdentity.ensure("work")`；有则复用，没有才创建
 - 传入 `identity` 时 `account` 会自动取 `identity.account`，不需要重复传；只有让 `PeerNode` 自己加载身份时才用 `account` 选择账号
-- 同一页面使用多个账号时，`PeerNode` 会自动为每个账号使用不同的 SharedWorker 名称；只有手动传 `name` 时才需要自己保证唯一
+- `name` 是 SharedWorker 通道名，不是卡片昵称；默认是 `noneos-peer-<account>`，普通多账号场景不需要传。只有要自定义多标签页共享边界时才手动指定 `name`
 - `node.peer(id)` 对同一 `userId` 返回同一个 `Peer` 实例
 - `node.updateCard(patch)` 更新本机卡片并同步给已连接的对端
 - `peer.card` 是对端的公开卡片（会话建立后才有）；`peer.on("card", handler)` 监听卡片到达/更新

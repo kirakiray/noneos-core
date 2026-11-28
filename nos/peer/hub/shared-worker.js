@@ -51,7 +51,12 @@ const ensureHub = ({ url, identity, account }) => {
     const identityObject = identity
       ? await identityFromKeys(identity)
       : await ensureIdentity(requestedAccount);
-    identityObject.card = PeerCard.from(identity?.card ?? identityObject.card);
+    identityObject.card = PeerCard.from(
+      identity?.card ?? identityObject.card,
+    ).bindIdentity(identityObject);
+    if (!(await PeerCard.verify(identityObject.card))) {
+      await identityObject.card.sign(identityObject);
+    }
     localId = identityObject.userId;
     identityPublicKey = identityObject.publicKey;
     await authenticateTransport({ transport, identity: identityObject });

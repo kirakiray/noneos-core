@@ -26,15 +26,17 @@ export class PeerIdentity {
     this.#account = normalizeAccount(account);
     identity.card = PeerCard.from(
       identity.card || PeerCard.createDefault(this.#account),
-    );
+    ).bindIdentity(identity);
     this.#identity = identity;
   }
 
   static async fromKeys({ publicKey, privateKey } = {}, account = "default") {
-    return new PeerIdentity(
+    const identity = new PeerIdentity(
       await identityFromKeys({ publicKey, privateKey }),
       account,
     );
+    await identity.card.sign(identity);
+    return identity;
   }
 
   /** 仅有公开身份（例如由 SharedWorker 持有私钥时）。 */
@@ -45,7 +47,9 @@ export class PeerIdentity {
   static async fromJSON(json, account = "default") {
     const identity = await identityFromJSON(json);
     identity.card = json?.card;
-    return new PeerIdentity(identity, account);
+    const wrapped = new PeerIdentity(identity, account);
+    await wrapped.card.sign(wrapped);
+    return wrapped;
   }
 
   /**

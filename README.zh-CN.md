@@ -77,8 +77,9 @@ scripts/              # 构建、签名、打包工具
 
 ### 交互式案例(`cases/`)
 - [`fs-browser-open/`](cases/fs-browser-open/index.html) — 写入 OPFS 文件，再通过浏览器 GET 打开
-- [`user-profile/`](cases/user-profile/index.html) — 创建本机 ECDSA 身份、查看 userId、写入/更新资料
-- [`peer-chat/`](cases/peer-chat/index.html) — 两个 PeerNode、ECDSA 认证、服务发现与 E2EE 聊天
+- [`user-profile/`](cases/user-profile/index.html) — 加载命名身份，更新带签名的公开卡片 `identity.card`
+- [`peer-chat/`](cases/peer-chat/index.html) — 两个 PeerNode，直接使用对方卡片的 userId 聊天
+- [`peer-blog/`](cases/peer-blog/index.html) — 用 `services.find()` 找到博客作者，通过 PeerSession 请求文章
 
 ### 虚拟文件系统(`nos/fs/`)
 - 基于 **OPFS** 的沙箱化文件系统(`navigator.storage.getDirectory()`)
@@ -88,7 +89,7 @@ scripts/              # 构建、签名、打包工具
 
 ### Peer 用户互联(`nos/peer/`)
 - `PeerNode` — 业务入口：本地身份、一条 Relay 连接、远端 `Peer` 句柄、服务发现与生命周期
-- `PeerCard` — 随身份保存、连接后自动交换的公开资料卡片
+- `PeerCard` — 自带 userId / publicKey / 签名的公开资料卡片，随身份保存并在连接后自动交换
 - `PeerSession` — 与传输无关的可靠性：序号、累计 ACK、重传、乱序缓冲与去重
 - `RelayMux` — 一条 WebSocket 复用多个 peer；SharedWorker 持有连接并广播到标签页
 - 可选 WebRTC — leader 标签页持有 `RTCPeerConnection`；SharedWorker 代理帧，失败自动回退中继

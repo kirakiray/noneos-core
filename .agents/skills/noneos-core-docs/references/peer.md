@@ -41,7 +41,7 @@ const signature = await local.sign("message");
 |---|---|---|
 | `account` | 本机账号槽，用来定位保存的私钥；`default` / `work` | 否 |
 | `userId` | 由公钥哈希得到的稳定公开身份 | 是 |
-| `card` | 随身份保存的公开资料：名字、简介、头像 | 是（会话建立后交换） |
+| `card` | 随身份保存的公开资料：userId、publicKey、名字、简介、头像、签名 | 是（会话建立后交换） |
 
 `account` 不是用户名，也不能用 `card.name` 代替：卡片名字会变、可能重复，而且收到远端卡片时还没法用它定位本机私钥。
 
@@ -55,9 +55,10 @@ await identity.updateCard({
 console.log(identity.card.toJSON());
 ```
 
-- `identity.card`：`PeerCard`，包含 `name` / `bio` / `avatar` / `updatedAt`
-- `identity.updateCard(patch)`：更新并持久化
-- 卡片是公开资料，不包含私钥；PeerSession 建立后（通常首次发送消息时）自动交换
+- `identity.card`：`PeerCard`，包含 `userId` / `publicKey` / `name` / `bio` / `avatar` / `updatedAt` / `signature`
+- `identity.card.toJSON()`：自包含卡片对象，可直接 `PeerCard.verify(card)` 或 `identity.card.verify()`，用卡片自带公钥验签
+- `identity.updateCard(patch)`：更新、签名并持久化
+- 卡片是公开资料，不包含私钥；PeerSession 建立后（通常首次发送消息时）自动交换；Hub 会拒绝 `userId` 与连接身份不一致或签名无效的卡片
 
 ## PeerNode（应用推荐入口）
 
@@ -100,7 +101,7 @@ const peers = await node.services.find("chat-v1");
 - `Peer.state`：`idle` → `connecting` → `open` → `closed`。
 - `PeerNode` 事件：`peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 事件：`message` / `card` / `state` / `error`。
 - `node.card` / `node.updateCard(patch)` 管理本机卡片；`peer.card` 是远端卡片，连接建立后自动同步。
-- 需要手动控制共享范围时再传 `name`；普通多账号场景直接传 `account` 即可。
+- `name` 是 SharedWorker 通道名，不是卡片昵称；默认按 `account` 生成，普通多账号场景不需要传，只有需要自定义多标签页共享边界时才手动指定。
 - `node.close()` 会关闭所有 Peer 和底层 Hub。
 
 ## Hub 客户端（低层）
