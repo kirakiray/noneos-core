@@ -307,8 +307,7 @@ a {
 }
 
 .case-callout {
-  display: flex;
-  gap: 10px;
+  display: block;
   margin: 16px 0;
   padding: 12px 14px;
   border-left: 3px solid var(--md-sys-color-primary);

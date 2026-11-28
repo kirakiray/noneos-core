@@ -184,10 +184,10 @@ export class PeerHubClient {
     }
 
     if (message.type === "card") {
-      this.#cardHandler?.({
-        peerId: message.peerId,
-        card: PeerCard.from(message.card),
-      });
+      const card = PeerCard.from(message.card);
+      // card 本身不携带 userId；Hub 已把 peerId 校验为它的 userId。
+      card.userId = message.peerId;
+      this.#cardHandler?.({ peerId: message.peerId, card });
       return;
     }
 

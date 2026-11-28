@@ -1,7 +1,7 @@
 /**
  * PeerCard：带公钥与签名的公开资料卡片
  *
- * 卡片自带 publicKey 与 signature，收到卡片的人可以直接验证：
+ * 卡片自带 userId、publicKey 与 signature，收到卡片的人可以直接验证：
  * 1. userId === SHA-256(publicKey)
  * 2. signature 能由 publicKey 验证通过
  *
@@ -52,8 +52,22 @@ export class PeerCard {
   static async verify(value) {
     const card = PeerCard.from(value);
     if (!card.userId || !card.publicKey || !card.signature) return false;
-    if ((await getHash(card.publicKey)) !== card.userId) return false;
+    if ((await PeerCard.userIdFromPublicKey(card.publicKey)) !== card.userId) {
+      return false;
+    }
     return verifySignature(card.publicKey, card.signingPayload, card.signature);
+  }
+
+  /** 从卡片或公钥获取 userId：PeerCard.userId(card) / PeerCard.userId(publicKey)。 */
+  static async userId(value) {
+    const publicKey =
+      typeof value === "string" ? value : value?.publicKey;
+    if (!publicKey) throw new TypeError("userId requires a publicKey");
+    return getHash(publicKey);
+  }
+
+  static userIdFromPublicKey(publicKey) {
+    return PeerCard.userId(publicKey);
   }
 
   /** 实例方法，等价于 PeerCard.verify(card)。 */
@@ -70,6 +84,11 @@ export class PeerCard {
       avatar: this.avatar,
       updatedAt: this.updatedAt,
     });
+  }
+
+  async resolveUserId() {
+    this.userId = await PeerCard.userId(this);
+    return this.userId;
   }
 
   bindIdentity({ userId, publicKey } = {}) {

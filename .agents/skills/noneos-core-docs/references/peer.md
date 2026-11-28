@@ -55,8 +55,8 @@ await identity.updateCard({
 console.log(identity.card.toJSON());
 ```
 
-- `identity.card`：`PeerCard`，包含 `userId` / `publicKey` / `name` / `bio` / `avatar` / `updatedAt` / `signature`
-- `identity.card.toJSON()`：自包含卡片对象，可直接 `PeerCard.verify(card)` 或 `identity.card.verify()`，用卡片自带公钥验签
+- `identity.card`：`PeerCard`，序列化后包含 `userId` / `publicKey` / `name` / `bio` / `avatar` / `updatedAt` / `signature`；`userId` 必须等于 `SHA-256(publicKey)`
+- `identity.card.toJSON()`：自包含卡片对象，可直接 `PeerCard.verify(card)` 或 `identity.card.verify()`；验证签名以及 `userId === SHA-256(publicKey)`；`await PeerCard.userId(card)` 用于重新推导 userId
 - `identity.updateCard(patch)`：更新、签名并持久化
 - 卡片是公开资料，不包含私钥；PeerSession 建立后（通常首次发送消息时）自动交换；Hub 会拒绝 `userId` 与连接身份不一致或签名无效的卡片
 

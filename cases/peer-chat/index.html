@@ -101,8 +101,9 @@
                   交换 <code>PeerCard</code>。
                 </p>
                 <div class="case-callout">
-                  实际远端场景里，这张卡片可以来自邀请、扫码或上一轮交换；
-                  这里两个用户在同一个页面，所以直接拿到 B 的卡片。
+                  同一个页面里当然可以直接用 <code>identityB.id</code>；
+                  这里刻意只拿 B 的 <code>card.toJSON()</code>，模拟远端只收到卡片的场景。
+                  <code>card.userId</code> 就是对方的稳定身份。
                 </div>
               </div>
               <div class="case-chat" style="margin-top: 16px">
@@ -270,7 +271,8 @@
         const text = String(input.ele.value || "").trim();
         if (!text) return;
         const node = side === "a" ? nodeA : nodeB;
-        const targetCard = side === "a" ? identityB.card : identityA.card;
+        const targetCard =
+          side === "a" ? identityB.card.toJSON() : identityA.card.toJSON();
         const target = targetCard.userId;
         input.ele.value = "";
         appendMessage(side, text, true);
@@ -287,9 +289,10 @@
         try {
           setStatus(status, "重新连接中", "busy");
           await connect();
-          codeHistory.set(1, "通过卡片 userId 发消息", `const targetCard = identityB.card;
+          codeHistory.set(1, "通过卡片 userId 发消息", `// 模拟从网络收到的卡片 JSON
+const bobCard = identityB.card.toJSON();
 
-const bob = nodeA.peer(targetCard.userId);
+const bob = nodeA.peer(bobCard.userId);
 
 bob.on("message", (message) => {
   console.log(message.text);
@@ -351,9 +354,10 @@ console.log(nodeA.id, nodeB.id);`);
               return;
             }
             if (!ready) throw new Error("请先完成连接");
-            codeHistory.set(1, "通过卡片 userId 发消息", `const targetCard = identityB.card;
+            codeHistory.set(1, "通过卡片 userId 发消息", `// 模拟从网络收到的卡片 JSON
+const bobCard = identityB.card.toJSON();
 
-const bob = nodeA.peer(targetCard.userId);
+const bob = nodeA.peer(bobCard.userId);
 
 bob.on("message", (message) => {
   console.log(message.text);

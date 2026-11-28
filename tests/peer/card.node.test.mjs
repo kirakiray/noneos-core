@@ -47,6 +47,10 @@ test("PeerCard is signed by its identity and verifies with its own publicKey", a
   assert.equal(await PeerCard.verify(card), true);
   assert.equal(await card.verify(), true);
   assert.equal(await PeerCard.verify(card.toJSON()), true);
+  assert.equal(await card.resolveUserId(), identity.userId);
+  assert.equal(await PeerCard.userId(card), identity.userId);
+  assert.equal(await PeerCard.userId(card.publicKey), identity.userId);
+  assert.equal(await PeerCard.userIdFromPublicKey(card.publicKey), identity.userId);
 
   const tampered = card.toJSON();
   tampered.name = "Mallory";

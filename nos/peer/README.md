@@ -91,7 +91,8 @@ await PeerCard.verify(card); // true
 // 或者：identity.card.verify()
 
 // userId === SHA-256(publicKey)
-// signature 由 publicKey 验证
+// 签名覆盖 userId + publicKey + 资料字段
+// 需要从公钥重新推导时：await PeerCard.userId(card)
 ```
 
 卡片只包含公开资料，不包含私钥。PeerSession 建立后（通常首次发送消息时）会自动交换卡片；Hub 收到卡片后会校验签名和 `userId`，不通过则丢弃：

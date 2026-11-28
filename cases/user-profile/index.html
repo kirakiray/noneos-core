@@ -149,8 +149,14 @@
               <div class="case-copy">
                 <p>
                   最后直接读取 <code>identity.card.toJSON()</code>。
-                  右侧会显示完整的卡片 JSON，包括公钥和签名。
+                  返回对象包含这些基础字段：
                 </p>
+                <ul class="case-field-list">
+                  <li><code>userId</code> / <code>publicKey</code>：身份标识与验签公钥，二者必须满足哈希关系</li>
+                  <li><code>name</code> / <code>bio</code> / <code>avatar</code>：公开资料</li>
+                  <li><code>updatedAt</code>：最后更新时间</li>
+                  <li><code>signature</code>：覆盖以上字段的签名</li>
+                </ul>
                 <p>
                   收到这张卡片的人不需要查服务端，直接调用
                   <code>PeerCard.verify(card)</code>，用卡片自带的
@@ -321,9 +327,15 @@ console.log(identity.card);`);
 
 const card = identity.card.toJSON();
 
+// card = {
+//   userId, publicKey,
+//   name, bio, avatar,
+//   updatedAt, signature
+// }
 console.log(card);
-console.log(await PeerCard.verify(card)); // true
-// 用卡片自带 publicKey 验证签名`);
+
+// 验证签名，以及 userId === SHA-256(publicKey)
+console.log(await PeerCard.verify(card)); // true`);
             profileBox.html = `
               <div class="case-profile">
                 <div class="case-profile-row">

@@ -296,7 +296,7 @@ export class PeerHub {
         const card = PeerCard.from(
           JSON.parse(new TextDecoder().decode(decoded.subarray(1))),
         );
-        // 卡片必须属于当前已认证的 peer，并且自带签名可验证。
+        // userId 必须与已认证 peerId 一致，且与 publicKey、签名互相吻合。
         if (card.userId !== peerId || !(await PeerCard.verify(card))) {
           console.warn("[PeerHub] rejected invalid card from", peerId);
           return;

@@ -58,7 +58,7 @@ const work = await PeerIdentity.ensure("work");    // 同一域名下的另一�
 console.log(identity.id); // sha256(publicKey)
 ```
 
-`PeerIdentity` 负责密钥与签名。`ensure(account)` 按账号名加载，没有才创建；省略账号名使用 `default`。同一域名可保存多个账号。`PeerNode.connect()` 省略 `identity` 时由 SharedWorker 按 `account` 加载/生成并持久化到 `nos/storage`，页面侧只拿到公钥。身份自带公开卡片：`identity.updateCard({ name, bio })`，卡片带 `userId` / `publicKey` / `signature`，可用 `PeerCard.verify()` 独立验签；PeerSession 建立后自动交换，Hub 会拒绝无效卡片，`peer.card` 读取对方卡片。
+`PeerIdentity` 负责密钥与签名。`ensure(account)` 按账号名加载，没有才创建；省略账号名使用 `default`。同一域名可保存多个账号。`PeerNode.connect()` 省略 `identity` 时由 SharedWorker 按 `account` 加载/生成并持久化到 `nos/storage`，页面侧只拿到公钥。身份自带公开卡片：`identity.updateCard({ name, bio })`，卡片带 `userId` / `publicKey` / `signature`，可用 `PeerCard.verify()` 验证签名和 userId/publicKey 的哈希关系；PeerSession 建立后自动交换，Hub 会拒绝无效卡片，`peer.card` 读取对方卡片。
 
 ### 推荐入口：PeerNode
 
