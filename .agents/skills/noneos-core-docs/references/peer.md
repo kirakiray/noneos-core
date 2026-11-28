@@ -18,25 +18,66 @@ PeerSession（可靠序号/ACK/重传/去重，传输无关）
 
 ## 身份
 
-```js
-import { createIdentity } from "/nos/peer/identity.js";
-
-const identity = await createIdentity();
-// identity.userId  = SHA-256(publicKey base64) hex
-// identity.publicKey / identity.privateKey（base64）
-const signature = await identity.sign("message");
-```
-
-持久化（SharedWorker 自动使用）：
+`PeerIdentity` 是身份领域对象，只负责密钥、`userId` 和签名：
 
 ```js
-import { loadOrCreateIdentity } from "/nos/peer/identity-store.js";
-const identity = await loadOrCreateIdentity();
+import { PeerIdentity } from "/nos/peer/index.js";
+
+const local = await PeerIdentity.loadOrCreate();          // 默认账号 default
+const work = await PeerIdentity.loadOrCreate("work");     // 同一域名下的另一个账号
+const same = await PeerIdentity.fromKeys(local.toJSON());
+const publicOnly = PeerIdentity.fromPublic({ userId, publicKey });
+
+// local.id / local.userId = SHA-256(publicKey base64) hex
+// local.publicKey / local.privateKey（base64）
+const signature = await local.sign("message");
 ```
 
-身份保存在 `nos/storage` 的 `nos-peer-identity` 空间，私钥只在本机。
+身份按账号名保存在 `nos/storage` 的 `nos-peer-identity` 空间：`loadOrCreate()` 使用 `default`，`loadOrCreate("work")` 使用 `work`。有则复用，没有才创建；旧版本的默认身份会自动迁移，私钥只在本机。
 
-## Hub 客户端（应用推荐入口）
+## PeerNode（应用推荐入口）
+
+`PeerNode` 表示“我”：持有身份、一条 Relay 连接、所有远端 `Peer` 和服务发现。
+
+```js
+import { PeerNode } from "/nos/peer/index.js";
+
+const node = await PeerNode.connect({
+  relay: "ws://localhost:8081",
+  // account 省略时为 "default"
+  account: "default",
+});
+
+console.log(node.id); // 本地 userId
+
+node.on("message", (message) => {
+  console.log(message.from, message.text);
+});
+
+const bob = node.peer(remoteUserId); // 同一 userId 返回同一 Peer
+
+bob.on("message", (message) => console.log(message.text));
+bob.on("state", ({ state, previous }) => console.log(previous, "->", state));
+
+await bob.sendText("hello");
+await bob.sendJson({ type: "ping" });
+
+// 服务发现：返回 Peer[]，已排除自己
+await node.services.register("chat-v1");
+const peers = await node.services.find("chat-v1");
+```
+
+- `PeerNode.connect()` 完成 ECDSA 挑战应答并建立 SharedWorker；省略 `identity` 时由 SharedWorker 按 `account` 加载/生成身份，页面只拿到公钥（`node.identity.hasPrivateKey === false`）。
+- `account` 省略时为 `"default"`；同一页面多个账号时 `PeerNode` 会自动使用不同的 SharedWorker 名称。
+- 手动传入 `identity` 时也要传对应的 `account`，避免身份和 SharedWorker 账号标签不一致。
+- `Peer.state`：`idle` → `connecting` → `open` → `closed`。
+- `PeerNode` 事件：`peer` / `message` / `state` / `error` / `close`；`Peer` 事件：`message` / `state` / `error`。
+- 需要手动控制共享范围时再传 `name`；普通多账号场景直接传 `account` 即可。
+- `node.close()` 会关闭所有 Peer 和底层 Hub。
+
+## Hub 客户端（低层）
+
+`PeerNode` 内部使用 `PeerHubClient`；只有需要直接操作 MessagePort / 多标签页广播时才使用。
 
 ```js
 import { PeerHubClient } from "/nos/peer/hub/client.js";
@@ -48,6 +89,7 @@ console.log(hub.userId);
 hub.onMessage((payload, { peerId, seq }) => {
   console.log(peerId, seq, new TextDecoder().decode(payload));
 });
+hub.onPeer(({ peerId, state }) => console.log(peerId, state));
 
 await hub.send(remoteUserId, new TextEncoder().encode("hello"));
 

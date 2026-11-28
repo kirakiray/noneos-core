@@ -3,8 +3,15 @@
  *
  * 身份与私钥保存在 nos/storage 的独立空间；SharedWorker 首次启动时
  * 读取或生成，标签页不需要接触私钥。
+ *
+ * 同一域名下按账号名保存多个身份：
+ *   loadOrCreateIdentity()        -> default
+ *   loadOrCreateIdentity("work")  -> work
+ *
+ * 旧版本的单一 "identity" 键会自动迁移到默认账号。
  */
 import { getStorage } from "../storage/main.js";
+import { DEFAULT_ACCOUNT, normalizeAccount } from "./accounts.js";
 import {
   createIdentity,
   identityFromKeys,
@@ -12,27 +19,51 @@ import {
 } from "./identity.js";
 
 const STORAGE_ID = "nos-peer-identity";
-const IDENTITY_KEY = "identity";
+const ACCOUNT_PREFIX = "identity:";
+const LEGACY_IDENTITY_KEY = "identity";
 const store = getStorage(STORAGE_ID);
 
-export const loadIdentity = async () => {
-  const saved = await store.getItem(IDENTITY_KEY);
+const keyFor = (account) => `${ACCOUNT_PREFIX}${account}`;
+
+export const loadIdentity = async (account = DEFAULT_ACCOUNT) => {
+  const name = normalizeAccount(account);
+  const key = keyFor(name);
+
+  let saved = await store.getItem(key);
+  if (!saved && name === DEFAULT_ACCOUNT) {
+    // 兼容旧版本：唯一的 "identity" 键就是默认用户。
+    saved = await store.getItem(LEGACY_IDENTITY_KEY);
+    if (saved) {
+      await store.setItem(key, saved);
+      await store.removeItem(LEGACY_IDENTITY_KEY);
+    }
+  }
+
   if (!saved?.publicKey || !saved?.privateKey) return null;
   return identityFromKeys(saved);
 };
 
-export const loadOrCreateIdentity = async () => {
-  const existing = await loadIdentity();
+export const loadOrCreateIdentity = async (account = DEFAULT_ACCOUNT) => {
+  const name = normalizeAccount(account);
+  const existing = await loadIdentity(name);
   if (existing) return existing;
+
   const identity = await createIdentity();
-  await store.setItem(IDENTITY_KEY, identityToJSON(identity));
+  await store.setItem(keyFor(name), identityToJSON(identity));
   return identity;
 };
 
-export const saveIdentity = async (identity) => {
-  await store.setItem(IDENTITY_KEY, identityToJSON(identity));
+export const saveIdentity = async (identity, account = DEFAULT_ACCOUNT) => {
+  const name = normalizeAccount(account);
+  await store.setItem(keyFor(name), identityToJSON(identity));
 };
 
-export const clearIdentity = async () => {
-  await store.removeItem(IDENTITY_KEY);
+export const clearIdentity = async (account = DEFAULT_ACCOUNT) => {
+  const name = normalizeAccount(account);
+  await store.removeItem(keyFor(name));
+  if (name === DEFAULT_ACCOUNT) {
+    await store.removeItem(LEGACY_IDENTITY_KEY);
+  }
 };
+
+export { DEFAULT_ACCOUNT };

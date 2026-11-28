@@ -1,0 +1,144 @@
+/**
+ * Peer：远端用户句柄
+ *
+ * 业务层通过它订阅某个人的消息、观察连接状态、发送数据。
+ * 不暴露 PeerSession / Link / MessagePort 等传输细节。
+ */
+import { Emitter } from "./emitter.js";
+import { toBytes } from "./bytes.js";
+
+const PEER_STATES = new Set(["idle", "connecting", "open", "closed"]);
+
+export class PeerMessage {
+  #data;
+
+  constructor({ from, to, data, seq = null, receivedAt = Date.now() } = {}) {
+    if (typeof from !== "string" || !from) {
+      throw new TypeError("PeerMessage.from must be a non-empty string");
+    }
+    if (typeof to !== "string" || !to) {
+      throw new TypeError("PeerMessage.to must be a non-empty string");
+    }
+    this.from = from;
+    this.to = to;
+    this.seq = seq;
+    this.receivedAt = receivedAt;
+    this.#data = toBytes(data);
+  }
+
+  get data() {
+    return this.#data.slice();
+  }
+
+  get byteLength() {
+    return this.#data.byteLength;
+  }
+
+  get text() {
+    return new TextDecoder().decode(this.#data);
+  }
+
+  json() {
+    return JSON.parse(this.text);
+  }
+}
+
+export class MessageReceipt {
+  constructor({ to, seq = null, acked = false, attempts = 0 } = {}) {
+    this.to = to;
+    this.seq = seq;
+    this.acked = acked;
+    this.attempts = attempts;
+  }
+}
+
+export class Peer {
+  #node;
+  #id;
+  #state = "idle";
+  #emitter = new Emitter();
+
+  constructor(node, id) {
+    if (!node) throw new TypeError("Peer requires a PeerNode");
+    if (typeof id !== "string" || !id) {
+      throw new TypeError("Peer id must be a non-empty string");
+    }
+    this.#node = node;
+    this.#id = id;
+  }
+
+  get id() {
+    return this.#id;
+  }
+
+  get userId() {
+    return this.#id;
+  }
+
+  get state() {
+    return this.#state;
+  }
+
+  on(type, handler) {
+    if (!["message", "state", "error"].includes(type)) {
+      throw new TypeError(`unsupported Peer event: ${type}`);
+    }
+    return this.#emitter.on(type, handler);
+  }
+
+  send(data, options = {}) {
+    if (this.#state === "closed") {
+      return Promise.reject(new Error(`peer ${this.#id} is closed`));
+    }
+    if (this.#state === "idle") this.#setState("connecting");
+    return this.#node
+      .send(this.#id, data, options)
+      .then((receipt) => {
+        this.#setState("open");
+        return receipt;
+      })
+      .catch((err) => {
+        if (this.#state === "connecting") this.#setState("idle");
+        this.#emitter.emit("error", err);
+        throw err;
+      });
+  }
+
+  sendText(text) {
+    return this.send(new TextEncoder().encode(String(text)));
+  }
+
+  sendJson(value) {
+    return this.send(new TextEncoder().encode(JSON.stringify(value)));
+  }
+
+  /** @internal 由 PeerNode 在收到消息时调用 */
+  _receive(message) {
+    this.#setState("open");
+    this.#emitter.emit("message", message);
+  }
+
+  /** @internal 由 PeerNode 在 Hub 报告会话建立时调用 */
+  _markOpen() {
+    if (this.#state !== "closed") this.#setState("open");
+  }
+
+  /** @internal */
+  _fail(err) {
+    this.#emitter.emit("error", err);
+  }
+
+  /** @internal */
+  _close(reason = "closed") {
+    if (this.#state === "closed") return;
+    this.#setState("closed", reason);
+  }
+
+  #setState(next, reason) {
+    if (!PEER_STATES.has(next)) throw new Error(`unknown peer state: ${next}`);
+    if (this.#state === next) return;
+    const previous = this.#state;
+    this.#state = next;
+    this.#emitter.emit("state", { state: next, previous, reason });
+  }
+}

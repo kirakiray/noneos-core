@@ -8,6 +8,7 @@
  *   tab -> hub: { type: "send", id, peerId, data, reliable }
  *   hub -> tab: { type: "sent", id, result } | { type: "send-error", id, message }
  *   hub -> tab: { type: "message", peerId, seq, payload }
+ *   hub -> tab: { type: "peer-open", peerId } | { type: "peer-close", peerId, reason }
  */
 import { PeerSession } from "../session.js";
 import { toBytes } from "../bytes.js";
@@ -98,7 +99,10 @@ export class PeerHub {
     if (this.#closed) return;
     this.#closed = true;
     this.#unbindLink?.();
-    for (const session of this.#sessions.values()) session.close(reason);
+    for (const [peerId, session] of this.#sessions) {
+      this.#broadcast({ type: "peer-close", peerId, reason });
+      session.close(reason);
+    }
     this.#sessions.clear();
     for (const proxy of this.#rtcLinks.values()) proxy.close();
     this.#rtcLinks.clear();
@@ -122,6 +126,7 @@ export class PeerHub {
     });
     session.start();
     this.#sessions.set(peerId, session);
+    this.#broadcast({ type: "peer-open", peerId });
     this.#requestRtc(peerId);
     return session;
   }

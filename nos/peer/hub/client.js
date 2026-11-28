@@ -2,8 +2,10 @@
  * SharedWorker Hub 客户端（Stage 2）
  *
  * 页面侧只持有 MessagePort；连接、PeerSession、加密都在 hub 内。
+ * 业务层通常使用 PeerNode 包装，只有需要直接操作端口时才用本类。
  */
 import { toBytes } from "../bytes.js";
+import { normalizeAccount } from "../accounts.js";
 import { RtcLeader } from "../rtc/leader.js";
 
 export class PeerHubClient {
@@ -12,8 +14,11 @@ export class PeerHubClient {
   #pending = new Map();
   #requestId = 1;
   #messageHandler = null;
+  #peerHandler = null;
   #closed = false;
   #userId = null;
+  #publicKey = null;
+  #account = null;
   #leader = null;
 
   constructor({ url = "/nos/peer/hub/shared-worker.js", name = "noneos-peer" } = {}) {
@@ -36,6 +41,14 @@ export class PeerHubClient {
     };
   }
 
+  /** 订阅远端会话状态（open / closed），供 PeerNode 维护 Peer 状态。 */
+  onPeer(handler) {
+    this.#peerHandler = handler;
+    return () => {
+      if (this.#peerHandler === handler) this.#peerHandler = null;
+    };
+  }
+
   request(type, payload = {}) {
     if (this.#closed) return Promise.reject(new Error("hub client is closed"));
     const id = this.#requestId++;
@@ -49,13 +62,26 @@ export class PeerHubClient {
     return this.#userId;
   }
 
-  async connect({ url, identity } = {}) {
+  get publicKey() {
+    return this.#publicKey;
+  }
+
+  get account() {
+    return this.#account;
+  }
+
+  async connect({ url, identity, account } = {}) {
     if (identity && (!identity.publicKey || !identity.privateKey)) {
       throw new TypeError("identity must include publicKey and privateKey");
     }
-    if (identity) this.#userId = identity.userId;
+    this.#account = normalizeAccount(account);
+    if (identity) {
+      this.#userId = identity.userId;
+      this.#publicKey = identity.publicKey;
+    }
     const info = await this.request("connect", {
       url,
+      account: this.#account,
       identity: identity
         ? {
             userId: identity.userId,
@@ -64,7 +90,11 @@ export class PeerHubClient {
           }
         : undefined,
     });
-    if (info?.userId) this.#userId = info.userId;
+    if (info?.userId) {
+      this.#userId = info.userId;
+      this.#publicKey = info.publicKey ?? this.#publicKey;
+      this.#account = normalizeAccount(info.account ?? this.#account);
+    }
     return this;
   }
 
@@ -128,6 +158,19 @@ export class PeerHubClient {
       return;
     }
 
+    if (message.type === "peer-open") {
+      this.#peerHandler?.({ peerId: message.peerId, state: "open" });
+      return;
+    }
+    if (message.type === "peer-close") {
+      this.#peerHandler?.({
+        peerId: message.peerId,
+        state: "closed",
+        reason: message.reason,
+      });
+      return;
+    }
+
     if (message.type === "message") {
       this.#messageHandler?.(message.payload, {
         peerId: message.peerId,
@@ -137,10 +180,17 @@ export class PeerHubClient {
     }
 
     if (message.type === "connected") {
+      if (message.userId) this.#userId = message.userId;
+      if (message.publicKey) this.#publicKey = message.publicKey;
+      if (message.account) this.#account = normalizeAccount(message.account);
       const pending = this.#pending.get(message.id);
       if (pending) {
         this.#pending.delete(message.id);
-        pending.resolve({ userId: message.userId, publicKey: message.publicKey });
+        pending.resolve({
+          userId: message.userId,
+          publicKey: message.publicKey,
+          account: this.#account,
+        });
       }
       return;
     }

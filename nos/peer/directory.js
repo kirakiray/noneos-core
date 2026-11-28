@@ -1,0 +1,46 @@
+/**
+ * PeerDirectory：appId 服务发现
+ *
+ * 把底层 userIds 数组映射成 Peer 对象，业务不再自己 filter / 拼 peerId。
+ */
+export class PeerDirectory {
+  #node;
+  #registered = new Set();
+
+  constructor(node) {
+    if (!node) throw new TypeError("PeerDirectory requires a PeerNode");
+    this.#node = node;
+  }
+
+  get registered() {
+    return [...this.#registered];
+  }
+
+  /**
+   * 注册当前节点提供的服务。
+   * @param {string|string[]} appIds
+   */
+  async register(appIds) {
+    const list = (Array.isArray(appIds) ? appIds : [appIds]).filter(Boolean);
+    if (list.length === 0) throw new TypeError("register requires at least one appId");
+    await this.#node.registerServices(list);
+    for (const appId of list) this.#registered.add(appId);
+    return this;
+  }
+
+  /** 查询 appId 下的在线用户，排除自己，返回 Peer 实例。 */
+  async find(appId) {
+    if (typeof appId !== "string" || !appId) {
+      throw new TypeError("find requires an appId");
+    }
+    const userIds = await this.#node.lookupService(appId);
+    return (userIds || [])
+      .filter((id) => typeof id === "string" && id && id !== this.#node.id)
+      .map((id) => this.#node.peer(id));
+  }
+
+  /** 只返回 userId，便于调试或接入旧逻辑。 */
+  async lookup(appId) {
+    return this.#node.lookupService(appId);
+  }
+}

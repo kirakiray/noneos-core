@@ -28,12 +28,13 @@
         <div class="case-eyebrow">Peer interconnect</div>
         <h1>两个用户， 在一个页面里互相发消息</h1>
         <p>
-          这个案例会创建两个独立身份、两个 SharedWorker Hub，通过本机 Rust
-          Relay 完成认证、服务发现和消息投递。右侧聊天记录就是真实的
+          这个案例会加载两个独立账号，每个账号对应一个
+          <code>PeerNode</code>（各自一个 SharedWorker），通过 Relay 完成认证、
+          服务发现和消息投递。右侧聊天记录就是真实的
           <code>PeerSession</code> 消息。
         </p>
         <div class="case-tags">
-          <span class="case-tag">SharedWorker</span>
+          <span class="case-tag">PeerNode</span>
           <span class="case-tag">ECDSA 认证</span>
           <span class="case-tag">PeerSession</span>
           <span class="case-tag">E2EE</span>
@@ -44,7 +45,7 @@
         <aside class="case-rail">
           <div class="case-rail-head">
             <strong>演示步骤</strong>
-            <span id="case-counter">1 / 4</span>
+            <span id="case-counter">1 / 3</span>
           </div>
           <div class="case-progress"><i id="case-progress"></i></div>
           <ol class="case-steps" id="case-rail"></ol>
@@ -64,42 +65,17 @@
           <article class="case-step is-active" data-step="0">
             <div class="case-panel">
               <div class="case-step-kicker">Step 01</div>
-              <h2>先启动本机 Relay</h2>
+              <h2>加载两个账号并连接</h2>
               <div class="case-copy">
                 <p>
-                  NoneOS Core 不强制依赖中心服务器，但两个用户需要一条可达的信令/中继通道。
-                  在项目根目录运行：
-                </p>
-                <pre class="case-response" style="max-height: none">npm run relay</pre>
-                <p>
-                  默认监听 <code>ws://localhost:8081</code>。如果你改了端口，在下面填入对应地址。
-                </p>
-                <div class="case-field">
-                  <label for="relay-url">Relay 地址</label>
-                  <st-input id="relay-url" default-value="ws://localhost:8081" placeholder="ws://localhost:8081"></st-input>
-                </div>
-                <div class="case-callout warn">
-                  这个案例需要 Chrome / Edge 的模块化 SharedWorker 支持；Relay 没启动时，下一步会给出错误提示。
-                </div>
-              </div>
-              <div class="case-actions">
-                <st-button variant="outlined" class="case-run">重置本步</st-button>
-                <span class="spacer"></span>
-              </div>
-            </div>
-          </article>
-
-          <article class="case-step" data-step="1">
-            <div class="case-panel">
-              <div class="case-step-kicker">Step 02</div>
-              <h2>创建两个身份并连接</h2>
-              <div class="case-copy">
-                <p>
-                  两个用户各自持有一对 ECDSA 密钥，各自启动一个 SharedWorker。
-                  Hub 会先完成挑战应答认证，再建立 PeerSession。
+                  用户 A 使用 <code>loadOrCreate()</code>，用户 B 使用
+                  <code>loadOrCreate("demo-b")</code>；同一域名下可以保存多个账号，
+                  刷新页面后两人仍然是原来的用户。两者各自启动一个 SharedWorker，
+                  由 <code>PeerNode</code> 完成挑战应答认证并建立 <code>PeerSession</code>。
                 </p>
                 <div class="case-callout">
-                  这一步成功后，右侧会出现两个 userId；它们是真正的公开身份。
+                  连接由 <code>PeerNode</code> 自动完成；这一步成功后，右侧会出现
+                  两个 userId，它们是真正的公开身份。
                 </div>
               </div>
               <div class="case-actions">
@@ -109,14 +85,15 @@
             </div>
           </article>
 
-          <article class="case-step" data-step="2">
+          <article class="case-step" data-step="1">
             <div class="case-panel">
-              <div class="case-step-kicker">Step 03</div>
+              <div class="case-step-kicker">Step 02</div>
               <h2>用服务发现找到对方</h2>
               <div class="case-copy">
                 <p>
                   两个用户都注册 <code>noneos-case-chat</code> 服务。
-                  Hub 通过 Relay 查询这个 appId 下的在线用户，拿到对方的 userId。
+                  <code>PeerNode</code> 通过 Relay 查询这个 appId 下的在线用户，
+                  拿到对方的 userId。
                 </p>
                 <p>
                   服务发现只返回公开的 userId；真正的消息仍然由
@@ -130,9 +107,9 @@
             </div>
           </article>
 
-          <article class="case-step" data-step="3">
+          <article class="case-step" data-step="2">
             <div class="case-panel">
-              <div class="case-step-kicker">Step 04</div>
+              <div class="case-step-kicker">Step 03</div>
               <h2>开始聊天</h2>
               <div class="case-copy">
                 <p>
@@ -142,7 +119,7 @@
               </div>
               <div class="case-chat" style="margin-top: 16px">
                 <div class="case-chat-column">
-                  <h4>用户 A · <span id="label-a">未连接</span></h4>
+                  <h4>用户 A · default · <span id="label-a">未连接</span></h4>
                   <div class="case-chat-log" id="chat-a">
                     <div class="case-empty">还没有消息</div>
                   </div>
@@ -152,7 +129,7 @@
                   <st-button id="send-a" disabled>发送</st-button>
                 </div>
                 <div class="case-chat-column">
-                  <h4>用户 B · <span id="label-b">未连接</span></h4>
+                  <h4>用户 B · demo-b · <span id="label-b">未连接</span></h4>
                   <div class="case-chat-log" id="chat-b">
                     <div class="case-empty">还没有消息</div>
                   </div>
@@ -190,11 +167,12 @@
     </div>
 
     <script type="module">
-      import { createIdentity } from "/nos/peer/identity.js";
-      import { PeerHubClient } from "/nos/peer/hub/client.js";
+      import { PeerNode, PeerIdentity } from "/nos/peer/index.js";
       import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
 
       const SERVICE_ID = "noneos-case-chat";
+      // 本地默认 Relay
+      const RELAY_URL = "ws://localhost:8081";
       const codeBox = $("#case-code");
       const codeHistory = createCodeHistory(codeBox);
       const status = $("#case-status");
@@ -206,11 +184,9 @@
       const inputB = $("#input-b");
       let identityA;
       let identityB;
-      let hubA;
-      let hubB;
+      let nodeA;
+      let nodeB;
       let ready = false;
-      const encoder = new TextEncoder();
-      const decoder = new TextDecoder();
 
       function log(message, kind = "") {
         const line = document.createElement("div");
@@ -237,71 +213,84 @@
         target.ele.scrollTop = target.ele.scrollHeight;
       }
 
-      async function closeHubs() {
+      async function closeNodes() {
         ready = false;
         sendA.attr("disabled", "");
         sendB.attr("disabled", "");
-        hubA?.close();
-        hubB?.close();
-        hubA = null;
-        hubB = null;
+        for (const node of [nodeA, nodeB]) {
+          try {
+            await node?.close();
+          } catch {
+            // 连接已经断开时忽略关闭错误
+          }
+        }
+        nodeA = null;
+        nodeB = null;
       }
 
       async function connect() {
-        await closeHubs();
+        await closeNodes();
         resetLogs();
-        const url = String($("#relay-url").ele.value || "").trim();
-        if (!url) throw new Error("请先填写 Relay 地址");
-
-        identityA = await createIdentity();
-        identityB = await createIdentity();
+        identityA = await PeerIdentity.loadOrCreate();
+        identityB = await PeerIdentity.loadOrCreate("demo-b");
         const suffix = crypto.randomUUID();
-        hubA = new PeerHubClient({ name: `cases-peer-a-${suffix}` });
-        hubB = new PeerHubClient({ name: `cases-peer-b-${suffix}` });
 
-        await Promise.all([
-          hubA.connect({ url, identity: identityA }),
-          hubB.connect({ url, identity: identityB }),
-        ]);
+        try {
+          [nodeA, nodeB] = await Promise.all([
+            PeerNode.connect({
+              relay: RELAY_URL,
+              account: "default",
+              identity: identityA,
+              name: `cases-peer-a-${suffix}`,
+            }),
+            PeerNode.connect({
+              relay: RELAY_URL,
+              account: "demo-b",
+              identity: identityB,
+              name: `cases-peer-b-${suffix}`,
+            }),
+          ]);
+        } catch (error) {
+          await closeNodes();
+          throw error;
+        }
 
-        hubA.onMessage((payload) => {
-          appendMessage("a", decoder.decode(payload), false);
+        nodeA.on("message", (message) => {
+          appendMessage("a", message.text, false);
           log(`A 收到来自 B 的消息`, "ok");
         });
-        hubB.onMessage((payload) => {
-          appendMessage("b", decoder.decode(payload), false);
+        nodeB.on("message", (message) => {
+          appendMessage("b", message.text, false);
           log(`B 收到来自 A 的消息`, "ok");
         });
 
-        $("#label-a").text = `${identityA.userId.slice(0, 8)}…`;
-        $("#label-b").text = `${identityB.userId.slice(0, 8)}…`;
+        $("#label-a").text = `${identityA.id.slice(0, 8)}…`;
+        $("#label-b").text = `${identityB.id.slice(0, 8)}…`;
         ready = true;
         sendA.attr("disabled", null);
         sendB.attr("disabled", null);
         log("两个用户已连接并完成 ECDSA 认证", "ok");
         sideResult.html = `
           <div class="case-log" style="margin: 0; max-height: 210px">
-            <div><strong>A</strong> ${identityA.userId}</div>
-            <div><strong>B</strong> ${identityB.userId}</div>
+            <div><strong>A · default</strong> ${identityA.id}</div>
+            <div><strong>B · demo-b</strong> ${identityB.id}</div>
           </div>`;
         setStatus(status, "已连接", "ok");
       }
 
       async function discover() {
-        if (!identityA || !hubA) throw new Error("请先完成连接");
+        if (!nodeA || !nodeB) throw new Error("请先完成连接");
         await Promise.all([
-          hubA.registerServices([SERVICE_ID]),
-          hubB.registerServices([SERVICE_ID]),
+          nodeA.services.register(SERVICE_ID),
+          nodeB.services.register(SERVICE_ID),
         ]);
-        const users = await hubA.lookupService(SERVICE_ID);
-        const other = users.filter(
-          (id) => id === identityA.userId || id === identityB.userId,
-        );
-        log(`服务发现返回 ${other.length} 个在线用户`, "ok");
+        const peers = await nodeA.services.find(SERVICE_ID);
+        const userIds = peers.map((peer) => peer.id);
+        log(`服务发现返回 ${peers.length} 个在线用户`, "ok");
         sideResult.html = `
           <div class="case-log" style="margin: 0; max-height: 210px">
             <div><strong>appId</strong> ${SERVICE_ID}</div>
-            <div><strong>userIds</strong> ${JSON.stringify(other, null, 2)}</div>
+            <div><strong>userIds</strong> ${JSON.stringify(userIds, null, 2)}</div>
           </div>`;
         setStatus(status, "服务已发现", "ok");
       }
@@ -311,13 +300,13 @@
         const input = side === "a" ? inputA : inputB;
         const text = String(input.ele.value || "").trim();
         if (!text) return;
-        const hub = side === "a" ? hubA : hubB;
-        const target = side === "a" ? identityB.userId : identityA.userId;
+        const node = side === "a" ? nodeA : nodeB;
+        const target = side === "a" ? identityB.id : identityA.id;
         input.ele.value = "";
         appendMessage(side, text, true);
         log(`${side.toUpperCase()} 发送消息`, "ok");
         try {
-          await hub.send(target, encoder.encode(text));
+          await node.peer(target).sendText(text);
         } catch (error) {
           log(`${side.toUpperCase()} 发送失败：${error.message}`, "err");
         }
@@ -328,11 +317,13 @@
           setStatus(status, "重新连接中", "busy");
           await connect();
           await discover();
-          codeHistory.set(index, "发送消息", `await hubA.send(identityB.userId, new TextEncoder().encode("你好"));
+          codeHistory.set(2, "发送消息", `const bob = nodeA.peer(identityB.id);
 
-hubB.onMessage((payload) => {
-  console.log(new TextDecoder().decode(payload));
-});`);
+bob.on("message", (message) => {
+  console.log(message.text);
+});
+
+await bob.sendText("你好");`);
           setStatus(status, "可以开始聊天", "ok");
         } catch (error) {
           setStatus(status, "连接失败", "err");
@@ -341,8 +332,7 @@ hubB.onMessage((payload) => {
       }
 
       const steps = [
-        { title: "启动 Relay", description: "本机 WebSocket 中继" },
-        { title: "创建并连接两个用户", description: "ECDSA + SharedWorker" },
+        { title: "加载两个账号并连接", description: "ECDSA + PeerNode" },
         { title: "服务发现", description: "appId 查询在线用户" },
         { title: "发送消息", description: "PeerSession / E2EE" },
       ];
@@ -358,56 +348,64 @@ hubB.onMessage((payload) => {
         async onEnter(index) {
           try {
             if (index === 0) {
-              setStatus(status, "等待连接", "");
-              codeHistory.set(index, "启动 Relay", `# 在 noneos-core 根目录启动中继
-npm run relay
+              setStatus(status, "连接中", "busy");
+              codeHistory.set(index, "两个用户", `import { PeerNode, PeerIdentity } from "/nos/peer/index.js";
 
-# 默认地址
-# ws://localhost:8081`);
-              return;
-            }
-            setStatus(status, "连接中", "busy");
-            if (index === 1) {
-              codeHistory.set(index, "两个用户", `import { createIdentity } from "/nos/peer/identity.js";
-import { PeerHubClient } from "/nos/peer/hub/client.js";
+// 本地默认 Relay
+const RELAY_URL = "ws://localhost:8081";
 
-const identityA = await createIdentity();
-const identityB = await createIdentity();
+// A：默认账号（不填账号名就是 "default"）
+const identityA = await PeerIdentity.loadOrCreate();
 
-const hubA = new PeerHubClient({ name: "peer-a" });
-const hubB = new PeerHubClient({ name: "peer-b" });
+// B：同一域名下的另一个账号；有则复用，没有才创建
+const identityB = await PeerIdentity.loadOrCreate("demo-b");
 
-await hubA.connect({ url: "ws://localhost:8081", identity: identityA });
-await hubB.connect({ url: "ws://localhost:8081", identity: identityB });
+// 同一页面演示两个用户，所以各自使用独立的 SharedWorker 名称
+const nodeA = await PeerNode.connect({
+  relay: RELAY_URL,
+  account: "default",
+  identity: identityA,
+  name: "peer-a",
+});
+const nodeB = await PeerNode.connect({
+  relay: RELAY_URL,
+  account: "demo-b",
+  identity: identityB,
+  name: "peer-b",
+});
 
-console.log(identityA.userId, identityB.userId);`);
+console.log(nodeA.id, nodeB.id);`);
               await connect();
               return;
             }
-            if (index === 2) {
-              codeHistory.set(index, "服务发现", `await hubA.registerServices(["noneos-case-chat"]);
-await hubB.registerServices(["noneos-case-chat"]);
+            if (index === 1) {
+              codeHistory.set(index, "服务发现", `await Promise.all([
+  nodeA.services.register("noneos-case-chat"),
+  nodeB.services.register("noneos-case-chat"),
+]);
 
-const users = await hubA.lookupService("noneos-case-chat");
-console.log(users);`);
+// 返回 Peer 对象，并且已经排除自己
+const peers = await nodeA.services.find("noneos-case-chat");
+console.log(peers.map((peer) => peer.id));`);
+              setStatus(status, "查询中", "busy");
               await discover();
               return;
             }
             if (!ready) throw new Error("请先完成连接");
-            codeHistory.set(3, "发送消息", `await hubA.send(identityB.userId, new TextEncoder().encode("你好"));
+            codeHistory.set(2, "发送消息", `const bob = nodeA.peer(identityB.id);
 
-hubB.onMessage((payload) => {
-  console.log(new TextDecoder().decode(payload));
-});`, "发送消息");
+bob.on("message", (message) => {
+  console.log(message.text);
+});
+
+await bob.sendText("你好");`, "发送消息");
             setStatus(status, "可以开始聊天", "ok");
           } catch (error) {
             setStatus(status, "连接失败", "err");
             log(`错误：${error.message}`, "err");
             sideResult.html = `
               <div class="case-result-empty" style="color: var(--md-sys-color-error); text-align: left">
-                无法连接 Relay。<br /><br />
-                请先在项目根目录运行 <code>npm run relay</code>，
-                确认地址为 <code>ws://localhost:8081</code>，然后点「重新连接」。<br /><br />
+                无法连接 Relay，请稍后点「重新连接」重试。<br /><br />
                 ${error.message}
               </div>`;
           }
@@ -416,7 +414,7 @@ hubB.onMessage((payload) => {
 
       document.querySelectorAll(".case-run").forEach((element) => {
         $(element).on("click", async () => {
-          if (wizard.current === 3) await reconnect();
+          if (wizard.current === 2) await reconnect();
           else wizard.rerun();
         });
       });

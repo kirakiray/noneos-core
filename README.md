@@ -22,7 +22,7 @@ Browser
 ├─ ofa.js app (Web Components / routing)
 ├─ nos/fs       OPFS virtual filesystem
 ├─ nos/storage  IndexedDB key-value storage
-├─ nos/peer     PeerSession + Link (5.0)
+├─ nos/peer     PeerNode + PeerSession + Link (5.0)
 │    ├─ RTC Link   leader tab owns RTCPeerConnection
 │    └─ WS Relay   SharedWorker owns the persistent relay connection
 └─ sw/          resource virtualization (/nos, /nos-lib, /gh, /npm, /$, /$mount-*)
@@ -78,7 +78,7 @@ scripts/              # Build, signing, packing utilities
 ### Interactive Cases (`cases/`)
 - [`fs-browser-open/`](cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
 - [`user-profile/`](cases/user-profile/index.html) — create a local ECDSA identity, inspect userId, write/update profile data
-- [`peer-chat/`](cases/peer-chat/index.html) — two SharedWorker hubs, ECDSA auth, service discovery and an E2EE chat
+- [`peer-chat/`](cases/peer-chat/index.html) — two PeerNodes, ECDSA auth, service discovery and an E2EE chat
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)
@@ -87,6 +87,7 @@ scripts/              # Build, signing, packing utilities
 - Files accessible via `/$dirName/path` HTTP-style URLs
 
 ### Peer Interconnect (`nos/peer/`)
+- `PeerNode` — domain entry: local identity, one relay connection, remote `Peer` handles, service discovery and lifecycle
 - `PeerSession` — transport-agnostic reliability: sequence numbers, cumulative ACK, retransmit, reorder buffer and dedup
 - `RelayMux` — many peers over one WebSocket; SharedWorker owns the socket and broadcasts to tabs
 - Optional WebRTC — leader tab owns `RTCPeerConnection`; SharedWorker proxies frames and falls back to the relay

@@ -1,3 +1,9 @@
+---
+name: noneos-core-docs
+description: NoneOS Core 核心文档：虚拟文件系统、nos/storage、Peer 用户互联、Service Worker 与安装信任。
+version: "5.0.0"
+---
+
 # NoneOS Core 核心文档
 
 NoneOS Core 是基于浏览器的虚拟操作系统内核，提供**虚拟文件系统**和 **Peer 用户互联**两大能力。
@@ -46,38 +52,44 @@ await mount(handle);
 ### 身份
 
 ```js
-import { createIdentity } from "/nos/peer/identity.js";
-const identity = await createIdentity();
-console.log(identity.userId); // sha256(publicKey)
+import { PeerIdentity } from "/nos/peer/index.js";
+const identity = await PeerIdentity.loadOrCreate();       // 默认账号 default
+const work = await PeerIdentity.loadOrCreate("work");    // 同一域名下的另一个账号
+console.log(identity.id); // sha256(publicKey)
 ```
 
-SharedWorker 会自动通过 `nos/storage` 持久化身份；应用通常不需要手动创建。
+`PeerIdentity` 负责密钥与签名。`loadOrCreate(account)` 按账号名加载，没有才创建；省略账号名使用 `default`。同一域名可保存多个账号。`PeerNode.connect()` 省略 `identity` 时由 SharedWorker 按 `account` 加载/生成并持久化到 `nos/storage`，页面侧只拿到公钥。
 
-### 推荐入口：PeerHubClient
+### 推荐入口：PeerNode
 
 ```js
-import { PeerHubClient } from "/nos/peer/hub/client.js";
+import { PeerNode } from "/nos/peer/index.js";
 
-const hub = new PeerHubClient();
-await hub.connect({ url: "ws://localhost:8081" });
+const node = await PeerNode.connect({ relay: "ws://localhost:8081" });
 
-hub.onMessage((payload, { peerId, seq }) => {
-  console.log(peerId, seq, new TextDecoder().decode(payload));
+node.on("message", (message) => {
+  console.log(message.from, message.text);
 });
 
-await hub.send(remoteUserId, new TextEncoder().encode("hello"));
+const bob = node.peer(remoteUserId);
+bob.on("message", (message) => console.log(message.text));
+await bob.sendText("hello");
 ```
 
-- 自动完成 ECDSA 挑战应答
+- `PeerNode` = 本地身份 + 一条 Relay 连接 + 所有远端 `Peer` + 服务发现
+- 自动完成 ECDSA 挑战应答；省略 `identity` 时由 SharedWorker 加载/生成身份，页面只拿到公钥
 - 所有标签页共享一条 Relay WS 和同一身份
 - 自动尝试 RTC 直连，失败回退 WS
 - 可选 E2EE（身份 + 公钥解析）
+- `account` 省略时为 `"default"`；同一页面多个账号时 `PeerNode` 会自动使用不同的 SharedWorker 名称
+
+底层 `PeerHubClient` 仍保留，用于直接操作 MessagePort / 多标签页广播。
 
 ### 服务发现
 
 ```js
-await hub.registerServices(["chat-v1"]);
-const userIds = await hub.lookupService("chat-v1");
+await node.services.register("chat-v1");
+const peers = await node.services.find("chat-v1"); // Peer[]
 ```
 
 ### 低层 API

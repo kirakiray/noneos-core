@@ -1,11 +1,13 @@
 # nos/peer（Stage 1 / Stage 2 / Stage 4）
 
-5.0 用户互联重写：传输无关的 `PeerSession` + Relay 多路复用 + SharedWorker Hub + leader 标签页 RTC。
+5.0 用户互联重写：业务入口 `PeerNode` + 传输无关的 `PeerSession` + Relay 多路复用 + SharedWorker Hub + leader 标签页 RTC。
 
 ## 文件
 
 | 文件 | 作用 |
 |---|---|
+| `emitter.js` | 轻量事件发射器（浏览器 / Node 共用） |
+| `accounts.js` | 账号名规范化（默认 `default`） |
 | `framing.js` | 16 字节二进制帧（version/type/flags/seq/ack/length） |
 | `reorder-buffer.js` | 接收端重排、去重、窗口控制 |
 | `outbox.js` | 发送端未确认队列（当前内存实现） |
@@ -19,13 +21,15 @@
 | `hub/rtc-proxy-link.js` | SharedWorker 内把帧代理给 leader 标签页 |
 | `rtc/leader.js` | leader 标签页内的 RTC：每个 peer 一个 RTCPeerConnection、DataChannel、SDP/ICE |
 | `identity.js` | ECDSA P-256 身份；`userId = SHA-256(publicKey)` |
+| `peer-identity.js` | `PeerIdentity`：身份领域对象（创建 / 加载 / 签名） |
+| `peer.js` | `Peer` / `PeerMessage` / `MessageReceipt`：远端用户句柄 |
+| `directory.js` | `PeerDirectory`：appId 服务发现，返回 `Peer` 对象 |
+| `node.js` | `PeerNode`：本地用户聚合根（身份 + 连接 + peers + 服务发现） |
 | `auth.js` | 连接认证：签名服务端 challenge，`ready` 后才建立 mux |
 | `e2ee.js` | ECDH + AES-GCM payload 加密 |
 | `public-keys.js` | 已认证连接上的公钥查询 |
 | `services.js` | appId 服务注册/发现 |
 | `identity-store.js` | 身份持久化（nos/storage） |
-| `e2ee.js` | 基于身份密钥的 ECDH + AES-GCM payload 加密 |
-| `public-keys.js` | 通过已认证连接查询远端公钥（服务端文本控制帧） |
 
 ## API
 
@@ -44,19 +48,60 @@ await sender.send(new TextEncoder().encode("hello"));
 `send(data, { reliable })`：可靠消息返回的 Promise 在对端 ACK 后 resolve；`reliable:false` 只保证交给链路。
 `replaceLink(link)`：切换底层链路，并按原 seq 重发所有未确认消息；接收端按 seq 去重。
 
-## Hub（Stage 2）
+## PeerNode（应用推荐入口）
+
+```js
+import { PeerNode } from "/nos/peer/index.js";
+
+const node = await PeerNode.connect({ relay: "ws://localhost:8081" });
+
+node.on("message", (message) => {
+  console.log(message.from, message.text);
+});
+
+const bob = node.peer("bob-user-id");
+bob.on("message", (message) => console.log("bob:", message.text));
+bob.on("state", ({ state }) => console.log("bob state:", state));
+
+await bob.sendText("hello");
+await bob.sendJson({ type: "ping" });
+
+await node.services.register("chat-v1");
+const peers = await node.services.find("chat-v1"); // Peer[]
+console.log(peers.map((peer) => peer.id));
+```
+
+- `PeerNode.connect()` 省略 `identity` 时由 SharedWorker 从 `nos/storage` 加载/创建身份，页面只拿到公钥（`node.identity.hasPrivateKey === false`）；传入 `identity` 则页面持有私钥，可直接签名
+- 账号名通过 `account` 指定，省略时为 `"default"`；同一域名下可以保存多个用户：
+  ```js
+  const me = await PeerNode.connect({ relay, account: "default" });
+  const work = await PeerNode.connect({ relay, account: "work" });
+  ```
+- 身份层同样按账号名加载：`PeerIdentity.loadOrCreate()`（default）或 `PeerIdentity.loadOrCreate("work")`；有则复用，没有才创建
+- 如果手动传入 `identity`，同时传入对应的 `account`，避免页面身份和 SharedWorker 账号标签不一致
+- 同一页面使用多个账号时，`PeerNode` 会自动为每个账号使用不同的 SharedWorker 名称；只有手动传 `name` 时才需要自己保证唯一
+- `node.peer(id)` 对同一 `userId` 返回同一个 `Peer` 实例
+- `Peer.state`：`idle` → `connecting` → `open` → `closed`
+- `PeerNode.close()` 会关闭所有 Peer 和底层 Hub
+- Event：`PeerNode` 的 `peer` / `message` / `state` / `error` / `close`；`Peer` 的 `message` / `state` / `error`
+
+## Hub（低层）
+
+`PeerNode` 内部使用 `PeerHubClient`。只有需要直接操作 MessagePort / 多标签页广播时才使用它。
 
 ```js
 import { PeerHubClient } from "/nos/peer/hub/client.js";
+import { PeerIdentity } from "/nos/peer/index.js";
 
-const identity = await createIdentity();
-const hub = new PeerHubClient();
-await hub.connect({ url: "ws://localhost:8081", identity });
+const identity = await PeerIdentity.loadOrCreate("work");
+const hub = new PeerHubClient({ name: "my-work-hub" });
+await hub.connect({ url: "ws://localhost:8081", identity, account: "work" });
 hub.onMessage((payload, { peerId, seq }) => console.log(peerId, seq, payload));
+hub.onPeer(({ peerId, state }) => console.log(peerId, state));
 await hub.send("bob", new TextEncoder().encode("hello"));
 ```
 
-SharedWorker 会自动在 URL 上补 `?userId=`；一个页面只创建一个 hub 客户端。
+同名 `PeerHubClient` 会复用同一个 SharedWorker；一个 Hub 只能绑定一个账号，需要多账号时用 `PeerNode`（它会自动区分账号）。
 
 ## 测试
 

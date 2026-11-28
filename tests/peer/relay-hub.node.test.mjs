@@ -156,6 +156,42 @@ test("PeerHub broadcasts to all tabs and accepts sends from any tab", async () =
   assert.equal(messagesA2.at(-1) && text(messagesA2.at(-1).payload), "from-b");
 });
 
+test("PeerHub announces peer session open and close", async () => {
+  const [ta, tb] = createTransportPair();
+  const muxA = new RelayMux({ transport: ta, localId: "alice" });
+  const muxB = new RelayMux({ transport: tb, localId: "bob" });
+  const hubA = new PeerHub({ mux: muxA });
+  const hubB = new PeerHub({ mux: muxB });
+  const tabA = new FakePort("a");
+  const tabB = new FakePort("b");
+  hubA.registerPort(tabA);
+  hubB.registerPort(tabB);
+
+  await hubA.send("bob", bytes("hello"));
+  await tick();
+
+  assert.ok(
+    tabA.messages.some(
+      (message) => message.type === "peer-open" && message.peerId === "bob",
+    ),
+  );
+  assert.ok(
+    tabB.messages.some(
+      (message) => message.type === "peer-open" && message.peerId === "alice",
+    ),
+  );
+
+  hubA.close("done");
+  assert.ok(
+    tabA.messages.some(
+      (message) =>
+        message.type === "peer-close" &&
+        message.peerId === "bob" &&
+        message.reason === "done",
+    ),
+  );
+});
+
 test("WebSocketTransport connects, sends and receives binary frames", async () => {
   class MockSocket {
     constructor(url) {

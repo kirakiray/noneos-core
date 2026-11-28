@@ -10,28 +10,46 @@ import { authenticateTransport } from "../auth.js";
 import { identityFromKeys } from "../identity.js";
 import { lookupPublicKey } from "../public-keys.js";
 import { loadOrCreateIdentity } from "../identity-store.js";
+import { normalizeAccount } from "../accounts.js";
 
 let hub = null;
 let hubPromise = null;
 let localId = null;
 let identityPublicKey = null;
+let localAccount = null;
 
-const ensureHub = ({ url, identity }) => {
-  if (hub) return Promise.resolve(hub);
-  if (hubPromise) return hubPromise;
+const ensureHub = ({ url, identity, account }) => {
+  const requestedAccount = normalizeAccount(account);
+  if (hub) {
+    if (requestedAccount !== localAccount) {
+      throw new Error(
+        `this SharedWorker is already connected as account "${localAccount}"`,
+      );
+    }
+    return Promise.resolve(hub);
+  }
+  if (hubPromise) {
+    if (requestedAccount !== localAccount) {
+      throw new Error(
+        `this SharedWorker is already connecting as account "${localAccount}"`,
+      );
+    }
+    return hubPromise;
+  }
 
   if (!url) throw new Error("connect requires a relay url");
   if (identity && (!identity.publicKey || !identity.privateKey || !identity.userId)) {
     throw new Error("connect identity is incomplete");
   }
 
+  localAccount = requestedAccount;
   hubPromise = (async () => {
     const wsUrl = new URL(url, self.location?.href ?? "http://localhost");
     const transport = new WebSocketTransport(wsUrl.toString());
     await transport.connect();
     const identityObject = identity
       ? await identityFromKeys(identity)
-      : await loadOrCreateIdentity();
+      : await loadOrCreateIdentity(requestedAccount);
     localId = identityObject.userId;
     identityPublicKey = identityObject.publicKey;
     await authenticateTransport({ transport, identity: identityObject });
@@ -45,6 +63,7 @@ const ensureHub = ({ url, identity }) => {
     return hub;
   })().catch((err) => {
     hubPromise = null;
+    localAccount = null;
     throw err;
   });
 
@@ -67,6 +86,7 @@ self.onconnect = (event) => {
           id: message.id,
           userId: localId,
           publicKey: identityPublicKey,
+          account: localAccount,
         });
         current.registerPort(port);
       } catch (err) {

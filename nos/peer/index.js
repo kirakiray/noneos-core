@@ -1,3 +1,5 @@
+export { Emitter } from "./emitter.js";
+export { DEFAULT_ACCOUNT, normalizeAccount } from "./accounts.js";
 export { PeerSession } from "./session.js";
 export { FrameFlags, FrameType, decodeFrame, encodeFrame } from "./framing.js";
 export { ReorderBuffer } from "./reorder-buffer.js";
@@ -7,6 +9,10 @@ export { RelayMux, decodeMuxFrame, encodeMuxFrame } from "./relay/mux.js";
 export { WebSocketTransport } from "./relay/websocket-transport.js";
 export { PeerHub } from "./hub/hub.js";
 export { PeerHubClient } from "./hub/client.js";
+export { PeerNode } from "./node.js";
+export { Peer, PeerMessage, MessageReceipt } from "./peer.js";
+export { PeerIdentity } from "./peer-identity.js";
+export { PeerDirectory } from "./directory.js";
 export { createIdentity, identityFromKeys, identityToJSON, verifySignature } from "./identity.js";
 export { loadOrCreateIdentity, loadIdentity, saveIdentity } from "./identity-store.js";
 export { authenticateTransport, connectWithAuth } from "./auth.js";

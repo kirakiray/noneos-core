@@ -143,7 +143,10 @@ export class RtcLeader {
       this.#send({
         type: "rtc-signal",
         peerId,
-        signal: { kind: "offer", sdp: peer.pc.localDescription },
+        signal: {
+          kind: "offer",
+          sdp: peer.pc.localDescription?.toJSON?.() ?? peer.pc.localDescription,
+        },
       });
     } catch (err) {
       console.warn("[RtcLeader] createOffer failed:", err);
@@ -163,7 +166,10 @@ export class RtcLeader {
         this.#send({
           type: "rtc-signal",
           peerId,
-          signal: { kind: "answer", sdp: peer.pc.localDescription },
+          signal: {
+            kind: "answer",
+            sdp: peer.pc.localDescription?.toJSON?.() ?? peer.pc.localDescription,
+          },
         });
       } else if (signal.kind === "answer") {
         await peer.pc.setRemoteDescription(signal.sdp);
