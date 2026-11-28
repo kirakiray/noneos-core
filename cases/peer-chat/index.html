@@ -68,8 +68,8 @@
               <h2>加载两个账号并连接</h2>
               <div class="case-copy">
                 <p>
-                  用户 A 使用 <code>loadOrCreate()</code>，用户 B 使用
-                  <code>loadOrCreate("demo-b")</code>；同一域名下可以保存多个账号，
+                  用户 A 使用 <code>ensure()</code>，用户 B 使用
+                  <code>ensure("demo-b")</code>；同一域名下可以保存多个账号，
                   刷新页面后两人仍然是原来的用户。两者各自启动一个 SharedWorker，
                   由 <code>PeerNode</code> 完成挑战应答认证并建立 <code>PeerSession</code>。
                 </p>
@@ -232,8 +232,8 @@
       async function connect() {
         await closeNodes();
         resetLogs();
-        identityA = await PeerIdentity.loadOrCreate();
-        identityB = await PeerIdentity.loadOrCreate("demo-b");
+        identityA = await PeerIdentity.ensure();
+        identityB = await PeerIdentity.ensure("demo-b");
         await identityA.updateCard({ name: "用户 A", bio: "PeerNode 演示账号" });
         await identityB.updateCard({ name: "用户 B", bio: "同一页面里的第二个账号" });
         const suffix = crypto.randomUUID();
@@ -242,13 +242,11 @@
           [nodeA, nodeB] = await Promise.all([
             PeerNode.connect({
               relay: RELAY_URL,
-              account: "default",
               identity: identityA,
               name: `cases-peer-a-${suffix}`,
             }),
             PeerNode.connect({
               relay: RELAY_URL,
-              account: "demo-b",
               identity: identityB,
               name: `cases-peer-b-${suffix}`,
             }),
@@ -361,25 +359,24 @@ await bob.sendText("你好");`);
 const RELAY_URL = "ws://localhost:8081";
 
 // A：默认账号（不填账号名就是 "default"）
-const identityA = await PeerIdentity.loadOrCreate();
+const identityA = await PeerIdentity.ensure();
 
 // B：同一域名下的另一个账号；有则复用，没有才创建
-const identityB = await PeerIdentity.loadOrCreate("demo-b");
+const identityB = await PeerIdentity.ensure("demo-b");
 
 // 卡片随身份保存，连接后自动交换
 await identityA.updateCard({ name: "用户 A" });
 await identityB.updateCard({ name: "用户 B" });
 
 // 同一页面演示两个用户，所以各自使用独立的 SharedWorker 名称
+// 传 identity 时账号自动取 identity.account，不用再传 account
 const nodeA = await PeerNode.connect({
   relay: RELAY_URL,
-  account: "default",
   identity: identityA,
   name: "peer-a",
 });
 const nodeB = await PeerNode.connect({
   relay: RELAY_URL,
-  account: "demo-b",
   identity: identityB,
   name: "peer-b",
 });

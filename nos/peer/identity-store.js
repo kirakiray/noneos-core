@@ -5,8 +5,8 @@
  * 读取或生成，标签页不需要接触私钥。
  *
  * 同一域名下按账号名保存多个身份：
- *   loadOrCreateIdentity()        -> default
- *   loadOrCreateIdentity("work")  -> work
+ *   ensureIdentity()        -> default
+ *   ensureIdentity("work")  -> work
  *
  * 旧版本的单一 "identity" 键会自动迁移到默认账号。
  */
@@ -51,7 +51,7 @@ export const loadIdentity = async (account = DEFAULT_ACCOUNT) => {
   return identity;
 };
 
-export const loadOrCreateIdentity = async (account = DEFAULT_ACCOUNT) => {
+export const ensureIdentity = async (account = DEFAULT_ACCOUNT) => {
   const name = normalizeAccount(account);
   const existing = await loadIdentity(name);
   if (existing) return existing;

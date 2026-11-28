@@ -49,12 +49,22 @@ await sender.send(new TextEncoder().encode("hello"));
 `send(data, { reliable })`：可靠消息返回的 Promise 在对端 ACK 后 resolve；`reliable:false` 只保证交给链路。
 `replaceLink(link)`：切换底层链路，并按原 seq 重发所有未确认消息；接收端按 seq 去重。
 
+## 三个概念
+
+| 概念 | 作用 | 是否离开本机 |
+|---|---|---|
+| `account` | 本机账号槽，用来定位保存的私钥；`default` / `work` | 否 |
+| `userId` | 由公钥哈希得到的稳定公开身份 | 是 |
+| `card` | 随身份保存的公开资料：名字、简介、头像 | 是（会话建立后交换） |
+
+`account` 不是用户名，也不能用 `card.name` 代替：卡片名字会变、可能重复，而且收到远端卡片时还没法用它定位本机私钥。
+
 ## 身份卡片
 
 每个 `PeerIdentity` 自带一张公开卡片 `identity.card`，随身份一起持久化：
 
 ```js
-const identity = await PeerIdentity.loadOrCreate("work");
+const identity = await PeerIdentity.ensure("work");
 
 await identity.updateCard({
   name: "林墨",
@@ -109,8 +119,8 @@ console.log(peers.map((peer) => peer.id));
   const me = await PeerNode.connect({ relay, account: "default" });
   const work = await PeerNode.connect({ relay, account: "work" });
   ```
-- 身份层同样按账号名加载：`PeerIdentity.loadOrCreate()`（default）或 `PeerIdentity.loadOrCreate("work")`；有则复用，没有才创建
-- 如果手动传入 `identity`，同时传入对应的 `account`，避免页面身份和 SharedWorker 账号标签不一致
+- 身份层同样按账号名加载：`PeerIdentity.ensure()`（default）或 `PeerIdentity.ensure("work")`；有则复用，没有才创建
+- 传入 `identity` 时 `account` 会自动取 `identity.account`，不需要重复传；只有让 `PeerNode` 自己加载身份时才用 `account` 选择账号
 - 同一页面使用多个账号时，`PeerNode` 会自动为每个账号使用不同的 SharedWorker 名称；只有手动传 `name` 时才需要自己保证唯一
 - `node.peer(id)` 对同一 `userId` 返回同一个 `Peer` 实例
 - `node.updateCard(patch)` 更新本机卡片并同步给已连接的对端
@@ -127,7 +137,7 @@ console.log(peers.map((peer) => peer.id));
 import { PeerHubClient } from "/nos/peer/hub/client.js";
 import { PeerIdentity } from "/nos/peer/index.js";
 
-const identity = await PeerIdentity.loadOrCreate("work");
+const identity = await PeerIdentity.ensure("work");
 const hub = new PeerHubClient({ name: "my-work-hub" });
 await hub.connect({ url: "ws://localhost:8081", identity, account: "work" });
 hub.onMessage((payload, { peerId, seq }) => console.log(peerId, seq, payload));

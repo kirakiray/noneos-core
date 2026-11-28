@@ -68,7 +68,7 @@
               <h2>创建或加载本机用户</h2>
               <div class="case-copy">
                 <p>
-                  <code>PeerIdentity.loadOrCreate()</code> 会从
+                  <code>PeerIdentity.ensure()</code> 会从
                   <code>nos/storage</code> 读取已有身份；如果没有，就用 WebCrypto
                   生成一对 P-256 密钥并保存。不填账号名时使用
                   <code>default</code>，同一域名下可以保存多个账号。
@@ -269,13 +269,13 @@
           try {
             setStatus(status, "运行中", "busy");
             if (index === 0) {
-              identity = await PeerIdentity.loadOrCreate();
+              identity = await PeerIdentity.ensure();
               profile = identity.card;
               renderProfile();
               setStatus(status, "身份已就绪", "ok");
               codeHistory.set(index, "创建/加载用户", `import { PeerIdentity } from "/nos/peer/index.js";
 
-const identity = await PeerIdentity.loadOrCreate();
+const identity = await PeerIdentity.ensure();
 
 console.log("userId:", identity.id);
 console.log("publicKey:", identity.publicKey);`);

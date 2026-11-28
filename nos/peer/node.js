@@ -15,10 +15,10 @@ import { Peer, PeerMessage, MessageReceipt } from "./peer.js";
 import { PeerCard } from "./card.js";
 import { PeerDirectory } from "./directory.js";
 import { PeerHubClient } from "./hub/client.js";
-import { normalizeAccount } from "./accounts.js";
+import { DEFAULT_ACCOUNT, normalizeAccount } from "./accounts.js";
 
 const resolveIdentity = async (identity) => {
-  if (!identity) return PeerIdentity.loadOrCreate();
+  if (!identity) return PeerIdentity.ensure();
   if (identity instanceof PeerIdentity) return identity;
   if (typeof identity.sign === "function") return new PeerIdentity(identity);
   return PeerIdentity.fromKeys({
@@ -62,8 +62,8 @@ export class PeerNode {
    *
    * @param {object} options
    * @param {string} [options.relay] Relay WebSocket 地址（也接受 options.url）
-   * @param {PeerIdentity|object} [options.identity] 省略时由 SharedWorker 加载/创建
-   * @param {string} [options.account="default"] 本机账号名
+   * @param {PeerIdentity|object} [options.identity] 省略时由 SharedWorker 加载/创建；传入时账号自动取 identity.account
+   * @param {string} [options.account] 仅在不传 identity 时用于选择账号
    * @param {string} [options.name] SharedWorker 名称
    * @param {object} [options.hub] 注入已有 Hub 客户端（测试/高级用法）
    * @param {object} [options.hubOptions] 透传给 PeerHubClient
@@ -75,8 +75,15 @@ export class PeerNode {
       throw new TypeError("PeerNode.connect requires a relay url");
     }
 
-    const accountName = normalizeAccount(account);
     const peerIdentity = identity ? await resolveIdentity(identity) : null;
+    const requestedAccount = account === undefined ? null : normalizeAccount(account);
+    if (peerIdentity && requestedAccount && requestedAccount !== peerIdentity.account) {
+      throw new Error(
+        `account "${requestedAccount}" does not match identity account "${peerIdentity.account}"`,
+      );
+    }
+    const accountName =
+      peerIdentity?.account ?? requestedAccount ?? DEFAULT_ACCOUNT;
     const client =
       hub ||
       new PeerHubClient({

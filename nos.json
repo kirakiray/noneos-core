@@ -1,7 +1,7 @@
 {
   "version": "5.0.0",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1795879577427,
+  "signTime": 1795879940614,
   "hashes": [
     {
       "path": "crypto/crypto-aes.js",
@@ -145,13 +145,13 @@
     },
     {
       "path": "peer/hub/shared-worker.js",
-      "hash": "f58e977e609faeb5e68297ae953231d19adb2b7cbb24a0f80b2be154dc849e5d",
-      "size": 3381
+      "hash": "7d6cce9fc8720cadd536fa536fc33b5be8b15127aefb775a6e0265e80c61a41d",
+      "size": 3369
     },
     {
       "path": "peer/identity-store.js",
-      "hash": "a3efed2943d5e3e5342b04a546bc561880d20c56d97140d52e2b9ebf2e80b894",
-      "size": 2469
+      "hash": "c31e17791666183a97e86ea3185a3d8be7f827c86918cf6010a0c43f7bc50145",
+      "size": 2451
     },
     {
       "path": "peer/identity.js",
@@ -160,8 +160,8 @@
     },
     {
       "path": "peer/index.js",
-      "hash": "1451278d0a4050dfb2afaf5e4dd26151de80230318351bea59bc4b0382bcd3b2",
-      "size": 1303
+      "hash": "8ece87a1a7385d07cddc0fc5dd6a8ee46a5b603f03c3623b86c79abf88267a83",
+      "size": 1297
     },
     {
       "path": "peer/links/fake-link.js",
@@ -170,8 +170,8 @@
     },
     {
       "path": "peer/node.js",
-      "hash": "d361ebbe64ee1a1442be786cb709dd4c7122f3fac7cbf8edf7ceb0504115da9e",
-      "size": 8588
+      "hash": "86f5b2a93bdedd2df96594a358387c8646991de21623cbb98cd60dcf30d5d128",
+      "size": 9015
     },
     {
       "path": "peer/outbox.js",
@@ -180,8 +180,8 @@
     },
     {
       "path": "peer/peer-identity.js",
-      "hash": "8821b4e655bc1e58d193ed7137dfa57dedc67485a68d93be88637cb017735408",
-      "size": 3656
+      "hash": "5117ac6d199a5355c8a69c5cbd1403024238a4a2f77677894d5c5775bb4ba379",
+      "size": 3638
     },
     {
       "path": "peer/peer.js",
@@ -274,5 +274,5 @@
       "size": 6211
     }
   ],
-  "signature": "y8huK2rIhE44T3U+kjrPwyorajgRPOa8c6kRsq58FVC7h0clomw65+nqBEngR3BpjqwbCARnCnQmNh765C8H1A=="
+  "signature": "nFH0xFksZYBCHnPyi2p2hcZOqQmG/uvoOJDCS2hyA4rbO/FdisfIgs/P7UXyh9qroRIXsDQjoMSHzIS7v0MuTw=="
 }

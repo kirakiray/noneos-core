@@ -15,7 +15,7 @@ export { PeerIdentity } from "./peer-identity.js";
 export { PeerCard } from "./card.js";
 export { PeerDirectory } from "./directory.js";
 export { createIdentity, identityFromKeys, identityToJSON, verifySignature } from "./identity.js";
-export { loadOrCreateIdentity, loadIdentity, saveIdentity } from "./identity-store.js";
+export { ensureIdentity, loadIdentity, saveIdentity } from "./identity-store.js";
 export { authenticateTransport, connectWithAuth } from "./auth.js";
 export { createCodec, decryptBytes, encryptBytes } from "./e2ee.js";
 export { lookupPublicKey } from "./public-keys.js";

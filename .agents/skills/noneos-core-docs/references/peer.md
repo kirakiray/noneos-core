@@ -23,8 +23,8 @@ PeerSession（可靠序号/ACK/重传/去重，传输无关）
 ```js
 import { PeerIdentity } from "/nos/peer/index.js";
 
-const local = await PeerIdentity.loadOrCreate();          // 默认账号 default
-const work = await PeerIdentity.loadOrCreate("work");     // 同一域名下的另一个账号
+const local = await PeerIdentity.ensure();          // 默认账号 default
+const work = await PeerIdentity.ensure("work");     // 同一域名下的另一个账号
 const same = await PeerIdentity.fromKeys(local.toJSON());
 const publicOnly = PeerIdentity.fromPublic({ userId, publicKey });
 
@@ -33,9 +33,19 @@ const publicOnly = PeerIdentity.fromPublic({ userId, publicKey });
 const signature = await local.sign("message");
 ```
 
-身份按账号名保存在 `nos/storage` 的 `nos-peer-identity` 空间：`loadOrCreate()` 使用 `default`，`loadOrCreate("work")` 使用 `work`。有则复用，没有才创建；旧版本的默认身份会自动迁移，私钥只在本机。
+身份按账号名保存在 `nos/storage` 的 `nos-peer-identity` 空间：`ensure()` 使用 `default`，`ensure("work")` 使用 `work`。有则复用，没有才创建；旧版本的默认身份会自动迁移，私钥只在本机。
 
-### 身份卡片
+### 三个概念
+
+| 概念 | 作用 | 是否离开本机 |
+|---|---|---|
+| `account` | 本机账号槽，用来定位保存的私钥；`default` / `work` | 否 |
+| `userId` | 由公钥哈希得到的稳定公开身份 | 是 |
+| `card` | 随身份保存的公开资料：名字、简介、头像 | 是（会话建立后交换） |
+
+`account` 不是用户名，也不能用 `card.name` 代替：卡片名字会变、可能重复，而且收到远端卡片时还没法用它定位本机私钥。
+
+## 身份卡片
 
 ```js
 await identity.updateCard({
@@ -86,7 +96,7 @@ const peers = await node.services.find("chat-v1");
 
 - `PeerNode.connect()` 完成 ECDSA 挑战应答并建立 SharedWorker；省略 `identity` 时由 SharedWorker 按 `account` 加载/生成身份，页面只拿到公钥（`node.identity.hasPrivateKey === false`）。
 - `account` 省略时为 `"default"`；同一页面多个账号时 `PeerNode` 会自动使用不同的 SharedWorker 名称。
-- 手动传入 `identity` 时也要传对应的 `account`，避免身份和 SharedWorker 账号标签不一致。
+- 传入 `identity` 时 `account` 自动取 `identity.account`，不需要重复传；只有省略 `identity` 时才用 `account` 选择要加载的账号。
 - `Peer.state`：`idle` → `connecting` → `open` → `closed`。
 - `PeerNode` 事件：`peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 事件：`message` / `card` / `state` / `error`。
 - `node.card` / `node.updateCard(patch)` 管理本机卡片；`peer.card` 是远端卡片，连接建立后自动同步。

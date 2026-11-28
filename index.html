@@ -366,8 +366,8 @@
       await load("./nos-lib/nos-version/nos-version.html");
 
       try {
-        const { loadOrCreateIdentity } = await import("/nos/peer/identity-store.js");
-        const identity = await loadOrCreateIdentity();
+        const { ensureIdentity } = await import("/nos/peer/identity-store.js");
+        const identity = await ensureIdentity();
         const peerId = $("#peer-id");
         if (peerId) peerId.text = identity.userId;
       } catch (err) {

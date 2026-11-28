@@ -83,7 +83,8 @@ class FakeHub {
   }
 }
 
-const newIdentity = async () => new PeerIdentity(await createIdentity());
+const newIdentity = async (account = "default") =>
+  PeerIdentity.fromKeys(await createIdentity(), account);
 
 const createNode = async () => {
   const identity = await newIdentity();
@@ -210,13 +211,12 @@ test("PeerNode can use an identity managed by the SharedWorker", async () => {
   await assert.rejects(node.identity.sign("challenge"), /no private key/);
 });
 
-test("PeerNode passes the account name to the hub", async () => {
-  const identity = await newIdentity();
+test("PeerNode derives the account from an explicit identity", async () => {
+  const identity = await newIdentity("work");
   const hub = new FakeHub();
   const node = await PeerNode.connect({
     hub,
     identity,
-    account: "work",
     relay: "ws://relay.test",
   });
 

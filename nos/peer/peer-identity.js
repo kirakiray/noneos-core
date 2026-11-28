@@ -53,9 +53,9 @@ export class PeerIdentity {
    * 省略账号名时使用 "default"，同一域名下可保存多个账号。
    * identity-store 依赖浏览器存储，动态导入以保证 Node 测试可加载本模块。
    */
-  static async loadOrCreate(account = "default") {
-    const { loadOrCreateIdentity } = await import("./identity-store.js");
-    return new PeerIdentity(await loadOrCreateIdentity(account), account);
+  static async ensure(account = "default") {
+    const { ensureIdentity } = await import("./identity-store.js");
+    return new PeerIdentity(await ensureIdentity(account), account);
   }
 
   get account() {

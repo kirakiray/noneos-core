@@ -27,5 +27,5 @@ http://localhost:3002/cases/peer-chat/index.html
 ## 说明
 
 - 案例 01 依赖 Service Worker 的 `/$` 路由；首次打开时 `nos-version` 会自动安装。
-- 案例 02 的身份由 `PeerIdentity.loadOrCreate()` 管理，卡片直接挂在 `identity.card` 上，随身份持久化。
+- 案例 02 的身份由 `PeerIdentity.ensure()` 管理，卡片直接挂在 `identity.card` 上，随身份持久化。
 - 案例 03 使用 `PeerNode` + 模块化 SharedWorker，建议 Chrome / Edge；用户 A 使用默认账号，用户 B 使用命名账号 `demo-b`，两个用户各自使用不同的 SharedWorker 名称。

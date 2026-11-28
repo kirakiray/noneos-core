@@ -9,7 +9,7 @@ import { PeerHub } from "./hub.js";
 import { authenticateTransport } from "../auth.js";
 import { identityFromKeys } from "../identity.js";
 import { lookupPublicKey } from "../public-keys.js";
-import { loadOrCreateIdentity } from "../identity-store.js";
+import { ensureIdentity } from "../identity-store.js";
 import { normalizeAccount } from "../accounts.js";
 import { PeerCard } from "../card.js";
 
@@ -50,7 +50,7 @@ const ensureHub = ({ url, identity, account }) => {
     await transport.connect();
     const identityObject = identity
       ? await identityFromKeys(identity)
-      : await loadOrCreateIdentity(requestedAccount);
+      : await ensureIdentity(requestedAccount);
     identityObject.card = PeerCard.from(identity?.card ?? identityObject.card);
     localId = identityObject.userId;
     identityPublicKey = identityObject.publicKey;
