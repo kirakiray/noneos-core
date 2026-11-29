@@ -78,8 +78,7 @@ scripts/              # Build, signing, packing utilities
 ### Interactive Cases (`cases/`)
 - [`fs-browser-open/`](cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
 - [`user-profile/`](cases/user-profile/index.html) — load a named identity and update its signed public card (`identity.card`)
-- [`peer-chat/`](cases/peer-chat/index.html) — two PeerNodes, direct chat via the peer card userId
-- [`peer-blog/`](cases/peer-blog/index.html) — discover a blog author with `services.find()` and request posts over PeerSession
+- [`peer-store/`](cases/peer-store/index.html) — write blog posts to a local Store, discover the author with `services.find()`, and pull signed records on demand
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)
@@ -90,6 +89,7 @@ scripts/              # Build, signing, packing utilities
 ### Peer Interconnect (`nos/peer/`)
 - `PeerNode` — domain entry: local identity, one relay connection, remote `Peer` handles, service discovery and lifecycle
 - `PeerCard` — self-signed public profile card (userId, publicKey, profile, signature) stored with the identity and exchanged automatically between peers
+- `Store` — MVP for durable peer records: write locally, discover authors, pull and verify signed records on demand
 - `PeerSession` — transport-agnostic reliability: sequence numbers, cumulative ACK, retransmit, reorder buffer and dedup
 - `RelayMux` — many peers over one WebSocket; SharedWorker owns the socket and broadcasts to tabs
 - Optional WebRTC — leader tab owns `RTCPeerConnection`; SharedWorker proxies frames and falls back to the relay

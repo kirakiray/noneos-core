@@ -26,6 +26,7 @@
 | `peer.js` | `Peer` / `PeerMessage` / `MessageReceipt`：远端用户句柄 |
 | `directory.js` | `PeerDirectory`：appId 服务发现，返回 `Peer` 对象 |
 | `node.js` | `PeerNode`：本地用户聚合根（身份 + 连接 + peers + 服务发现） |
+| `store.js` | `ServiceStore` / `PeerService`：存量数据记录、签名、拉取（Store MVP） |
 | `auth.js` | 连接认证：签名服务端 challenge，`ready` 后才建立 mux |
 | `e2ee.js` | ECDH + AES-GCM payload 加密 |
 | `public-keys.js` | 已认证连接上的公钥查询 |
@@ -147,6 +148,49 @@ console.log(peers.map((peer) => peer.id));
 - `Peer.state`：`idle` → `connecting` → `open` → `closed`
 - `PeerNode.close()` 会关闭所有 Peer 和底层 Hub
 - Event：`PeerNode` 的 `peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 的 `message` / `card` / `state` / `error`
+
+## Store（存量数据 MVP）
+
+存量数据模式：作者把记录写入本地 `nos/storage`，读者按需通过 PeerSession 拉取、验签。
+
+```js
+// 作者：注册服务并写入本地
+const blogB = await nodeB.services.open("noneos-blog");
+await blogB.register();
+
+const posts = blogB.store.collection("posts");
+await posts.put(
+  { title: "第一篇文章", body: "……" },
+  { id: "first-post" },
+);
+
+// 读者：发现作者并拉取
+const blogA = await nodeA.services.open("noneos-blog");
+const authors = await blogA.find();
+
+const feed = await blogA.store.query({
+  from: authors,
+  collection: "posts",
+  limit: 20,
+  since: 0,
+});
+
+const one = await blogA.store.get(authors[0].id, "posts", "first-post");
+```
+
+- `services.open(appId)` 返回 `PeerService`，不会自动注册；提供者调用 `register()`
+- `store.collection(name).put(payload, { id })` 写入本地并自动签名
+- `store.query({ from, collection, limit, since })` 从多个作者拉取、验签、合并
+- `store.get(authorId, collection, id)` 读取单条记录
+- 记录带 `appId / collection / id / authorId / publicKey / version / createdAt / updatedAt / payload / signature`
+- 写记录需要带私钥的身份；SharedWorker 默认的公开身份不能写
+
+MVP 限制：
+
+- 作者必须在线，暂不支持固定存储/多副本
+- 查询暂不支持 cursor；用 `limit` / `since`
+- 暂不包含实时订阅、删除/墓碑、跨作者索引
+- 只做存量读取，不负责实时消息
 
 ## Hub（低层）
 

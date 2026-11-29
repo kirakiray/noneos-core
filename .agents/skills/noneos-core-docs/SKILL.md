@@ -92,6 +92,27 @@ await node.services.register("chat-v1");
 const peers = await node.services.find("chat-v1"); // Peer[]
 ```
 
+### Store（存量数据 MVP）
+
+```js
+const blog = await node.services.open("blog-v1");
+await blog.register(); // 作者
+
+await blog.store.collection("posts").put(
+  { title: "Hello", body: "..." },
+  { id: "hello" },
+);
+
+const authors = await blog.find();
+const feed = await blog.store.query({
+  from: authors,
+  collection: "posts",
+  limit: 20,
+});
+```
+
+记录写入本地并签名；读者按需拉取、验签。作者必须在线，写入需要带私钥的身份。
+
 ### 低层 API
 
 `PeerSession` 独立于传输，提供序号、累计 ACK、重传、乱序缓冲和去重；`RelayMux` 在一条 WS 上按 `from/to` 复用多个 peer。

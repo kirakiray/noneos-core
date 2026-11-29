@@ -40,13 +40,18 @@ export function createCaseWizard({
     try {
       if (index > current) {
         // 向前跳转时逐步执行中间步骤，保证连接、写入等前置状态不会缺失
-        while (current < index) {
-          const previous = current;
-          const next = current + 1;
-          if (onLeave) await onLeave(previous, next);
-          current = next;
-          render();
-          if (onEnter) await onEnter(next, previous);
+        let nextStep = current + 1;
+        while (nextStep <= index) {
+          const previous = nextStep - 1;
+          if (onLeave) await onLeave(previous, nextStep);
+          // 中间步骤只作为前置逻辑执行，界面保持在目标步骤上，
+          // 避免用户点击第 3 步时先看到第 2 步闪一下。
+          if (nextStep === index) {
+            current = nextStep;
+            render();
+          }
+          if (onEnter) await onEnter(nextStep, previous);
+          nextStep++;
         }
       } else {
         if (onLeave) await onLeave(current, index);

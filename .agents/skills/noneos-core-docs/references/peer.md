@@ -104,6 +104,30 @@ const peers = await node.services.find("chat-v1");
 - `name` 是 SharedWorker 通道名，不是卡片昵称；默认按 `account` 生成，普通多账号场景不需要传，只有需要自定义多标签页共享边界时才手动指定。
 - `node.close()` 会关闭所有 Peer 和底层 Hub。
 
+## Store（存量数据 MVP）
+
+```js
+const blog = await node.services.open("noneos-blog");
+await blog.register(); // 仅服务提供者需要
+
+const posts = blog.store.collection("posts");
+await posts.put({ title: "Hello", body: "..." }, { id: "hello" });
+
+const authors = await blog.find();
+const feed = await blog.store.query({
+  from: authors,
+  collection: "posts",
+  limit: 20,
+  since: 0,
+});
+```
+
+- `services.open(appId)` 不自动注册
+- `put` 写入本地 `nos/storage` 并签名
+- `query` 拉取、验签、合并；作者必须在线
+- 写入需要带私钥的身份
+- MVP 只支持 `limit` / `since`，不包含 cursor、删除、实时订阅
+
 ## Hub 客户端（低层）
 
 `PeerNode` 内部使用 `PeerHubClient`；只有需要直接操作 MessagePort / 多标签页广播时才使用。

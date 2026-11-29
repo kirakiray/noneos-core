@@ -1,0 +1,348 @@
+/**
+ * Peer Store MVP
+ *
+ * 存量数据模式：作者把记录写入本地 nos/storage，读者通过 PeerSession
+ * 拉取、验签、合并和缓存。记录是自包含的，不依赖实时连接长期存在。
+ *
+ * 线上协议（作为 PeerSession 的 JSON app 消息）：
+ *   { __noneosStore: 1, appId, type: "query", requestId, collection, since, limit }
+ *   { __noneosStore: 1, appId, type: "get", requestId, collection, id }
+ *   { __noneosStore: 1, appId, type: "records", requestId, records }
+ *   { __noneosStore: 1, appId, type: "record", requestId, record }
+ */
+import { getStorage } from "../storage/main.js";
+import { getHash } from "../util/hash/get-hash.js";
+import { verifySignature } from "./identity.js";
+
+const STORAGE_ID = "nos-peer-store";
+const KEY_PREFIX = "record:";
+const PROTOCOL = "__noneosStore";
+const store = getStorage(STORAGE_ID);
+
+const recordPayload = (record) =>
+  JSON.stringify({
+    appId: record.appId,
+    collection: record.collection,
+    id: record.id,
+    authorId: record.authorId,
+    publicKey: record.publicKey,
+    version: record.version,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    payload: record.payload,
+  });
+
+const keyFor = (appId, collection, id) =>
+  `${KEY_PREFIX}${appId}:${collection}:${id}`;
+
+const normalizeLimit = (limit, fallback = 20, max = 200) => {
+  const value = Number.isInteger(limit) ? limit : fallback;
+  return Math.min(Math.max(value, 1), max);
+};
+
+const recordMatches = (record, { appId, collection, since }) => {
+  if (!record || record.appId !== appId || record.collection !== collection) {
+    return false;
+  }
+  if (Number.isFinite(since) && Date.parse(record.updatedAt) <= since) {
+    return false;
+  }
+  return true;
+};
+
+export async function verifyRecord(record) {
+  if (!record || !record.publicKey || !record.signature) return false;
+  if ((await getHash(record.publicKey)) !== record.authorId) return false;
+  return verifySignature(record.publicKey, recordPayload(record), record.signature);
+}
+
+export class StoreCollection {
+  #service;
+  #name;
+
+  constructor(service, name) {
+    this.#service = service;
+    this.#name = name;
+  }
+
+  get name() {
+    return this.#name;
+  }
+
+  async #load(id) {
+    return store.getItem(
+      keyFor(this.#service.appId, this.#name, id),
+    );
+  }
+
+  async getLocal(id) {
+    return this.#load(id);
+  }
+
+  async put(payload, { id = crypto.randomUUID() } = {}) {
+    const identity = this.#service.node.identity;
+    if (!identity?.hasPrivateKey) {
+      throw new Error("Store writes require an identity with a private key");
+    }
+    if (typeof id !== "string" || !id) {
+      throw new TypeError("record id must be a non-empty string");
+    }
+
+    const current = await this.#load(id);
+    const now = new Date().toISOString();
+    const record = {
+      appId: this.#service.appId,
+      collection: this.#name,
+      id,
+      authorId: identity.id,
+      publicKey: identity.publicKey,
+      version: (current?.version || 0) + 1,
+      createdAt: current?.createdAt || now,
+      updatedAt: now,
+      payload,
+    };
+    record.signature = await identity.sign(recordPayload(record));
+    await store.setItem(
+      keyFor(this.#service.appId, this.#name, id),
+      record,
+    );
+    return record;
+  }
+
+  async listLocal({ since = 0, limit = 20 } = {}) {
+    const prefix = `${KEY_PREFIX}${this.#service.appId}:${this.#name}:`;
+    const records = [];
+    for await (const key of store.keys()) {
+      if (!key.startsWith(prefix)) continue;
+      const record = await store.getItem(key);
+      if (!recordMatches(record, {
+        appId: this.#service.appId,
+        collection: this.#name,
+        since,
+      })) continue;
+      records.push(record);
+    }
+    return records
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+      .slice(0, normalizeLimit(limit));
+  }
+}
+
+export class ServiceStore {
+  #node;
+  #appId;
+  #pending = new Map();
+  #collections = new Map();
+  #requestSeq = 1;
+  #unbindMessage;
+
+  constructor(node, appId) {
+    this.#node = node;
+    this.#appId = appId;
+    this.#unbindMessage = node.on("message", (message) => {
+      this.#handleMessage(message);
+    });
+  }
+
+  get appId() {
+    return this.#appId;
+  }
+
+  get node() {
+    return this.#node;
+  }
+
+  collection(name) {
+    if (typeof name !== "string" || !name) {
+      throw new TypeError("collection name must be a non-empty string");
+    }
+    let collection = this.#collections.get(name);
+    if (!collection) {
+      collection = new StoreCollection(this, name);
+      this.#collections.set(name, collection);
+    }
+    return collection;
+  }
+
+  /**
+   * 从多个作者拉取记录。
+   * @param {{ from: Array<import("./peer.js").Peer|string>, collection: string, since?: number, limit?: number }} options
+   */
+  async query({ from = [], collection, since = 0, limit = 20, timeout = 3000 } = {}) {
+    if (typeof collection !== "string" || !collection) {
+      throw new TypeError("query requires a collection");
+    }
+    const peers = this.#normalizePeers(from);
+    if (peers.length === 0) return [];
+
+    const results = await Promise.allSettled(
+      peers.map((peer) => this.#requestFrom(peer, {
+        type: "query",
+        collection,
+        since,
+        limit: normalizeLimit(limit),
+      }, timeout)),
+    );
+
+    const records = [];
+    for (const result of results) {
+      if (result.status !== "fulfilled" || !Array.isArray(result.value)) continue;
+      for (const record of result.value) {
+        if (recordMatches(record, { appId: this.#appId, collection, since })) {
+          if (await verifyRecord(record)) records.push(record);
+        }
+      }
+    }
+
+    return records
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+      .slice(0, normalizeLimit(limit));
+  }
+
+  async get(authorId, collection, id, { timeout = 3000 } = {}) {
+    const peer = typeof authorId === "string" ? this.#node.peer(authorId) : authorId;
+    if (typeof collection !== "string" || typeof id !== "string") {
+      throw new TypeError("get requires collection and id");
+    }
+    const record = await this.#requestFrom(peer, { type: "get", collection, id }, timeout);
+    return record && (await verifyRecord(record)) ? record : null;
+  }
+
+  close() {
+    this.#unbindMessage?.();
+    for (const pending of this.#pending.values()) {
+      pending.reject(new Error("store service closed"));
+    }
+    this.#pending.clear();
+  }
+
+  #normalizePeers(from) {
+    const list = Array.isArray(from) ? from : [from];
+    const seen = new Set();
+    const peers = [];
+    for (const item of list) {
+      const id = typeof item === "string" ? item : item?.id;
+      if (!id || id === this.#node.id || seen.has(id)) continue;
+      seen.add(id);
+      peers.push(typeof item === "string" ? this.#node.peer(item) : item);
+    }
+    return peers;
+  }
+
+  #requestFrom(peer, payload, timeout = 3000) {
+    const requestId = `store_${Date.now().toString(36)}_${this.#requestSeq++}`;
+    const request = {
+      [PROTOCOL]: 1,
+      appId: this.#appId,
+      requestId,
+      ...payload,
+    };
+
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#pending.delete(requestId);
+        reject(new Error(`store request timeout: ${requestId}`));
+      }, timeout);
+      this.#pending.set(requestId, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
+      peer.sendJson(request).catch((error) => {
+        const pending = this.#pending.get(requestId);
+        if (!pending) return;
+        this.#pending.delete(requestId);
+        pending.reject(error);
+      });
+    });
+  }
+
+  async #handleMessage(message) {
+    let data;
+    try {
+      data = message.json();
+    } catch {
+      return;
+    }
+    if (!data || data[PROTOCOL] !== 1 || data.appId !== this.#appId) return;
+
+    if (data.type === "records" || data.type === "record") {
+      const pending = this.#pending.get(data.requestId);
+      if (!pending) return;
+      this.#pending.delete(data.requestId);
+      pending.resolve(data.type === "records" ? data.records : data.record);
+      return;
+    }
+
+    const collection = this.collection(data.collection);
+    if (data.type === "query") {
+      const records = await collection.listLocal({
+        since: data.since,
+        limit: data.limit,
+      });
+      await this.#node.peer(message.from).sendJson({
+        [PROTOCOL]: 1,
+        appId: this.#appId,
+        type: "records",
+        requestId: data.requestId,
+        records,
+      });
+    } else if (data.type === "get") {
+      const record = await collection.getLocal(data.id);
+      await this.#node.peer(message.from).sendJson({
+        [PROTOCOL]: 1,
+        appId: this.#appId,
+        type: "record",
+        requestId: data.requestId,
+        record,
+      });
+    }
+  }
+}
+
+export class PeerService {
+  #node;
+  #appId;
+  #store;
+
+  constructor(node, appId) {
+    if (!node || typeof node.on !== "function") {
+      throw new TypeError("PeerService requires a PeerNode");
+    }
+    if (typeof appId !== "string" || !appId) {
+      throw new TypeError("PeerService requires an appId");
+    }
+    this.#node = node;
+    this.#appId = appId;
+    this.#store = new ServiceStore(node, appId);
+  }
+
+  get node() {
+    return this.#node;
+  }
+
+  get appId() {
+    return this.#appId;
+  }
+
+  get store() {
+    return this.#store;
+  }
+
+  find() {
+    return this.#node.services.find(this.#appId);
+  }
+
+  register() {
+    return this.#node.services.register(this.#appId);
+  }
+
+  close() {
+    this.#store.close();
+  }
+}

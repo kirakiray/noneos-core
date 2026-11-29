@@ -14,6 +14,7 @@ export { Peer, PeerMessage, MessageReceipt } from "./peer.js";
 export { PeerIdentity } from "./peer-identity.js";
 export { PeerCard } from "./card.js";
 export { PeerDirectory } from "./directory.js";
+export { PeerService, ServiceStore, StoreCollection, verifyRecord } from "./store.js";
 export { createIdentity, identityFromKeys, identityToJSON, verifySignature } from "./identity.js";
 export { ensureIdentity, loadIdentity, saveIdentity } from "./identity-store.js";
 export { authenticateTransport, connectWithAuth } from "./auth.js";

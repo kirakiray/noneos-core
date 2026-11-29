@@ -6,6 +6,7 @@
 export class PeerDirectory {
   #node;
   #registered = new Set();
+  #services = new Map();
 
   constructor(node) {
     if (!node) throw new TypeError("PeerDirectory requires a PeerNode");
@@ -42,5 +43,22 @@ export class PeerDirectory {
   /** 只返回 userId，便于调试或接入旧逻辑。 */
   async lookup(appId) {
     return this.#node.lookupService(appId);
+  }
+
+  /**
+   * 打开一个应用服务命名空间，提供 store 等能力。
+   * 不会自动注册服务；提供者需要调用 register()。
+   */
+  async open(appId) {
+    if (typeof appId !== "string" || !appId) {
+      throw new TypeError("open requires an appId");
+    }
+    let service = this.#services.get(appId);
+    if (!service) {
+      const { PeerService } = await import("./store.js");
+      service = new PeerService(this.#node, appId);
+      this.#services.set(appId, service);
+    }
+    return service;
   }
 }
