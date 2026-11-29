@@ -141,64 +141,76 @@
       }
 
       .cases {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        padding-top: 18px;
         border-top: 1px solid var(--md-sys-color-outline-variant);
       }
 
       .case-row {
         display: grid;
         grid-template-columns: 34px minmax(0, 1fr) auto;
-        gap: 12px;
+        gap: 10px;
         align-items: start;
-        padding: 18px 10px;
-        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+        padding: 14px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 14px;
         text-decoration: none;
         color: inherit;
-        border-radius: 12px;
+        background: var(--md-sys-color-surface-container-lowest);
       }
 
       .case-row:hover {
         background: var(--md-sys-color-surface-container-low);
+        border-color: var(--md-sys-color-primary);
       }
 
       .case-num {
-        padding-top: 2px;
-        font-size: 0.72rem;
+        display: inline-grid;
+        place-items: center;
+        min-width: 32px;
+        height: 24px;
+        padding: 0 6px;
+        border-radius: 999px;
+        font-size: 0.62rem;
         font-weight: 800;
-        color: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary-container);
+        background: var(--md-sys-color-primary-container);
       }
 
       .case-row h2 {
         margin: 0;
-        font-size: 1rem;
+        font-size: 0.9rem;
         letter-spacing: -0.01em;
       }
 
       .case-row p {
-        margin: 5px 0 0;
-        font-size: 0.8rem;
-        line-height: 1.6;
+        margin: 4px 0 0;
+        font-size: 0.74rem;
+        line-height: 1.55;
         color: var(--md-sys-color-on-surface-variant);
       }
 
       .case-tags {
         display: flex;
         flex-wrap: wrap;
-        gap: 5px;
-        margin-top: 8px;
+        gap: 4px;
+        margin-top: 7px;
       }
 
       .case-tags span {
-        padding: 2px 7px;
+        padding: 1px 6px;
         border-radius: 999px;
-        font-size: 0.64rem;
+        font-size: 0.58rem;
         font-weight: 600;
         color: var(--md-sys-color-on-surface-variant);
         background: var(--md-sys-color-surface-container-high);
       }
 
       .case-arrow {
-        padding-top: 2px;
-        font-size: 0.9rem;
+        padding-top: 1px;
+        font-size: 0.82rem;
         color: var(--md-sys-color-primary);
       }
 
@@ -266,8 +278,12 @@
           padding: 28px 0 22px;
         }
 
+        .cases {
+          grid-template-columns: 1fr;
+        }
+
         .case-row {
-          grid-template-columns: 28px minmax(0, 1fr);
+          grid-template-columns: 32px minmax(0, 1fr);
         }
 
         .case-arrow {
@@ -335,6 +351,26 @@
             <h2>博客存本地，按需拉取</h2>
             <p>作者写入本地 Store，读者用 find 拿到作者 userId，再按 userId 拉取博客记录。</p>
             <div class="case-tags"><span>PeerNode</span><span>Store</span><span>services.find</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/cases/peer-store-page/index.html">
+          <span class="case-num">03.1</span>
+          <div>
+            <h2>Store 分页与 cursor</h2>
+            <p>用 queryPage 按 updatedAt + id 稳定排序，通过 nextCursor 继续翻页。</p>
+            <div class="case-tags"><span>Store</span><span>queryPage</span><span>cursor</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/cases/peer-store-delete/index.html">
+          <span class="case-num">03.2</span>
+          <div>
+            <h2>Store 删除与 tombstone</h2>
+            <p>删除记录时保留带签名的 tombstone，用 includeDeleted 对比同步结果。</p>
+            <div class="case-tags"><span>Store</span><span>delete</span><span>tombstone</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>

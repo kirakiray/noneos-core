@@ -79,6 +79,8 @@ scripts/              # 构建、签名、打包工具
 - [`fs-browser-open/`](cases/fs-browser-open/index.html) — 写入 OPFS 文件，再通过浏览器 GET 打开
 - [`user-profile/`](cases/user-profile/index.html) — 加载命名身份，更新带签名的公开卡片 `identity.card`
 - [`peer-store/`](cases/peer-store/index.html) — 作者发布到本地 Store，读者用 find 拿到作者 userId，再按 userId 拉取签名记录
+- [`peer-store-page/`](cases/peer-store-page/index.html) — 用 `queryPage()` 和 `nextCursor` 分页
+- [`peer-store-delete/`](cases/peer-store-delete/index.html) — tombstone 删除与 `includeDeleted`
 
 ### 虚拟文件系统(`nos/fs/`)
 - 基于 **OPFS** 的沙箱化文件系统(`navigator.storage.getDirectory()`)

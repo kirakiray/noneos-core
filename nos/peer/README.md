@@ -176,20 +176,44 @@ const feed = await blogA.store.query({
 });
 
 const one = await blogA.store.get(authors[0].id, "posts", "first-post");
+
+// 分页：按 updatedAt DESC, id DESC 稳定排序
+const page1 = await blogA.store.queryPage({
+  from: authors,
+  collection: "posts",
+  limit: 2,
+});
+const page2 = await blogA.store.queryPage({
+  from: authors,
+  collection: "posts",
+  limit: 2,
+  cursor: page1.nextCursor,
+});
+
+// 删除：写入 tombstone，不物理删除
+const tombstone = await posts.delete("first-post");
+
+// 同步端可以拿到 tombstone
+const all = await blogA.store.queryPage({
+  from: authors,
+  collection: "posts",
+  includeDeleted: true,
+});
 ```
 
 - `services.open(appId)` 返回 `PeerService`，不会自动声明；提供者调用 `serve()`
 - `store.collection(name).put(payload, { id })` 写入本地并自动签名
 - `store.query({ from, collection, limit, since })` 从多个作者拉取、验签、合并
-- `store.get(authorId, collection, id)` 读取单条记录
+- `store.queryPage({ from, collection, limit, cursor, includeDeleted })` 稳定分页，返回 `{ records, nextCursor }`
+- `store.collection(name).delete(id)` 写入带签名的 tombstone
+- `store.get(authorId, collection, id, { includeDeleted })` 读取单条记录
 - 记录带 `appId / collection / id / authorId / publicKey / version / createdAt / updatedAt / payload / signature`
 - 写记录需要带私钥的身份；SharedWorker 默认的公开身份不能写
 
 MVP 限制：
 
 - 作者必须在线，暂不支持固定存储/多副本
-- 查询暂不支持 cursor；用 `limit` / `since`
-- 暂不包含实时订阅、删除/墓碑、跨作者索引
+- 暂不包含实时订阅、跨作者索引和删除恢复
 - 只做存量读取，不负责实时消息
 
 ## Hub（低层）

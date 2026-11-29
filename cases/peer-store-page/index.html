@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 03.1 · Store 分页与 cursor | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 03.1 / 05</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        </div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Store pagination</div>
+        <h1>用 cursor 稳定翻页</h1>
+        <p>
+          作者发布多篇文章，读者用 <code>store.queryPage()</code>
+          按 <code>updatedAt + id</code> 稳定排序，并通过 <code>nextCursor</code>
+          继续读取下一页。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">Store</span>
+          <span class="case-tag">queryPage</span>
+          <span class="case-tag">cursor</span>
+          <span class="case-tag">多作者归并</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>演示步骤</strong>
+            <span id="case-counter">1 / 4</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              代码记录
+              <span>保留每一步</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>加载作者和读者</h2>
+              <div class="case-copy">
+                <p>连接两个账号，为后面的 Store 分页准备节点。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新连接</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>作者发布 5 篇文章</h2>
+              <div class="case-copy">
+                <p>
+                  每篇文章有独立 id，按 <code>updatedAt DESC, id DESC</code>
+                  排序。测试时用 <code>limit: 2</code> 分成多页。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新发布</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>读者 find 作者 userId</h2>
+              <div class="case-copy">
+                <p>
+                  读者通过 <code>find()</code> 拿到作者 userId，作为下一页查询的
+                  <code>from</code>。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新查找</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>用 nextCursor 翻页</h2>
+              <div class="case-copy">
+                <p>
+                  每次请求携带上一页的 <code>nextCursor</code>；
+                  <code>queryPage()</code> 返回当前页和新的 cursor。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新翻页</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              分页结果
+              <span id="case-status" class="case-status">等待运行</span>
+            </div>
+            <div class="case-result" id="case-result">
+              <div class="case-result-empty">第 4 步后显示三页结果。</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerIdentity, PeerNode } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
+
+      const RELAY_URL = "ws://localhost:8081";
+      const SERVICE_ID = "noneos-case-blog-page";
+      const POSTS = Array.from({ length: 5 }, (_, index) => ({
+        id: `post-${index + 1}`,
+        title: `第 ${index + 1} 篇`,
+        body: `分页示例文章 ${index + 1}`,
+      }));
+
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const result = $("#case-result");
+      let identityA;
+      let identityB;
+      let nodeA;
+      let nodeB;
+      let blogA;
+      let blogB;
+      let authors = [];
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      async function closeNodes() {
+        authors = [];
+        for (const node of [nodeA, nodeB]) {
+          try {
+            await node?.close();
+          } catch {
+            // ignore
+          }
+        }
+        nodeA = null;
+        nodeB = null;
+        blogA = null;
+        blogB = null;
+      }
+
+      async function connect() {
+        await closeNodes();
+        identityA = await PeerIdentity.ensure();
+        identityB = await PeerIdentity.ensure("page-author");
+        await identityA.updateCard({ name: "读者 A", bio: "翻页测试" });
+        await identityB.updateCard({ name: "作者 B", bio: "发布多篇文章" });
+
+        try {
+          [nodeA, nodeB] = await Promise.all([
+            PeerNode.connect({ relay: RELAY_URL, identity: identityA }),
+            PeerNode.connect({ relay: RELAY_URL, identity: identityB }),
+          ]);
+        } catch (error) {
+          await closeNodes();
+          throw error;
+        }
+        setStatus(status, "已连接", "ok");
+      }
+
+      async function publish() {
+        if (!nodeB) throw new Error("请先完成连接");
+        blogB = await nodeB.services.open(SERVICE_ID);
+        await blogB.serve();
+        const posts = blogB.store.collection("posts");
+        for (const post of POSTS) {
+          await posts.put(
+            { title: post.title, body: post.body },
+            { id: post.id },
+          );
+        }
+        setStatus(status, "已发布 5 篇", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>作者记录</strong> ${POSTS.length}</div>
+            <div><strong>排序</strong> updatedAt DESC, id DESC</div>
+          </div>`;
+      }
+
+      async function findAuthors() {
+        if (!nodeA) throw new Error("请先完成连接");
+        blogA = await nodeA.services.open(SERVICE_ID);
+        authors = await blogA.find();
+        if (authors.length === 0) throw new Error("没有找到作者");
+        setStatus(status, "已找到作者", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>发现作者</strong> ${authors.length}</div>
+            <div><strong>userIds</strong></div>
+            <pre class="case-response" style="max-height: none">${escapeHtml(JSON.stringify(authors.map((a) => a.id), null, 2))}</pre>
+          </div>`;
+      }
+
+      async function paginate() {
+        if (!blogA || authors.length === 0) throw new Error("请先找到作者");
+        const from = authors.map((author) => author.id);
+        const page1 = await blogA.store.queryPage({
+          from,
+          collection: "posts",
+          limit: 2,
+        });
+        const page2 = await blogA.store.queryPage({
+          from,
+          collection: "posts",
+          limit: 2,
+          cursor: page1.nextCursor,
+        });
+        const page3 = await blogA.store.queryPage({
+          from,
+          collection: "posts",
+          limit: 2,
+          cursor: page2.nextCursor,
+        });
+
+        const summarize = (page) => ({
+          ids: page.records.map((record) => record.id),
+          nextCursor: page.nextCursor,
+        });
+
+        setStatus(status, "翻页完成", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>Page 1</strong></div>
+            <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page1), null, 2))}</pre>
+            <div><strong>Page 2</strong></div>
+            <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page2), null, 2))}</pre>
+            <div><strong>Page 3</strong></div>
+            <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page3), null, 2))}</pre>
+          </div>`;
+      }
+
+      const steps = [
+        { title: "加载作者和读者", description: "两个 PeerNode" },
+        { title: "发布 5 篇文章", description: "store.put" },
+        { title: "find 作者", description: "拿到 userIds" },
+        { title: "queryPage 翻页", description: "cursor + nextCursor" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            if (index === 0) {
+              if (wizard.current === index) setStatus(status, "连接中", "busy");
+              codeHistory.set(index, "连接作者和读者", `import { PeerNode, PeerIdentity } from "/nos/peer/index.js";
+
+const RELAY_URL = "ws://localhost:8081";
+const SERVICE_ID = "noneos-case-blog-page";
+
+const identityA = await PeerIdentity.ensure();
+const identityB = await PeerIdentity.ensure("page-author");
+
+const nodeA = await PeerNode.connect({ relay: RELAY_URL, identity: identityA });
+const nodeB = await PeerNode.connect({ relay: RELAY_URL, identity: identityB });`);
+              await connect();
+              return;
+            }
+            if (index === 1) {
+              if (wizard.current === index) setStatus(status, "发布中", "busy");
+              codeHistory.set(index, "作者发布", `const blogB = await nodeB.services.open(SERVICE_ID);
+await blogB.serve();
+
+const posts = blogB.store.collection("posts");
+
+for (const post of POSTS) {
+  await posts.put(
+    { title: post.title, body: post.body },
+    { id: post.id },
+  );
+}`);
+              await publish();
+              return;
+            }
+            if (index === 2) {
+              if (wizard.current === index) setStatus(status, "查找作者", "busy");
+              codeHistory.set(index, "find 作者", `const blogA = await nodeA.services.open(SERVICE_ID);
+const authors = await blogA.find();
+const from = authors.map((author) => author.id);
+
+console.log(from);`);
+              await findAuthors();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "翻页中", "busy");
+            codeHistory.set(index, "cursor 翻页", `const page1 = await blogA.store.queryPage({
+  from,
+  collection: "posts",
+  limit: 2,
+});
+
+const page2 = await blogA.store.queryPage({
+  from,
+  collection: "posts",
+  limit: 2,
+  cursor: page1.nextCursor,
+});
+
+const page3 = await blogA.store.queryPage({
+  from,
+  collection: "posts",
+  limit: 2,
+  cursor: page2.nextCursor,
+});
+
+console.log(page1.records.map((r) => r.id));
+console.log(page1.nextCursor);`);
+            await paginate();
+          } catch (error) {
+            setStatus(status, "运行失败", "err");
+            result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

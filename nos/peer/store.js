@@ -5,7 +5,7 @@
  * 拉取、验签、合并和缓存。记录是自包含的，不依赖实时连接长期存在。
  *
  * 线上协议（作为 PeerSession 的 JSON app 消息）：
- *   { __noneosStore: 1, appId, type: "query", requestId, collection, since, limit }
+ *   { __noneosStore: 1, appId, type: "query", requestId, collection, since, limit, cursor, includeDeleted }
  *   { __noneosStore: 1, appId, type: "get", requestId, collection, id }
  *   { __noneosStore: 1, appId, type: "records", requestId, records }
  *   { __noneosStore: 1, appId, type: "record", requestId, record }
@@ -19,8 +19,8 @@ const KEY_PREFIX = "record:";
 const PROTOCOL = "__noneosStore";
 const store = getStorage(STORAGE_ID);
 
-const recordPayload = (record) =>
-  JSON.stringify({
+const recordPayload = (record) => {
+  const payload = {
     appId: record.appId,
     collection: record.collection,
     id: record.id,
@@ -30,7 +30,32 @@ const recordPayload = (record) =>
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     payload: record.payload,
-  });
+  };
+  // 只给 tombstone 加删除标记；普通记录的签名保持向后兼容。
+  if (record.deleted) payload.deleted = true;
+  return JSON.stringify(payload);
+};
+
+const compareRecords = (a, b) => {
+  const timeA = Date.parse(a.updatedAt);
+  const timeB = Date.parse(b.updatedAt);
+  if (timeA !== timeB) return timeB - timeA;
+  return String(a.id) < String(b.id) ? 1 : String(a.id) > String(b.id) ? -1 : 0;
+};
+
+const cursorOf = (record) => ({
+  updatedAt: record.updatedAt,
+  id: record.id,
+});
+
+const isAfterCursor = (record, cursor) => {
+  if (!cursor) return true;
+  const time = Date.parse(record.updatedAt);
+  const cursorTime = Date.parse(cursor.updatedAt);
+  if (!Number.isFinite(time) || !Number.isFinite(cursorTime)) return true;
+  if (time !== cursorTime) return time < cursorTime;
+  return String(record.id) < String(cursor.id);
+};
 
 const keyFor = (appId, collection, id) =>
   `${KEY_PREFIX}${appId}:${collection}:${id}`;
@@ -40,10 +65,15 @@ const normalizeLimit = (limit, fallback = 20, max = 200) => {
   return Math.min(Math.max(value, 1), max);
 };
 
-const recordMatches = (record, { appId, collection, since }) => {
+const recordMatches = (
+  record,
+  { appId, collection, since, cursor, includeDeleted = false },
+) => {
   if (!record || record.appId !== appId || record.collection !== collection) {
     return false;
   }
+  if (!includeDeleted && record.deleted) return false;
+  if (!isAfterCursor(record, cursor)) return false;
   if (Number.isFinite(since) && Date.parse(record.updatedAt) <= since) {
     return false;
   }
@@ -109,7 +139,36 @@ export class StoreCollection {
     return record;
   }
 
-  async listLocal({ since = 0, limit = 20 } = {}) {
+  async delete(id) {
+    const identity = this.#service.node.identity;
+    if (!identity?.hasPrivateKey) {
+      throw new Error("Store deletes require an identity with a private key");
+    }
+    const current = await this.#load(id);
+    if (!current) throw new Error(`record not found: ${id}`);
+    if (current.deleted) return current;
+
+    const record = {
+      ...current,
+      version: current.version + 1,
+      updatedAt: new Date().toISOString(),
+      payload: null,
+      deleted: true,
+    };
+    record.signature = await identity.sign(recordPayload(record));
+    await store.setItem(
+      keyFor(this.#service.appId, this.#name, id),
+      record,
+    );
+    return record;
+  }
+
+  async listLocal({
+    since = 0,
+    limit = 20,
+    cursor = null,
+    includeDeleted = false,
+  } = {}) {
     const prefix = `${KEY_PREFIX}${this.#service.appId}:${this.#name}:`;
     const records = [];
     for await (const key of store.keys()) {
@@ -119,11 +178,13 @@ export class StoreCollection {
         appId: this.#service.appId,
         collection: this.#name,
         since,
+        cursor,
+        includeDeleted,
       })) continue;
       records.push(record);
     }
     return records
-      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+      .sort(compareRecords)
       .slice(0, normalizeLimit(limit));
   }
 }
@@ -165,47 +226,84 @@ export class ServiceStore {
   }
 
   /**
-   * 从多个作者拉取记录。
-   * @param {{ from: Array<import("./peer.js").Peer|string>, collection: string, since?: number, limit?: number }} options
+   * 按稳定顺序分页拉取多个作者的记录。
+   * 返回 { records, nextCursor }；cursor 为 { updatedAt, id }。
    */
-  async query({ from = [], collection, since = 0, limit = 20, timeout = 3000 } = {}) {
+  async queryPage({
+    from = [],
+    collection,
+    since = 0,
+    limit = 20,
+    cursor = null,
+    includeDeleted = false,
+    timeout = 3000,
+  } = {}) {
     if (typeof collection !== "string" || !collection) {
-      throw new TypeError("query requires a collection");
+      throw new TypeError("queryPage requires a collection");
     }
     const peers = this.#normalizePeers(from);
-    if (peers.length === 0) return [];
+    const pageSize = normalizeLimit(limit);
+    if (peers.length === 0) return { records: [], nextCursor: null };
 
     const results = await Promise.allSettled(
       peers.map((peer) => this.#requestFrom(peer, {
         type: "query",
         collection,
         since,
-        limit: normalizeLimit(limit),
+        limit: pageSize,
+        cursor,
+        includeDeleted,
       }, timeout)),
     );
 
     const records = [];
+    const seen = new Set();
     for (const result of results) {
       if (result.status !== "fulfilled" || !Array.isArray(result.value)) continue;
       for (const record of result.value) {
-        if (recordMatches(record, { appId: this.#appId, collection, since })) {
-          if (await verifyRecord(record)) records.push(record);
-        }
+        if (!recordMatches(record, {
+          appId: this.#appId,
+          collection,
+          since,
+          cursor,
+          includeDeleted,
+        })) continue;
+        if (!(await verifyRecord(record))) continue;
+        const key = `${record.authorId}:${record.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        records.push(record);
       }
     }
 
-    return records
-      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-      .slice(0, normalizeLimit(limit));
+    records.sort(compareRecords);
+    const page = records.slice(0, pageSize);
+    return {
+      records: page,
+      nextCursor: page.length === pageSize ? cursorOf(page.at(-1)) : null,
+    };
   }
 
-  async get(authorId, collection, id, { timeout = 3000 } = {}) {
+  /** 兼容旧调用的便捷版本，只返回当前页记录。 */
+  async query(options = {}) {
+    const page = await this.queryPage(options);
+    return page.records;
+  }
+
+  async get(
+    authorId,
+    collection,
+    id,
+    { timeout = 3000, includeDeleted = false } = {},
+  ) {
     const peer = typeof authorId === "string" ? this.#node.peer(authorId) : authorId;
     if (typeof collection !== "string" || typeof id !== "string") {
       throw new TypeError("get requires collection and id");
     }
     const record = await this.#requestFrom(peer, { type: "get", collection, id }, timeout);
-    return record && (await verifyRecord(record)) ? record : null;
+    if (!record || !(await verifyRecord(record))) return null;
+    if (record.deleted && !includeDeleted) return null;
+    return record;
   }
 
   close() {
@@ -284,6 +382,8 @@ export class ServiceStore {
       const records = await collection.listLocal({
         since: data.since,
         limit: data.limit,
+        cursor: data.cursor,
+        includeDeleted: data.includeDeleted,
       });
       await this.#node.peer(message.from).sendJson({
         [PROTOCOL]: 1,

@@ -111,7 +111,7 @@ const feed = await blog.store.query({
 });
 ```
 
-记录写入本地并签名；读者按需拉取、验签。作者必须在线，写入需要带私钥的身份。
+记录写入本地并签名；读者按需拉取、验签。支持 `queryPage` cursor 分页和 `delete` tombstone；作者必须在线，写入需要带私钥的身份。
 
 ### 低层 API
 

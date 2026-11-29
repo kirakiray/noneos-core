@@ -125,8 +125,10 @@ const feed = await blog.store.query({
 - `services.open(appId)` 不自动声明
 - `put` 写入本地 `nos/storage` 并签名
 - `query` 拉取、验签、合并；作者必须在线
+- `queryPage` 支持 `cursor` / `nextCursor`、多作者归并、稳定排序
+- `delete` 写入 tombstone；默认查询过滤，`includeDeleted: true` 用于同步
 - 写入需要带私钥的身份
-- MVP 只支持 `limit` / `since`，不包含 cursor、删除、实时订阅
+- 暂不包含实时订阅和删除恢复
 
 ## Hub 客户端（低层）
 

@@ -117,6 +117,7 @@
 > **5.0 用户互联已完成重写**：`nos/user`、`nos/publish`、`server/handshake`、`server/client` 及旧用例已移除；新实现为 `PeerNode + Peer + PeerIdentity + PeerSession + Link`：FakeLink → WS Relay → RTC → SharedWorker 多标签，配合 Rust 中继、ECDSA 身份、E2EE、服务发现与离线信箱。
 
 - `nos/peer/`（PeerNode + Peer + PeerIdentity + PeerCard + PeerSession + Store + Link + RelayMux + Hub + RTC + E2EE，见 [nos/peer/README.md](nos/peer/README.md)）
+  - `store.js` 提供签名记录、`queryPage` cursor 分页、`delete` tombstone 和 `includeDeleted` 同步
 
 ### 暂无 CONTEXT.md 的模块
 

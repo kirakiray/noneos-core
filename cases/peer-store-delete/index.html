@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 03.2 · Store tombstone 删除 | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 03.2 / 05</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        </div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Store tombstone</div>
+        <h1>删除不是消失，而是留下墓碑</h1>
+        <p>
+          作者删除一篇文章后，Store 写入带签名的 tombstone。
+          普通查询看不到它，但同步端可以用
+          <code>includeDeleted: true</code> 知道这条记录已经被删除。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">Store</span>
+          <span class="case-tag">delete</span>
+          <span class="case-tag">tombstone</span>
+          <span class="case-tag">includeDeleted</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>演示步骤</strong>
+            <span id="case-counter">1 / 4</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              代码记录
+              <span>保留每一步</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>加载作者和读者</h2>
+              <div class="case-copy">
+                <p>连接两个账号，准备发布和删除。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新连接</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>作者发布两篇文章</h2>
+              <div class="case-copy">
+                <p>先写入两篇正常记录，下一步删除其中一篇。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新发布</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>作者删除其中一篇</h2>
+              <div class="case-copy">
+                <p>
+                  <code>posts.delete("post-1")</code> 不会物理删除本地记录，
+                  而是写入 <code>deleted: true</code> 的 tombstone，版本号继续递增。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新删除</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>对比普通查询和 includeDeleted</h2>
+              <div class="case-copy">
+                <p>
+                  默认 <code>queryPage()</code> 只返回可见记录；
+                  <code>includeDeleted: true</code> 会把 tombstone 也返回，
+                  用于增量同步和缓存清理。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新查询</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              删除结果
+              <span id="case-status" class="case-status">等待运行</span>
+            </div>
+            <div class="case-result" id="case-result">
+              <div class="case-result-empty">第 3 步后显示 tombstone，第 4 步对比查询结果。</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerIdentity, PeerNode } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
+
+      const RELAY_URL = "ws://localhost:8081";
+      const SERVICE_ID = "noneos-case-blog-delete";
+      const POSTS = [
+        { id: "post-1", title: "这篇稍后会被删除", body: "删除后只留下 tombstone。" },
+        { id: "post-2", title: "这篇会保留", body: "普通查询仍然能看到它。" },
+      ];
+
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const result = $("#case-result");
+      let identityA;
+      let identityB;
+      let nodeA;
+      let nodeB;
+      let blogA;
+      let blogB;
+      let authors = [];
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      async function closeNodes() {
+        authors = [];
+        for (const node of [nodeA, nodeB]) {
+          try {
+            await node?.close();
+          } catch {
+            // ignore
+          }
+        }
+        nodeA = null;
+        nodeB = null;
+        blogA = null;
+        blogB = null;
+      }
+
+      async function connect() {
+        await closeNodes();
+        identityA = await PeerIdentity.ensure();
+        identityB = await PeerIdentity.ensure("delete-author");
+        await identityA.updateCard({ name: "读者 A", bio: "查看删除" });
+        await identityB.updateCard({ name: "作者 B", bio: "测试 tombstone" });
+
+        try {
+          [nodeA, nodeB] = await Promise.all([
+            PeerNode.connect({ relay: RELAY_URL, identity: identityA }),
+            PeerNode.connect({ relay: RELAY_URL, identity: identityB }),
+          ]);
+        } catch (error) {
+          await closeNodes();
+          throw error;
+        }
+        setStatus(status, "已连接", "ok");
+      }
+
+      async function publish() {
+        if (!nodeB) throw new Error("请先完成连接");
+        blogB = await nodeB.services.open(SERVICE_ID);
+        await blogB.serve();
+        const posts = blogB.store.collection("posts");
+        for (const post of POSTS) {
+          await posts.put(
+            { title: post.title, body: post.body },
+            { id: post.id },
+          );
+        }
+        setStatus(status, "已发布 2 篇", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>已发布</strong> post-1 / post-2</div>
+          </div>`;
+      }
+
+      async function removePost() {
+        if (!blogB) throw new Error("请先发布文章");
+        const posts = blogB.store.collection("posts");
+        const tombstone = await posts.delete("post-1");
+        setStatus(status, "已删除 post-1", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>tombstone id</strong> ${tombstone.id}</div>
+            <div><strong>version</strong> ${tombstone.version}</div>
+            <div><strong>deleted</strong> ${tombstone.deleted}</div>
+            <div><strong>payload</strong> ${String(tombstone.payload)}</div>
+          </div>`;
+      }
+
+      async function compare() {
+        if (!nodeA) throw new Error("请先完成连接");
+        blogA = await nodeA.services.open(SERVICE_ID);
+        authors = await blogA.find();
+        if (authors.length === 0) throw new Error("没有找到作者");
+        const from = authors.map((author) => author.id);
+
+        const visible = await blogA.store.queryPage({
+          from,
+          collection: "posts",
+          limit: 20,
+        });
+        const all = await blogA.store.queryPage({
+          from,
+          collection: "posts",
+          limit: 20,
+          includeDeleted: true,
+        });
+
+        const shape = (record) => ({
+          id: record.id,
+          version: record.version,
+          deleted: Boolean(record.deleted),
+          title: record.payload?.title ?? null,
+        });
+
+        setStatus(status, "对比完成", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>普通 queryPage</strong></div>
+            <pre class="case-response" style="max-height: 150px">${escapeHtml(JSON.stringify(visible.records.map(shape), null, 2))}</pre>
+            <div><strong>includeDeleted: true</strong></div>
+            <pre class="case-response" style="max-height: 220px">${escapeHtml(JSON.stringify(all.records.map(shape), null, 2))}</pre>
+          </div>`;
+      }
+
+      const steps = [
+        { title: "加载作者和读者", description: "两个 PeerNode" },
+        { title: "发布 2 篇文章", description: "store.put" },
+        { title: "删除 post-1", description: "store.delete → tombstone" },
+        { title: "对比查询", description: "includeDeleted" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            if (index === 0) {
+              if (wizard.current === index) setStatus(status, "连接中", "busy");
+              codeHistory.set(index, "连接作者和读者", `import { PeerNode, PeerIdentity } from "/nos/peer/index.js";
+
+const RELAY_URL = "ws://localhost:8081";
+const SERVICE_ID = "noneos-case-blog-delete";
+
+const identityA = await PeerIdentity.ensure();
+const identityB = await PeerIdentity.ensure("delete-author");
+
+const nodeA = await PeerNode.connect({ relay: RELAY_URL, identity: identityA });
+const nodeB = await PeerNode.connect({ relay: RELAY_URL, identity: identityB });`);
+              await connect();
+              return;
+            }
+            if (index === 1) {
+              if (wizard.current === index) setStatus(status, "发布中", "busy");
+              codeHistory.set(index, "作者发布", `const blogB = await nodeB.services.open(SERVICE_ID);
+await blogB.serve();
+
+const posts = blogB.store.collection("posts");
+
+await posts.put(
+  { title: "这篇稍后会被删除", body: "……" },
+  { id: "post-1" },
+);
+await posts.put(
+  { title: "这篇会保留", body: "……" },
+  { id: "post-2" },
+);`);
+              await publish();
+              return;
+            }
+            if (index === 2) {
+              if (wizard.current === index) setStatus(status, "删除中", "busy");
+              codeHistory.set(index, "作者删除", `const posts = blogB.store.collection("posts");
+
+const tombstone = await posts.delete("post-1");
+
+console.log(tombstone);
+// {
+//   id: "post-1",
+//   version: 2,
+//   deleted: true,
+//   payload: null,
+//   signature: "..."
+// }`);
+              await removePost();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "查询中", "busy");
+            codeHistory.set(index, "对比查询", `const blogA = await nodeA.services.open(SERVICE_ID);
+const authors = await blogA.find();
+const from = authors.map((author) => author.id);
+
+const visible = await blogA.store.queryPage({
+  from,
+  collection: "posts",
+  limit: 20,
+});
+
+const all = await blogA.store.queryPage({
+  from,
+  collection: "posts",
+  limit: 20,
+  includeDeleted: true,
+});
+
+console.log(visible.records.map((r) => r.id));
+// ["post-2"]
+
+console.log(all.records.map((r) => r.id));
+// ["post-2", "post-1"]`);
+            await compare();
+          } catch (error) {
+            setStatus(status, "运行失败", "err");
+            result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

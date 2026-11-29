@@ -79,6 +79,8 @@ scripts/              # Build, signing, packing utilities
 - [`fs-browser-open/`](cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
 - [`user-profile/`](cases/user-profile/index.html) — load a named identity and update its signed public card (`identity.card`)
 - [`peer-store/`](cases/peer-store/index.html) — publish to a local Store, find the author userId, then pull that author's signed posts
+- [`peer-store-page/`](cases/peer-store-page/index.html) — paginate with `queryPage()` and `nextCursor`
+- [`peer-store-delete/`](cases/peer-store-delete/index.html) — tombstone deletes with `includeDeleted`
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)
