@@ -383,7 +383,7 @@ console.log(stats);
             codeHistory.set(index, "离线读取", `// 作者已经离线
 await nodeB.close();
 
-const page = await blogA.store.cache.queryPage({
+const page = await blogA.store.queryPage({
   from: authorIds,
   collection: "posts",
   limit: 20,

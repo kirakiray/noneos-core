@@ -219,8 +219,8 @@ const cached = await blogA.store.cache.queryPage({
 - `store.queryPage({ from, collection, limit, cursor, includeDeleted })` 稳定分页，返回 `{ records, nextCursor }`
 - `store.collection(name).delete(id)` 写入带签名的 tombstone
 - 同步/缓存合并时比较 `updatedAt`：远端更新则覆盖本地，旧数据保持
-- `store.cache.sync()` 拉取并缓存记录/tombstone；`cache.queryPage()` / `cache.get()` 离线读取
-- `cache.clear()` 清理缓存
+- `store.cache.sync()` 拉取并缓存记录/tombstone
+- `cache.queryPage()` / `cache.get()` 离线读取；`cache.clear()` 清理缓存
 - `store.get(authorId, collection, id, { includeDeleted })` 读取单条记录
 - 记录带 `appId / collection / id / authorId / publicKey / createdAt / updatedAt / payload / signature`
 - 写记录需要带私钥的身份；SharedWorker 默认的公开身份不能写

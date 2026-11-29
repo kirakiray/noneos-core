@@ -1,7 +1,7 @@
 {
   "version": "5.0.0",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1795932986081,
+  "signTime": 1795934475627,
   "hashes": [
     {
       "path": "crypto/crypto-aes.js",
@@ -225,8 +225,8 @@
     },
     {
       "path": "peer/store.js",
-      "hash": "acbbc34c0e12b092f8cbaa81815d5377f08d65fa67d8eb1874f53a2649e4fed4",
-      "size": 16630
+      "hash": "23f3882dbea9eedc201d54e2b59f829360759b566cf889012559b4262d7a4569",
+      "size": 16823
     },
     {
       "path": "root-cert.json",
@@ -279,5 +279,5 @@
       "size": 6211
     }
   ],
-  "signature": "NuSAy/0GTV0iY1n+ypmpNoXvY5E5m0pS8K5MbbVZddqTgxnOBX8fZPSdFDnJwtm+2rYmUO57GfZDnD2I8Q2+gQ=="
+  "signature": "r+AvJk2Jpbme9c3kCHcLX2R7KQybjuogspSbWrjH/fVtyrrt4VtdBQU82OqRHRIobKKkWpq1/L17NjrUJ8RPww=="
 }

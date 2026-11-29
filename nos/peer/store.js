@@ -214,6 +214,30 @@ export class StoreCache {
     return store.getItem(cacheKeyFor(this.appId, collection, authorId, id));
   }
 
+  async remember(records) {
+    let updated = 0;
+    let skipped = 0;
+    for (const record of records) {
+      const key = cacheKeyFor(
+        this.appId,
+        record.collection,
+        record.authorId,
+        record.id,
+      );
+      const existing = await store.getItem(key);
+      if (
+        existing &&
+        Date.parse(existing.updatedAt) >= Date.parse(record.updatedAt)
+      ) {
+        skipped++;
+        continue;
+      }
+      await store.setItem(key, record);
+      updated++;
+    }
+    return { updated, skipped };
+  }
+
   /**
    * 把多个作者的记录同步到本地缓存。
    * 只写入 updatedAt 更新的记录；tombstone 也会被缓存。
@@ -249,24 +273,9 @@ export class StoreCache {
       pages++;
       fetched += page.records.length;
 
-      for (const record of page.records) {
-        const key = cacheKeyFor(
-          this.appId,
-          collection,
-          record.authorId,
-          record.id,
-        );
-        const existing = await store.getItem(key);
-        if (
-          existing &&
-          Date.parse(existing.updatedAt) >= Date.parse(record.updatedAt)
-        ) {
-          skipped++;
-          continue;
-        }
-        await store.setItem(key, record);
-        updated++;
-      }
+      const saved = await this.remember(page.records);
+      updated += saved.updated;
+      skipped += saved.skipped;
 
       if (!page.nextCursor) break;
       if (
