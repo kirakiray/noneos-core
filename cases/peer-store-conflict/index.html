@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 03.3 · Store 更新冲突 | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 03.3 / 06</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        </div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Store conflict</div>
+        <h1>用 version 拒绝过期写入</h1>
+        <p>
+          A、B 两个端都基于 version 1 修改同一篇文章。A 先保存后变成 version 2；
+          B 再用 version 1 保存时，Store 拒绝这次覆盖。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">Store</span>
+          <span class="case-tag">ifVersion</span>
+          <span class="case-tag">StoreConflictError</span>
+          <span class="case-tag">version</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>演示步骤</strong>
+            <span id="case-counter">1 / 4</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              代码记录
+              <span>保留每一步</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>连接作者</h2>
+              <div class="case-copy">
+                <p>这里只用一个作者节点，模拟 A、B 两个端先后编辑同一条记录。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新连接</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>发布 version 1</h2>
+              <div class="case-copy">
+                <p>创建一条记录，此时 <code>version = 1</code>。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新创建</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>A 基于 version 1 保存</h2>
+              <div class="case-copy">
+                <p>
+                  端 A 带上 <code>ifVersion: 1</code> 写入，版本变成
+                  <code>2</code>。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新保存 A</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>B 仍用 version 1 保存</h2>
+              <div class="case-copy">
+                <p>
+                  端 B 手里还是旧版本 <code>1</code>，写入时被拒绝，
+                  拿到 <code>StoreConflictError</code> 和当前版本。
+                </p>
+                <div class="case-callout">
+                  <code>updatedAt</code> 只负责排序；<code>version</code>
+                  才负责判断“我改的是不是最新版本”。
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新尝试 B</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              版本状态
+              <span id="case-status" class="case-status">等待运行</span>
+            </div>
+            <div class="case-result" id="case-result">
+              <div class="case-result-empty">第 3 步后显示 version 2，第 4 步显示冲突。</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import {
+        PeerIdentity,
+        PeerNode,
+        StoreConflictError,
+      } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
+
+      const RELAY_URL = "ws://localhost:8081";
+      const SERVICE_ID = "noneos-case-blog-conflict";
+      const POST_ID = "conflict-post";
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const result = $("#case-result");
+      let identityB;
+      let nodeB;
+      let blogB;
+      let posts;
+      let expectedVersion = 1;
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      async function closeNodes() {
+        try {
+          await nodeB?.close();
+        } catch {
+          // ignore
+        }
+        nodeB = null;
+        blogB = null;
+        posts = null;
+        expectedVersion = 1;
+      }
+
+      async function connect() {
+        await closeNodes();
+        identityB = await PeerIdentity.ensure("conflict-author");
+        await identityB.updateCard({ name: "作者 B", bio: "版本冲突演示" });
+        nodeB = await PeerNode.connect({ relay: RELAY_URL, identity: identityB });
+        blogB = await nodeB.services.open(SERVICE_ID);
+        await blogB.serve();
+        posts = blogB.store.collection("posts");
+        setStatus(status, "已连接", "ok");
+      }
+
+      async function create() {
+        if (!posts) throw new Error("请先完成连接");
+        const record = await posts.put(
+          { title: "初始文章", body: "version 1 的内容" },
+          { id: POST_ID },
+        );
+        expectedVersion = record.version;
+        setStatus(status, "已创建 version 1", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>id</strong> ${record.id}</div>
+            <div><strong>version</strong> ${record.version}</div>
+            <div><strong>title</strong> ${escapeHtml(record.payload.title)}</div>
+          </div>`;
+      }
+
+      async function saveA() {
+        if (!posts) throw new Error("请先发布");
+        const saved = await posts.put(
+          { title: "端 A 的修改", body: "A 基于 version 1 保存" },
+          { id: POST_ID, ifVersion: expectedVersion },
+        );
+        setStatus(status, "A 已保存 version 2", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>A 写入 ifVersion</strong> ${expectedVersion}</div>
+            <div><strong>保存后 version</strong> ${saved.version}</div>
+            <div><strong>title</strong> ${escapeHtml(saved.payload.title)}</div>
+          </div>`;
+      }
+
+      async function saveBStale() {
+        if (!posts) throw new Error("请先发布");
+        try {
+          await posts.put(
+            { title: "端 B 的修改", body: "B 仍基于 version 1" },
+            { id: POST_ID, ifVersion: expectedVersion },
+          );
+          throw new Error("预期冲突，但写入成功了");
+        } catch (error) {
+          if (!(error instanceof StoreConflictError) && error?.code !== "STORE_CONFLICT") {
+            throw error;
+          }
+          const current = await posts.getLocal(POST_ID);
+          setStatus(status, "已拒绝过期写入", "err");
+          result.html = `
+            <div class="case-log" style="margin: 0">
+              <div><strong>error.code</strong> ${escapeHtml(error.code)}</div>
+              <div><strong>expectedVersion</strong> ${error.expectedVersion}</div>
+              <div><strong>currentVersion</strong> ${error.currentVersion}</div>
+              <div><strong>当前 title</strong> ${escapeHtml(current?.payload?.title ?? "")}</div>
+              <div><strong>当前 version</strong> ${current?.version}</div>
+            </div>`;
+        }
+      }
+
+      const steps = [
+        { title: "连接作者", description: "一个 PeerNode" },
+        { title: "创建 version 1", description: "store.put" },
+        { title: "A 基于 v1 保存", description: "ifVersion: 1" },
+        { title: "B 用 v1 保存", description: "StoreConflictError" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            if (index === 0) {
+              if (wizard.current === index) setStatus(status, "连接中", "busy");
+              codeHistory.set(index, "连接作者", `import { PeerNode, PeerIdentity } from "/nos/peer/index.js";
+
+const RELAY_URL = "ws://localhost:8081";
+const SERVICE_ID = "noneos-case-blog-conflict";
+
+const identityB = await PeerIdentity.ensure("conflict-author");
+const nodeB = await PeerNode.connect({ relay: RELAY_URL, identity: identityB });
+
+const blogB = await nodeB.services.open(SERVICE_ID);
+await blogB.serve();
+
+const posts = blogB.store.collection("posts");`);
+              await connect();
+              return;
+            }
+            if (index === 1) {
+              if (wizard.current === index) setStatus(status, "创建中", "busy");
+              codeHistory.set(index, "创建 version 1", `const post = await posts.put(
+  { title: "初始文章", body: "version 1 的内容" },
+  { id: "conflict-post" },
+);
+
+console.log(post.version);
+// 1`);
+              await create();
+              return;
+            }
+            if (index === 2) {
+              if (wizard.current === index) setStatus(status, "A 保存中", "busy");
+              codeHistory.set(index, "A 基于 v1 保存", `const expectedVersion = 1;
+
+const saved = await posts.put(
+  { title: "端 A 的修改", body: "A 基于 version 1 保存" },
+  {
+    id: "conflict-post",
+    ifVersion: expectedVersion,
+  },
+);
+
+console.log(saved.version);
+// 2`);
+              await saveA();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "B 保存中", "busy");
+            codeHistory.set(index, "B 用 v1 保存", `try {
+  await posts.put(
+    { title: "端 B 的修改", body: "B 仍基于 version 1" },
+    {
+      id: "conflict-post",
+      ifVersion: 1,
+    },
+  );
+} catch (error) {
+  console.log(error.code);
+  // STORE_CONFLICT
+
+  console.log(error.expectedVersion);
+  // 1
+
+  console.log(error.currentVersion);
+  // 2
+}`);
+            await saveBStale();
+          } catch (error) {
+            setStatus(status, "运行失败", "err");
+            result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

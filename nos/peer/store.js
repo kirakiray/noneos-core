@@ -80,6 +80,17 @@ const recordMatches = (
   return true;
 };
 
+export class StoreConflictError extends Error {
+  constructor({ expectedVersion, currentVersion, record = null }) {
+    super(`store version conflict: expected ${expectedVersion}, current ${currentVersion}`);
+    this.name = "StoreConflictError";
+    this.code = "STORE_CONFLICT";
+    this.expectedVersion = expectedVersion;
+    this.currentVersion = currentVersion;
+    this.record = record;
+  }
+}
+
 export async function verifyRecord(record) {
   if (!record || !record.publicKey || !record.signature) return false;
   if ((await getHash(record.publicKey)) !== record.authorId) return false;
@@ -109,7 +120,7 @@ export class StoreCollection {
     return this.#load(id);
   }
 
-  async put(payload, { id = crypto.randomUUID() } = {}) {
+  async put(payload, { id = crypto.randomUUID(), ifVersion } = {}) {
     const identity = this.#service.node.identity;
     if (!identity?.hasPrivateKey) {
       throw new Error("Store writes require an identity with a private key");
@@ -119,6 +130,20 @@ export class StoreCollection {
     }
 
     const current = await this.#load(id);
+    if (ifVersion !== undefined) {
+      if (!Number.isInteger(ifVersion) || ifVersion < 0) {
+        throw new TypeError("ifVersion must be a non-negative integer");
+      }
+      const currentVersion = current?.version ?? 0;
+      if (currentVersion !== ifVersion) {
+        throw new StoreConflictError({
+          expectedVersion: ifVersion,
+          currentVersion,
+          record: current ?? null,
+        });
+      }
+    }
+
     const now = new Date().toISOString();
     const record = {
       appId: this.#service.appId,
@@ -139,13 +164,25 @@ export class StoreCollection {
     return record;
   }
 
-  async delete(id) {
+  async delete(id, { ifVersion } = {}) {
     const identity = this.#service.node.identity;
     if (!identity?.hasPrivateKey) {
       throw new Error("Store deletes require an identity with a private key");
     }
     const current = await this.#load(id);
     if (!current) throw new Error(`record not found: ${id}`);
+    if (ifVersion !== undefined) {
+      if (!Number.isInteger(ifVersion) || ifVersion < 0) {
+        throw new TypeError("ifVersion must be a non-negative integer");
+      }
+      if (current.version !== ifVersion) {
+        throw new StoreConflictError({
+          expectedVersion: ifVersion,
+          currentVersion: current.version,
+          record: current,
+        });
+      }
+    }
     if (current.deleted) return current;
 
     const record = {
