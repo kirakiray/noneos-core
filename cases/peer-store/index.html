@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>案例 03 · Store：本地博客，按需拉取 | NoneOS Core</title>
+    <title>案例 03 · 通过 find 找到作者，再拉取博客 | NoneOS Core</title>
     <link rel="stylesheet" href="/cases/shared/case.css" />
     <script type="module">
       import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
@@ -15,16 +15,38 @@
     <style>
       @media (min-width: 1181px) {
         .case-layout.store-layout {
-          grid-template-columns: 220px minmax(0, 1fr) minmax(400px, 480px);
+          grid-template-columns: 220px minmax(0, 1fr) minmax(360px, 440px);
         }
       }
 
-      .case-app-preview {
-        padding: 10px;
+      .store-posts {
+        display: grid;
+        gap: 10px;
       }
 
-      .case-app-preview .case-preview-frame {
-        height: min(62vh, 560px);
+      .store-post {
+        padding: 12px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 12px;
+        background: var(--md-sys-color-surface-container-low);
+      }
+
+      .store-post h3 {
+        margin: 0 0 6px;
+        font-size: 0.84rem;
+      }
+
+      .store-post p {
+        margin: 0;
+        font-size: 0.76rem;
+        line-height: 1.6;
+        color: var(--md-sys-color-on-surface-variant);
+      }
+
+      .store-post-meta {
+        margin-top: 8px;
+        font-size: 0.66rem;
+        color: var(--md-sys-color-primary);
       }
     </style>
   </head>
@@ -40,16 +62,17 @@
 
       <section class="case-hero">
         <div class="case-eyebrow">Peer store</div>
-        <h1>博客存在本地，读者按需拉取</h1>
+        <h1>先找到作者 userId，再拉取博客</h1>
         <p>
-          作者 B 把文章写入自己的本地存储，并声明博客服务。读者 A
-          通过服务发现找到作者，再按需拉取记录、验证签名并展示。
+          作者 B 把博客写入本地 Store 并对外提供博客服务。读者 A 先用
+          <code>find()</code> 拿到作者 userId，再用这个 userId 拉取对应的
+          <code>posts</code> 记录。
         </p>
         <div class="case-tags">
           <span class="case-tag">PeerNode</span>
           <span class="case-tag">Store</span>
           <span class="case-tag">services.find</span>
-          <span class="case-tag">签名记录</span>
+          <span class="case-tag">userId</span>
         </div>
       </section>
 
@@ -57,7 +80,7 @@
         <aside class="case-rail">
           <div class="case-rail-head">
             <strong>演示步骤</strong>
-            <span id="case-counter">1 / 5</span>
+            <span id="case-counter">1 / 4</span>
           </div>
           <div class="case-progress"><i id="case-progress"></i></div>
           <ol class="case-steps" id="case-rail"></ol>
@@ -81,7 +104,7 @@
               <div class="case-copy">
                 <p>
                   A 是读者，B 是作者。两个账号各自启动一个
-                  <code>PeerNode</code>，连接后仍会交换身份卡片。
+                  <code>PeerNode</code>，连接后交换身份卡片。
                 </p>
                 <div class="case-callout">
                   这一步只准备连接，还没有发布或拉取任何文章。
@@ -100,14 +123,11 @@
               <h2>作者把博客写入本地 Store</h2>
               <div class="case-copy">
                 <p>
-                  B 打开自己的博客服务，把两篇文章写入
-                  <code>blog.store.collection("posts")</code>。
-                  记录只保存在 B 的本地 <code>nos/storage</code>。
-                  <code>open()</code> 只是创建本地服务对象，必须再调用
-                  <code>serve()</code>，读者才能通过 <code>find()</code> 发现 B。
+                  B 打开博客服务，写入两篇文章，并调用 <code>serve()</code>
+                  把服务声明给 Relay。这样其他用户才能通过 <code>find()</code> 发现 B。
                 </p>
                 <div class="case-callout">
-                  这一步模拟博客应用的“发布”动作；读者 A 此时还没有拿任何文章。
+                  <code>put()</code> 只写本地；<code>serve()</code> 才让 B 出现在服务发现结果里。
                 </div>
               </div>
               <div class="case-actions">
@@ -120,19 +140,19 @@
           <article class="case-step" data-step="2">
             <div class="case-panel">
               <div class="case-step-kicker">Step 03</div>
-              <h2>读者发现作者并拉取</h2>
+              <h2>用 find 找到作者的 userId</h2>
               <div class="case-copy">
                 <p>
-                  A 打开博客服务，用 <code>blog.find()</code> 找到在线作者，
-                  再用 <code>blog.store.query()</code> 拉取该作者的
-                  <code>posts</code> 集合。
+                  A 打开同一个博客服务，用 <code>find()</code> 查询在线作者。
+                  返回的是 <code>Peer[]</code>，应用层取出需要的
+                  <code>userId</code>。
                 </p>
                 <p>
-                  Store 会验证每条记录的作者签名，只把通过校验的记录交给应用层。
+                  这就是“找到人”的步骤：先知道是谁，再决定拉取谁的数据。
                 </p>
               </div>
               <div class="case-actions">
-                <st-button variant="outlined" class="case-run">重新拉取</st-button>
+                <st-button variant="outlined" class="case-run">重新查找</st-button>
                 <span class="spacer"></span>
               </div>
             </div>
@@ -141,39 +161,20 @@
           <article class="case-step" data-step="3">
             <div class="case-panel">
               <div class="case-step-kicker">Step 04</div>
-              <h2>应用层组装 View Model</h2>
+              <h2>用 userId 列表拉取博客</h2>
               <div class="case-copy">
                 <p>
-                  Store 返回的是带签名元数据的记录。应用层把它映射成自己的
-                  <code>posts</code> 数据结构，决定页面需要哪些字段。
-                </p>
-              </div>
-              <div class="case-actions">
-                <st-button variant="outlined" class="case-run">重新组装</st-button>
-                <span class="spacer"></span>
-              </div>
-              <div id="view-model"></div>
-            </div>
-          </article>
-
-          <article class="case-step" data-step="4">
-            <div class="case-panel">
-              <div class="case-step-kicker">Step 05</div>
-              <h2>用 fs 生成可访问的博客应用</h2>
-              <div class="case-copy">
-                <p>
-                  把 View Model 组装成完整 HTML，用 <code>nos/fs</code>
-                  写入 OPFS，右侧预览通过
-                  <code>/$cases-demo/store-blog.html</code> 打开。
+                  A 把上一步拿到的 <code>userId</code> 列表传给
+                  <code>store.query({ from: userIds })</code>。
+                  Store 会向这些作者请求 <code>posts</code>，验证签名后返回记录。
                 </p>
                 <div class="case-callout">
-                  Store 负责“拿到并验证数据”，应用层负责“组装界面”，
-                  fs 负责让这个界面变成一个真实 URL。
+                  应用层不需要知道数据存在哪里，只需要“作者 userId 列表 + collection”。
                 </div>
               </div>
               <div class="case-actions">
-                <st-button variant="outlined" class="case-run">重新生成应用</st-button>
-                <st-button id="open-store-app" variant="outlined" disabled>在新窗口打开</st-button>
+                <st-button variant="outlined" class="case-run">重新拉取</st-button>
+                <span class="spacer"></span>
               </div>
             </div>
           </article>
@@ -187,20 +188,20 @@
         <aside class="case-side">
           <section class="case-side-card">
             <div class="case-side-head">
-              应用预览
+              服务发现
               <span id="case-status" class="case-status">等待运行</span>
             </div>
-            <div class="case-result case-app-preview" id="store-app">
-              <div class="case-result-empty">完成第 5 步后，这里会显示写入 OPFS 的博客应用。</div>
+            <div class="case-result" id="discovery-result">
+              <div class="case-result-empty">连接后显示在线作者 userId。</div>
             </div>
           </section>
           <section class="case-side-card">
             <div class="case-side-head">
-              数据来源
-              <span>Store</span>
+              博客记录
+              <span id="record-count">0</span>
             </div>
-            <div class="case-result" id="case-result">
-              <div class="case-result-empty">连接后会显示作者和记录数量。</div>
+            <div class="case-result" id="record-result">
+              <div class="case-result-empty">第 4 步后显示该作者的博客记录。</div>
             </div>
           </section>
         </aside>
@@ -208,14 +209,11 @@
     </div>
 
     <script type="module">
-      import { init } from "/nos/fs/main.js";
       import { PeerIdentity, PeerNode } from "/nos/peer/index.js";
       import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
 
       // 本地默认 Relay
       const RELAY_URL = "ws://localhost:8081";
-      const ROOT = "cases-demo";
-      const APP_FILE = "store-blog.html";
       const SERVICE_ID = "noneos-case-blog";
       const POSTS = [
         {
@@ -232,10 +230,9 @@
 
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");
-      const result = $("#case-result");
-      const storeApp = $("#store-app");
-      const viewModel = $("#view-model");
-      const openButton = $("#open-store-app");
+      const discoveryResult = $("#discovery-result");
+      const recordResult = $("#record-result");
+      const recordCount = $("#record-count");
       let identityA;
       let identityB;
       let nodeA;
@@ -244,8 +241,6 @@
       let blogB;
       let authors = [];
       let feed = [];
-      let appPosts = [];
-      let appUrl = "";
 
       const escapeHtml = (value) =>
         String(value ?? "")
@@ -257,11 +252,9 @@
       async function closeNodes() {
         authors = [];
         feed = [];
-        appPosts = [];
-        viewModel.html = "";
-        storeApp.html = `<div class="case-result-empty">完成第 5 步后，这里会显示写入 OPFS 的博客应用。</div>`;
-        openButton.attr("disabled", "");
-        appUrl = "";
+        discoveryResult.html = `<div class="case-result-empty">连接后显示在线作者 userId。</div>`;
+        recordResult.html = `<div class="case-result-empty">第 4 步后显示该作者的博客记录。</div>`;
+        recordCount.text = "0";
         for (const node of [nodeA, nodeB]) {
           try {
             await node?.close();
@@ -293,7 +286,7 @@
         }
 
         setStatus(status, "已连接", "ok");
-        result.html = `
+        discoveryResult.html = `
           <div class="case-log" style="margin: 0; max-height: 220px">
             <div><strong>读者 A</strong> ${identityA.card.name}</div>
             <div><strong>作者 B</strong> ${identityB.card.name}</div>
@@ -317,216 +310,72 @@
 
         const local = await posts.listLocal({ limit: 20 });
         setStatus(status, "本地已发布", "ok");
-        result.html = `
-          <div class="case-log" style="margin: 0; max-height: 240px">
+        discoveryResult.html = `
+          <div class="case-log" style="margin: 0; max-height: 220px">
             <div><strong>作者本地记录</strong> ${local.length}</div>
             <div><strong>作者 userId</strong> ${identityB.id}</div>
             <div><strong>服务</strong> ${SERVICE_ID}</div>
           </div>`;
       }
 
-      async function discover() {
+      async function findAuthors() {
         if (!nodeA) throw new Error("请先完成连接");
 
         blogA = await nodeA.services.open(SERVICE_ID);
         authors = await blogA.find();
         if (authors.length === 0) throw new Error("没有找到在线作者");
 
+        feed = [];
+        recordResult.html = `<div class="case-result-empty">第 4 步后显示该作者的博客记录。</div>`;
+        recordCount.text = "0";
+
+        const userIds = authors.map((author) => author.id);
+        setStatus(status, "已找到作者", "ok");
+        discoveryResult.html = `
+          <div class="case-log" style="margin: 0; max-height: 240px">
+            <div><strong>appId</strong> ${SERVICE_ID}</div>
+            <div><strong>在线作者</strong> ${authors.length}</div>
+            <div><strong>userIds</strong></div>
+            <pre class="case-response" style="max-height: none">${escapeHtml(JSON.stringify(userIds, null, 2))}</pre>
+          </div>`;
+      }
+
+      async function pullPosts() {
+        if (!blogA || authors.length === 0) {
+          throw new Error("请先通过 find 找到作者");
+        }
+
+        const userIds = authors.map((author) => author.id);
         feed = await blogA.store.query({
-          from: authors,
+          from: userIds,
           collection: "posts",
           limit: 20,
         });
-        if (feed.length === 0) throw new Error("作者还没有发布记录");
 
-        appPosts = [];
-        viewModel.html = "";
-        storeApp.html = `<div class="case-result-empty">完成第 5 步后，这里会显示写入 OPFS 的博客应用。</div>`;
-        openButton.attr("disabled", "");
-        appUrl = "";
-        setStatus(status, "Feed 已拉取", "ok");
-        result.html = `
-          <div class="case-log" style="margin: 0; max-height: 240px">
-            <div><strong>查询作者</strong> ${authors.length}</div>
-            <div><strong>收到记录</strong> ${feed.length}</div>
-            <div><strong>作者 userId</strong> ${authors[0].id}</div>
-            <div><strong>作者卡片</strong> ${escapeHtml(authors[0].card?.name ?? "会话建立后同步")}</div>
+        setStatus(status, "记录已拉取", "ok");
+        recordCount.text = `${feed.length} 篇`;
+        recordResult.html = `
+          <div class="store-posts">
+            ${feed
+              .map(
+                (record) => `
+                  <article class="store-post">
+                    <h3>${escapeHtml(record.payload?.title || record.id)}</h3>
+                    <p>${escapeHtml(record.payload?.body || "")}</p>
+                    <div class="store-post-meta">
+                      v${record.version} · ${escapeHtml(record.updatedAt)} · 作者 ${escapeHtml(record.authorId.slice(0, 10))}…
+                    </div>
+                  </article>`,
+              )
+              .join("")}
           </div>`;
-      }
-
-      function buildBlogHtml(posts) {
-        const data = JSON.stringify(posts).replaceAll("<", "\\u003c");
-        return `<!doctype html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>浏览器里的博客</title>
-    <style>
-      :root { color-scheme: light dark; }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
-        background: Canvas;
-        color: CanvasText;
-      }
-      header {
-        padding: 28px;
-        border-bottom: 1px solid ButtonBorder;
-      }
-      header h1 { margin: 0; font-size: 1.5rem; }
-      header p { margin: 8px 0 0; color: GrayText; font-size: 0.84rem; }
-      main {
-        display: grid;
-        grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
-        gap: 20px;
-        max-width: 980px;
-        margin: 0 auto;
-        padding: 24px;
-      }
-      aside { display: grid; gap: 8px; align-content: start; }
-      .post {
-        width: 100%;
-        padding: 12px;
-        border: 1px solid ButtonBorder;
-        border-radius: 10px;
-        text-align: left;
-        font: inherit;
-        background: ButtonFace;
-        color: ButtonText;
-        cursor: pointer;
-      }
-      .post:hover, .post[aria-current="true"] {
-        border-color: Highlight;
-        background: color-mix(in srgb, Highlight 10%, ButtonFace);
-      }
-      .post strong { display: block; font-size: 0.86rem; }
-      .post small { display: block; margin-top: 4px; color: GrayText; }
-      article {
-        min-height: 240px;
-        padding: 22px;
-        border: 1px solid ButtonBorder;
-        border-radius: 12px;
-      }
-      article h2 { margin: 0 0 12px; font-size: 1.2rem; }
-      article p { margin: 0; line-height: 1.8; color: GrayText; }
-      article footer { margin-top: 16px; font-size: 0.72rem; color: Highlight; }
-      @media (max-width: 700px) {
-        main { grid-template-columns: 1fr; }
-      }
-    </style>
-  </head>
-  <body>
-    <header>
-      <h1>浏览器里的博客</h1>
-      <p>由 Peer Store 数据组装，写入 OPFS 后通过 URL 打开</p>
-    </header>
-    <main>
-      <aside id="post-list"></aside>
-      <article id="post-detail"></article>
-    </main>
-    <script>
-      const posts = ${data};
-      const list = document.getElementById("post-list");
-      const detail = document.getElementById("post-detail");
-
-      function formatTime(value) {
-        return value ? new Date(value).toLocaleString() : "";
-      }
-
-      function showPost(post) {
-        detail.replaceChildren();
-        const title = document.createElement("h2");
-        title.textContent = post.title;
-        const body = document.createElement("p");
-        body.textContent = post.body;
-        const footer = document.createElement("footer");
-        footer.textContent = "v" + post.version + " · " + formatTime(post.updatedAt) + " · " + post.authorName + " · 签名已验证";
-        detail.append(title, body, footer);
-      }
-
-      posts.forEach((post, index) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "post";
-        button.setAttribute("aria-current", index === 0 ? "true" : "false");
-        const title = document.createElement("strong");
-        title.textContent = post.title;
-        const meta = document.createElement("small");
-        meta.textContent = "v" + post.version + " · " + post.authorName;
-        button.append(title, meta);
-        button.addEventListener("click", () => {
-          for (const item of list.children) item.setAttribute("aria-current", "false");
-          button.setAttribute("aria-current", "true");
-          showPost(post);
-        });
-        list.append(button);
-      });
-
-      if (posts[0]) showPost(posts[0]);
-    <\/script>
-  </body>
-</html>`;
-      }
-
-      function assemble() {
-        if (feed.length === 0) throw new Error("请先拉取 Feed");
-
-        const authorName = authors[0]?.card?.name ?? "作者";
-        appPosts = feed.map((record) => ({
-          id: record.id,
-          title: record.payload?.title || record.id,
-          body: record.payload?.body || "",
-          authorId: record.authorId,
-          authorName,
-          version: record.version,
-          updatedAt: record.updatedAt,
-        }));
-
-        viewModel.html = `
-          <pre class="case-response">${escapeHtml(JSON.stringify(appPosts, null, 2))}</pre>`;
-        setStatus(status, "View Model 已组装", "ok");
-        result.html = `
-          <div class="case-log" style="margin: 0; max-height: 240px">
-            <div><strong>记录数</strong> ${feed.length}</div>
-            <div><strong>View Model</strong> ${appPosts.length} 篇</div>
-            <div><strong>字段</strong> title / body / authorName / version</div>
-          </div>`;
-      }
-
-      async function renderApp() {
-        if (appPosts.length === 0) throw new Error("请先组装 View Model");
-
-        const html = buildBlogHtml(appPosts);
-        const root = await init(ROOT);
-        const file = await root.get(APP_FILE, { create: "file" });
-        await file.write(html);
-
-        appUrl = "/$" + ROOT + "/" + APP_FILE;
-        storeApp.html = `
-          <iframe
-            class="case-preview-frame"
-            title="Store 组装出的博客应用"
-            src="${appUrl}?t=${Date.now()}"
-          ></iframe>
-          <div class="case-code-inline">${appUrl}</div>`;
-        openButton.attr("disabled", null);
-        result.html = `
-          <div class="case-log" style="margin: 0; max-height: 240px">
-            <div><strong>应用文件</strong> /$cases-demo/${APP_FILE}</div>
-            <div><strong>文章数量</strong> ${appPosts.length}</div>
-            <div><strong>数据来源</strong> ${authors.length} 位作者</div>
-          </div>`;
-        setStatus(status, "应用已生成", "ok");
       }
 
       const steps = [
         { title: "加载作者和读者", description: "两个 PeerNode" },
-        { title: "作者发布到本地", description: "store.put + 服务声明" },
-        { title: "读者发现并拉取", description: "find + store.query" },
-        { title: "应用层 View Model", description: "记录映射成应用数据" },
-        { title: "生成博客应用", description: "fs 写入 OPFS + 预览" },
+        { title: "作者发布到本地", description: "store.put + serve" },
+        { title: "find 找作者 userId", description: "服务发现" },
+        { title: "按 userId 拉取", description: "store.query" },
       ];
 
       const wizard = createCaseWizard({
@@ -573,64 +422,52 @@ await posts.put(
             }
 
             if (index === 2) {
-              if (wizard.current === index) setStatus(status, "发现并拉取", "busy");
-              codeHistory.set(index, "发现并拉取", `const blogA = await nodeA.services.open(SERVICE_ID);
+              if (wizard.current === index) setStatus(status, "查找作者", "busy");
+              codeHistory.set(index, "find 作者 userId", `const blogA = await nodeA.services.open(SERVICE_ID);
+
 const authors = await blogA.find();
+const userIds = authors.map((author) => author.id);
+
+console.log(userIds);
+// [
+//   "e07e126fe6af...",
+//   "7c3a07f9385b..."
+// ]`);
+              await findAuthors();
+              return;
+            }
+
+            if (wizard.current === index) setStatus(status, "拉取中", "busy");
+            codeHistory.set(index, "按 userId 拉取", `const userIds = authors.map((author) => author.id);
 
 const feed = await blogA.store.query({
-  from: authors,
+  from: userIds,
   collection: "posts",
   limit: 20,
 });
 
-console.log(feed);`);
-              await discover();
-              return;
-            }
-
-            if (index === 3) {
-              if (wizard.current === index) setStatus(status, "组装 View Model", "busy");
-              codeHistory.set(index, "组装 View Model", `const authorName = authors[0].card.name;
-
-const posts = feed.map((record) => ({
-  id: record.id,
-  title: record.payload.title,
-  body: record.payload.body,
-  authorId: record.authorId,
-  authorName,
-  version: record.version,
-  updatedAt: record.updatedAt,
-}));
-
-console.log(posts);`);
-              assemble();
-              return;
-            }
-
-            if (wizard.current === index) setStatus(status, "生成应用", "busy");
-            codeHistory.set(index, "生成博客应用", `import { init } from "/nos/fs/main.js";
-
-const html = renderBlogApp(posts);
-
-const root = await init("cases-demo");
-const file = await root.get("store-blog.html", { create: "file" });
-await file.write(html);
-
-const url = "/$cases-demo/store-blog.html";
-console.log(url);`);
-            await renderApp();
+console.log(feed);
+// [
+//   {
+//     id: "browser-blog",
+//     appId: "noneos-case-blog",
+//     collection: "posts",
+//     authorId: "7c3a07f9385b...",
+//     version: 1,
+//     updatedAt: "2026-11-29T...",
+//     payload: { title: "...", body: "..." },
+//     signature: "..."
+//   }
+// ]`);
+            await pullPosts();
           } catch (error) {
             setStatus(status, "运行失败", "err");
-            result.html = `
+            discoveryResult.html = `
               <div class="case-result-empty" style="color: var(--md-sys-color-error)">
                 ${escapeHtml(error?.message || error)}
               </div>`;
           }
         },
-      });
-
-      openButton.on("click", () => {
-        if (appUrl) window.open(`${appUrl}?t=${Date.now()}`, "_blank", "noopener");
       });
 
       document.querySelectorAll(".case-run").forEach((element) => {

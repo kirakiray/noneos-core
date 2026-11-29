@@ -333,8 +333,8 @@
           <span class="case-num">03</span>
           <div>
             <h2>博客存本地，按需拉取</h2>
-            <p>读者拉取作者 Store 里的签名记录，再用 nos/fs 组装成 OPFS 里的博客应用。</p>
-            <div class="case-tags"><span>PeerNode</span><span>Store</span><span>nos/fs</span></div>
+            <p>作者写入本地 Store，读者用 find 拿到作者 userId，再按 userId 拉取博客记录。</p>
+            <div class="case-tags"><span>PeerNode</span><span>Store</span><span>services.find</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>

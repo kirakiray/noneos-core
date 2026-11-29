@@ -78,7 +78,7 @@ scripts/              # Build, signing, packing utilities
 ### Interactive Cases (`cases/`)
 - [`fs-browser-open/`](cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
 - [`user-profile/`](cases/user-profile/index.html) — load a named identity and update its signed public card (`identity.card`)
-- [`peer-store/`](cases/peer-store/index.html) — publish to a local Store, discover the author, pull signed records, and assemble a blog app into OPFS
+- [`peer-store/`](cases/peer-store/index.html) — publish to a local Store, find the author userId, then pull that author's signed posts
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)
