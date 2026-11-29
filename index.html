@@ -379,8 +379,8 @@
           <span class="case-num">03.3</span>
           <div>
             <h2>读者缓存与离线读取</h2>
-            <p>读者用 cache.sync 同步作者记录，作者离线后仍可读取。</p>
-            <div class="case-tags"><span>Store</span><span>cache.sync</span><span>offline</span></div>
+            <p>读者先 cache.sync，再按需 cache.queryPage；作者离线仍可读取。</p>
+            <div class="case-tags"><span>Store</span><span>cache.sync</span><span>cache.queryPage</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>

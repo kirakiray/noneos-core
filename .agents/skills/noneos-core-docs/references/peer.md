@@ -127,7 +127,7 @@ const feed = await blog.store.query({
 - `query` 拉取、验签、合并；首次拉取需要作者在线，`store.cache` 后可离线读取
 - `queryPage` 支持 `cursor` / `nextCursor`、多作者归并、稳定排序
 - `delete` 写入 tombstone；默认查询过滤，`includeDeleted: true` 用于同步
-- `store.cache.sync` / `cache.queryPage` 提供读者缓存和离线读取
+- `store.cache.sync` / `cache.queryPage` 提供显式读者缓存和离线读取
 - 写入需要带私钥的身份
 - 暂不包含实时订阅和删除恢复
 

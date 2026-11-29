@@ -9,7 +9,7 @@
 | `peer-store/` | 作者写入本地 Store，读者用 `find()` 拿到作者 userId，再按 userId 拉取博客记录 |
 | `peer-store-page/` | `queryPage` 分页：稳定排序、`nextCursor`、多页读取 |
 | `peer-store-delete/` | `delete` tombstone 与 `includeDeleted` 对比 |
-| `peer-store-cache/` | 读者 `cache.sync` 到本地，作者离线后读取缓存 |
+| `peer-store-cache/` | 读者先 `cache.sync`，再按需 `cache.queryPage`，作者离线仍可读取 |
 
 ## 本地运行
 
@@ -37,5 +37,5 @@ Store 案例默认使用本地 Relay，不需要额外配置。
 - 案例 03 演示 Store MVP：作者 B 发布到本地 Store，读者 A 用 `find()` 拿到作者 userId，再用该 userId 拉取并验证博客记录。
 - 案例 03.1 演示 `queryPage()` 的 cursor 分页和稳定排序。
 - 案例 03.2 演示 `delete()` 生成的 tombstone，以及 `includeDeleted` 同步语义。
-- 案例 03.3 演示 `cache.sync()` 和作者离线后的缓存读取。
+- 案例 03.3 演示 `cache.sync()`、`cache.queryPage()` 和清理缓存。
 - 案例 03 使用模块化 SharedWorker，建议 Chrome / Edge。

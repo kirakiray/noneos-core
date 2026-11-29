@@ -56,14 +56,16 @@
 
       <section class="case-hero">
         <div class="case-eyebrow">Store cache</div>
-        <h1>作者离线后，读者还能读</h1>
+        <h1>先缓存，再做实时请求</h1>
         <p>
-          读者把作者签名过的记录同步到本地缓存。作者下线后，
-          直接读取缓存，不再依赖对方的实时连接。
+          缓存是独立的 <code>store.cache</code>。应用可以先
+          <code>cache.sync()</code> 同步数据，再按自己的节奏发起实时查询；
+          作者离线后，直接读 <code>cache.queryPage()</code>，不依赖 Store 的远端读取。
         </p>
         <div class="case-tags">
           <span class="case-tag">Store</span>
           <span class="case-tag">cache.sync</span>
+          <span class="case-tag">cache.queryPage</span>
           <span class="case-tag">offline</span>
           <span class="case-tag">updatedAt</span>
         </div>
@@ -73,7 +75,7 @@
         <aside class="case-rail">
           <div class="case-rail-head">
             <strong>演示步骤</strong>
-            <span id="case-counter">1 / 4</span>
+            <span id="case-counter">1 / 5</span>
           </div>
           <div class="case-progress"><i id="case-progress"></i></div>
           <ol class="case-steps" id="case-rail"></ol>
@@ -95,7 +97,10 @@
               <div class="case-step-kicker">Step 01</div>
               <h2>加载作者和读者</h2>
               <div class="case-copy">
-                <p>连接作者 B 和读者 A，为读者缓存准备数据源。</p>
+                <p>
+                  连接作者 B 和读者 A。缓存属于读者 A，保存在 A 自己的
+                  <code>nos/storage</code> 中，不会写回作者。
+                </p>
               </div>
               <div class="case-actions">
                 <st-button variant="outlined" class="case-run">重新连接</st-button>
@@ -109,7 +114,10 @@
               <div class="case-step-kicker">Step 02</div>
               <h2>作者发布两篇文章</h2>
               <div class="case-copy">
-                <p>作者把两篇签名记录写入自己的本地 Store。</p>
+                <p>
+                  作者只负责把两篇签名记录写入自己的 Store。
+                  此时读者还没有缓存任何内容。
+                </p>
               </div>
               <div class="case-actions">
                 <st-button variant="outlined" class="case-run">重新发布</st-button>
@@ -121,11 +129,11 @@
           <article class="case-step" data-step="2">
             <div class="case-panel">
               <div class="case-step-kicker">Step 03</div>
-              <h2>读者同步到缓存</h2>
+              <h2>读者查询并缓存</h2>
               <div class="case-copy">
                 <p>
-                  读者用 <code>find()</code> 找到作者，再用
-                  <code>cache.sync()</code> 把记录、签名和 tombstone 写入本地缓存。
+                  读者用 <code>find()</code> 找到作者，直接调用
+                  <code>store.queryPage()</code>。有网络时从远端拉取并自动写入缓存。
                 </p>
               </div>
               <div class="case-actions">
@@ -142,11 +150,33 @@
               <div class="case-copy">
                 <p>
                   关闭作者节点，再调用 <code>cache.queryPage()</code>。
-                  读者不再请求作者，直接从本地缓存读取。
+                  <code>from</code> 仍然使用之前拿到的作者 userId。
+                  这次完全不请求作者，直接读本地缓存。
                 </p>
               </div>
               <div class="case-actions">
                 <st-button variant="outlined" class="case-run">重新读取</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="4">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 05</div>
+              <h2>清理缓存，明确只读本地</h2>
+              <div class="case-copy">
+                <p>
+                  缓存不是永久数据。<code>cache.clear()</code> 只删除读者本地副本，
+                  不会删除作者 Store 里的原文。
+                </p>
+                <p>
+                  清理后再调用 <code>cache.queryPage()</code>，会得到 0 条记录。
+                  应用可以在“同步缓存”和“实时查询”之间自由安排顺序。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">清理并读取</st-button>
                 <span class="spacer"></span>
               </div>
             </div>
@@ -165,7 +195,22 @@
               <span id="case-status" class="case-status">等待运行</span>
             </div>
             <div class="case-result" id="case-result">
-              <div class="case-result-empty">第 3 步同步缓存，第 4 步离线读取。</div>
+              <div class="case-result-empty">第 3 步查询并缓存，第 4 步离线读取。</div>
+            </div>
+          </section>
+          <section class="case-side-card">
+            <div class="case-side-head">
+              缓存规则
+              <span>API</span>
+            </div>
+            <div class="case-result">
+              <div class="case-log" style="margin: 0">
+                <div><strong>cache.sync</strong> 拉取并写入本地</div>
+                <div><strong>cache.queryPage</strong> 只读本地</div>
+                <div><strong>cache.get</strong> 读取单条</div>
+                <div><strong>cache.clear</strong> 清理副本</div>
+                <div><strong>cache key</strong> authorId + id</div>
+              </div>
             </div>
           </section>
         </aside>
@@ -283,7 +328,7 @@
       }
 
       async function readOffline() {
-        if (!blogA || authorIds.length === 0) throw new Error("请先同步缓存");
+        if (!blogA || authorIds.length === 0) throw new Error("请先查询缓存");
         await nodeB?.close();
         nodeB = null;
         blogB = null;
@@ -312,11 +357,32 @@
           </div>`;
       }
 
+      async function clearAndReadLocal() {
+        if (!blogA || authorIds.length === 0) throw new Error("请先完成缓存同步");
+        const cleared = await blogA.store.cache.clear({
+          from: authorIds,
+          collection: "posts",
+        });
+        const page = await blogA.store.cache.queryPage({
+          from: authorIds,
+          collection: "posts",
+          limit: 20,
+        });
+
+        setStatus(status, "缓存已清理", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>清理记录</strong> ${cleared}</div>
+            <div><strong>剩余记录</strong> ${page.records.length}</div>
+          </div>`;
+      }
+
       const steps = [
         { title: "加载作者和读者", description: "两个 PeerNode" },
         { title: "作者发布", description: "store.put" },
         { title: "同步到缓存", description: "cache.sync" },
         { title: "离线读取", description: "cache.queryPage" },
+        { title: "清理缓存", description: "cache.clear" },
       ];
 
       const wizard = createCaseWizard({
@@ -360,7 +426,7 @@ await posts.put(
             }
             if (index === 2) {
               if (wizard.current === index) setStatus(status, "同步中", "busy");
-              codeHistory.set(index, "同步到缓存", `const blogA = await nodeA.services.open(SERVICE_ID);
+              codeHistory.set(index, "查询并缓存", `const blogA = await nodeA.services.open(SERVICE_ID);
 const authors = await blogA.find();
 const authorIds = authors.map((author) => author.id);
 
@@ -379,11 +445,12 @@ console.log(stats);
               await syncCache();
               return;
             }
-            if (wizard.current === index) setStatus(status, "离线读取中", "busy");
-            codeHistory.set(index, "离线读取", `// 作者已经离线
+            if (index === 3) {
+              if (wizard.current === index) setStatus(status, "离线读取中", "busy");
+              codeHistory.set(index, "离线读取", `// 作者已经离线
 await nodeB.close();
 
-const page = await blogA.store.queryPage({
+const page = await blogA.store.cache.queryPage({
   from: authorIds,
   collection: "posts",
   limit: 20,
@@ -394,7 +461,27 @@ console.log(page.records.map((r) => r.payload.title));
 
 console.log(page.nextCursor);
 // null`);
-            await readOffline();
+              await readOffline();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "清理中", "busy");
+            codeHistory.set(index, "清理缓存", `const cleared = await blogA.store.cache.clear({
+  from: authorIds,
+  collection: "posts",
+});
+
+const page = await blogA.store.cache.queryPage({
+  from: authorIds,
+  collection: "posts",
+  limit: 20,
+});
+
+console.log(cleared);
+// 2
+
+console.log(page.records.length);
+// 0`);
+            await clearAndReadLocal();
           } catch (error) {
             setStatus(status, "运行失败", "err");
             result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;

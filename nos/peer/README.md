@@ -200,7 +200,7 @@ const all = await blogA.store.queryPage({
   includeDeleted: true,
 });
 
-// 读者缓存：同步后作者离线也能读
+// 读者缓存：先同步，再按需读取；与远端查询分开
 await blogA.store.cache.sync({
   from: authors,
   collection: "posts",
@@ -220,7 +220,9 @@ const cached = await blogA.store.cache.queryPage({
 - `store.collection(name).delete(id)` 写入带签名的 tombstone
 - 同步/缓存合并时比较 `updatedAt`：远端更新则覆盖本地，旧数据保持
 - `store.cache.sync()` 拉取并缓存记录/tombstone
-- `cache.queryPage()` / `cache.get()` 离线读取；`cache.clear()` 清理缓存
+- `cache.queryPage()` / `cache.get()` 只读缓存，可离线使用
+- `cache.clear()` 清理读者副本
+- 远端查询仍用 `queryPage()` / `get()`，与缓存互不隐式混用
 - `store.get(authorId, collection, id, { includeDeleted })` 读取单条记录
 - 记录带 `appId / collection / id / authorId / publicKey / createdAt / updatedAt / payload / signature`
 - 写记录需要带私钥的身份；SharedWorker 默认的公开身份不能写
