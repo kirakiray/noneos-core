@@ -18,7 +18,7 @@
       <header class="case-topbar">
         <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
         <div class="case-topbar-meta">
-          <span>Case 03.2 / 06</span>
+          <span>Case 03.2 / 05</span>
           <nos-version auto-install class="case-install"></nos-version>
         </div>
       </header>
@@ -95,7 +95,7 @@
               <div class="case-copy">
                 <p>
                   <code>posts.delete("post-1")</code> 不会物理删除本地记录，
-                  而是写入 <code>deleted: true</code> 的 tombstone，版本号继续递增。
+                  而是写入 <code>deleted: true</code> 的 tombstone，并更新 <code>updatedAt</code>。
                 </p>
               </div>
               <div class="case-actions">
@@ -232,7 +232,6 @@
         result.html = `
           <div class="case-log" style="margin: 0">
             <div><strong>tombstone id</strong> ${tombstone.id}</div>
-            <div><strong>version</strong> ${tombstone.version}</div>
             <div><strong>deleted</strong> ${tombstone.deleted}</div>
             <div><strong>payload</strong> ${String(tombstone.payload)}</div>
           </div>`;
@@ -259,7 +258,6 @@
 
         const shape = (record) => ({
           id: record.id,
-          version: record.version,
           deleted: Boolean(record.deleted),
           title: record.payload?.title ?? null,
         });
@@ -333,7 +331,6 @@ const tombstone = await posts.delete("post-1");
 console.log(tombstone);
 // {
 //   id: "post-1",
-//   version: 2,
 //   deleted: true,
 //   payload: null,
 //   signature: "..."

@@ -199,30 +199,18 @@ const all = await blogA.store.queryPage({
   collection: "posts",
   includeDeleted: true,
 });
-
-// 乐观更新：版本不一致时拒绝覆盖
-try {
-  await posts.put(
-    { title: "新标题", body: "……" },
-    { id: "first-post", ifVersion: 3 },
-  );
-} catch (error) {
-  if (error.code === "STORE_CONFLICT") {
-    console.log(error.expectedVersion, error.currentVersion);
-  }
-}
 ```
 
 - `services.open(appId)` 返回 `PeerService`，不会自动声明；提供者调用 `serve()`
 - `store.collection(name).put(payload, { id })` 写入本地并自动签名
 - `store.query({ from, collection, limit, since })` 从多个作者拉取、验签、合并
 - `store.queryPage({ from, collection, limit, cursor, includeDeleted })` 稳定分页，返回 `{ records, nextCursor }`
-- `store.collection(name).put(payload, { id, ifVersion })` 支持乐观更新
-- `store.collection(name).delete(id, { ifVersion })` 写入带签名的 tombstone
-- 版本不匹配会抛 `StoreConflictError`（`code: "STORE_CONFLICT"`）
+- `store.collection(name).delete(id)` 写入带签名的 tombstone
+- 同步/缓存合并时比较 `updatedAt`：远端更新则覆盖本地，旧数据保持
 - `store.get(authorId, collection, id, { includeDeleted })` 读取单条记录
-- 记录带 `appId / collection / id / authorId / publicKey / version / createdAt / updatedAt / payload / signature`
+- 记录带 `appId / collection / id / authorId / publicKey / createdAt / updatedAt / payload / signature`
 - 写记录需要带私钥的身份；SharedWorker 默认的公开身份不能写
+- 不做 `version` / CAS；同一记录的多端并发编辑不在当前模型内
 
 MVP 限制：
 

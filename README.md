@@ -81,7 +81,6 @@ scripts/              # Build, signing, packing utilities
 - [`peer-store/`](cases/peer-store/index.html) — publish to a local Store, find the author userId, then pull that author's signed posts
 - [`peer-store-page/`](cases/peer-store-page/index.html) — paginate with `queryPage()` and `nextCursor`
 - [`peer-store-delete/`](cases/peer-store-delete/index.html) — tombstone deletes with `includeDeleted`
-- [`peer-store-conflict/`](cases/peer-store-conflict/index.html) — optimistic updates with `ifVersion` and `StoreConflictError`
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)

@@ -55,7 +55,7 @@
       <header class="case-topbar">
         <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
         <div class="case-topbar-meta">
-          <span>Case 03 / 06</span>
+          <span>Case 03 / 05</span>
           <nos-version auto-install class="case-install"></nos-version>
         </div>
       </header>
@@ -363,7 +363,7 @@
                     <h3>${escapeHtml(record.payload?.title || record.id)}</h3>
                     <p>${escapeHtml(record.payload?.body || "")}</p>
                     <div class="store-post-meta">
-                      v${record.version} · ${escapeHtml(record.updatedAt)} · 作者 ${escapeHtml(record.authorId.slice(0, 10))}…
+                      ${escapeHtml(record.updatedAt)} · 作者 ${escapeHtml(record.authorId.slice(0, 10))}…
                     </div>
                   </article>`,
               )
@@ -453,7 +453,6 @@ console.log(feed);
 //     appId: "noneos-case-blog",
 //     collection: "posts",
 //     authorId: "7c3a07f9385b...",
-//     version: 1,
 //     updatedAt: "2026-11-29T...",
 //     payload: { title: "...", body: "..." },
 //     signature: "..."
