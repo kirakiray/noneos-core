@@ -334,7 +334,11 @@ for (const post of POSTS) {
 const authors = await blogA.find();
 const from = authors.map((author) => author.id);
 
-console.log(from);`);
+console.log(from);
+// [
+//   "8f2c91a4e67b...",
+//   "1ac0ad0131f8..."
+// ]`);
               await findAuthors();
               return;
             }
@@ -360,7 +364,22 @@ const page3 = await blogA.store.queryPage({
 });
 
 console.log(page1.records.map((r) => r.id));
-console.log(page1.nextCursor);`);
+// ["post-5", "post-4"]
+
+console.log(page1.nextCursor);
+// {
+//   "updatedAt": "2026-11-29T05:47:07.349Z",
+//   "id": "post-4"
+// }
+
+console.log(page2.records.map((r) => r.id));
+// ["post-3", "post-2"]
+
+console.log(page3.records.map((r) => r.id));
+// ["post-1"]
+
+console.log(page3.nextCursor);
+// null`);
             await paginate();
           } catch (error) {
             setStatus(status, "运行失败", "err");
