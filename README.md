@@ -81,6 +81,7 @@ scripts/              # Build, signing, packing utilities
 - [`peer-store/`](cases/peer-store/index.html) — publish to a local Store, find the author userId, then pull that author's signed posts
 - [`peer-store-page/`](cases/peer-store-page/index.html) — paginate with `queryPage()` and `nextCursor`
 - [`peer-store-delete/`](cases/peer-store-delete/index.html) — tombstone deletes with `includeDeleted`
+- [`peer-store-cache/`](cases/peer-store-cache/index.html) — sync signed records to a reader cache and read while the author is offline
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)

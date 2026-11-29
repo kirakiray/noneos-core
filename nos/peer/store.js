@@ -16,6 +16,7 @@ import { verifySignature } from "./identity.js";
 
 const STORAGE_ID = "nos-peer-store";
 const KEY_PREFIX = "record:";
+const CACHE_PREFIX = "cache:";
 const PROTOCOL = "__noneosStore";
 const store = getStorage(STORAGE_ID);
 
@@ -58,6 +59,18 @@ const isAfterCursor = (record, cursor) => {
 
 const keyFor = (appId, collection, id) =>
   `${KEY_PREFIX}${appId}:${collection}:${id}`;
+
+const cacheKeyFor = (appId, collection, authorId, id) =>
+  `${CACHE_PREFIX}${appId}:${collection}:${authorId}:${id}`;
+
+const normalizeAuthorIds = (from) => {
+  const list = Array.isArray(from) ? from : from ? [from] : [];
+  return new Set(
+    list
+      .map((item) => (typeof item === "string" ? item : item?.id))
+      .filter(Boolean),
+  );
+};
 
 const normalizeLimit = (limit, fallback = 20, max = 200) => {
   const value = Number.isInteger(limit) ? limit : fallback;
@@ -186,11 +199,169 @@ export class StoreCollection {
   }
 }
 
+export class StoreCache {
+  #service;
+
+  constructor(service) {
+    this.#service = service;
+  }
+
+  get appId() {
+    return this.#service.appId;
+  }
+
+  async #load(authorId, collection, id) {
+    return store.getItem(cacheKeyFor(this.appId, collection, authorId, id));
+  }
+
+  /**
+   * 把多个作者的记录同步到本地缓存。
+   * 只写入 updatedAt 更新的记录；tombstone 也会被缓存。
+   */
+  async sync({
+    from = [],
+    collection,
+    since = 0,
+    limit = 50,
+    timeout = 3000,
+    maxPages = 1000,
+  } = {}) {
+    if (typeof collection !== "string" || !collection) {
+      throw new TypeError("cache.sync requires a collection");
+    }
+    const pageSize = normalizeLimit(limit, 50);
+    let cursor = null;
+    let pages = 0;
+    let fetched = 0;
+    let updated = 0;
+    let skipped = 0;
+
+    while (pages < maxPages) {
+      const page = await this.#service.queryPage({
+        from,
+        collection,
+        since,
+        limit: pageSize,
+        cursor,
+        includeDeleted: true,
+        timeout,
+      });
+      pages++;
+      fetched += page.records.length;
+
+      for (const record of page.records) {
+        const key = cacheKeyFor(
+          this.appId,
+          collection,
+          record.authorId,
+          record.id,
+        );
+        const existing = await store.getItem(key);
+        if (
+          existing &&
+          Date.parse(existing.updatedAt) >= Date.parse(record.updatedAt)
+        ) {
+          skipped++;
+          continue;
+        }
+        await store.setItem(key, record);
+        updated++;
+      }
+
+      if (!page.nextCursor) break;
+      if (
+        cursor &&
+        cursor.updatedAt === page.nextCursor.updatedAt &&
+        cursor.id === page.nextCursor.id
+      ) {
+        break;
+      }
+      cursor = page.nextCursor;
+    }
+
+    return { fetched, updated, skipped, pages, cursor };
+  }
+
+  async queryPage({
+    from = [],
+    collection,
+    since = 0,
+    limit = 20,
+    cursor = null,
+    includeDeleted = false,
+  } = {}) {
+    if (typeof collection !== "string" || !collection) {
+      throw new TypeError("cache.queryPage requires a collection");
+    }
+    const authorIds = normalizeAuthorIds(from);
+    const pageSize = normalizeLimit(limit);
+    const prefix = `${CACHE_PREFIX}${this.appId}:${collection}:`;
+    const records = [];
+
+    for await (const key of store.keys()) {
+      if (!key.startsWith(prefix)) continue;
+      const record = await store.getItem(key);
+      if (!record || !recordMatches(record, {
+        appId: this.appId,
+        collection,
+        since,
+        cursor,
+        includeDeleted,
+      })) continue;
+      if (authorIds.size > 0 && !authorIds.has(record.authorId)) continue;
+      if (!(await verifyRecord(record))) continue;
+      records.push(record);
+    }
+
+    records.sort(compareRecords);
+    const page = records.slice(0, pageSize);
+    return {
+      records: page,
+      nextCursor: page.length === pageSize ? cursorOf(page.at(-1)) : null,
+    };
+  }
+
+  async query(options = {}) {
+    const page = await this.queryPage(options);
+    return page.records;
+  }
+
+  async get(
+    authorId,
+    collection,
+    id,
+    { includeDeleted = false } = {},
+  ) {
+    const record = await this.#load(authorId, collection, id);
+    if (!record || !(await verifyRecord(record))) return null;
+    if (record.deleted && !includeDeleted) return null;
+    return record;
+  }
+
+  async clear({ from = [], collection } = {}) {
+    const authorIds = normalizeAuthorIds(from);
+    const prefix = collection
+      ? `${CACHE_PREFIX}${this.appId}:${collection}:`
+      : `${CACHE_PREFIX}${this.appId}:`;
+    let cleared = 0;
+    for await (const key of store.keys()) {
+      if (!key.startsWith(prefix)) continue;
+      const record = await store.getItem(key);
+      if (!record) continue;
+      if (authorIds.size > 0 && !authorIds.has(record.authorId)) continue;
+      await store.removeItem(key);
+      cleared++;
+    }
+    return cleared;
+  }
+}
+
 export class ServiceStore {
   #node;
   #appId;
   #pending = new Map();
   #collections = new Map();
+  #cache;
   #requestSeq = 1;
   #unbindMessage;
 
@@ -208,6 +379,11 @@ export class ServiceStore {
 
   get node() {
     return this.#node;
+  }
+
+  get cache() {
+    if (!this.#cache) this.#cache = new StoreCache(this);
+    return this.#cache;
   }
 
   collection(name) {

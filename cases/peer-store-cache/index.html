@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 03.3 · 读者缓存与离线读取 | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+    <style>
+      .store-posts {
+        display: grid;
+        gap: 10px;
+      }
+
+      .store-post {
+        padding: 12px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 12px;
+        background: var(--md-sys-color-surface-container-low);
+      }
+
+      .store-post h3 {
+        margin: 0 0 6px;
+        font-size: 0.84rem;
+      }
+
+      .store-post p {
+        margin: 0;
+        font-size: 0.76rem;
+        line-height: 1.6;
+        color: var(--md-sys-color-on-surface-variant);
+      }
+
+      .store-post-meta {
+        margin-top: 8px;
+        font-size: 0.66rem;
+        color: var(--md-sys-color-primary);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 03.3 / 06</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        </div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Store cache</div>
+        <h1>作者离线后，读者还能读</h1>
+        <p>
+          读者把作者签名过的记录同步到本地缓存。作者下线后，
+          直接读取缓存，不再依赖对方的实时连接。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">Store</span>
+          <span class="case-tag">cache.sync</span>
+          <span class="case-tag">offline</span>
+          <span class="case-tag">updatedAt</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>演示步骤</strong>
+            <span id="case-counter">1 / 4</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              代码记录
+              <span>保留每一步</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>加载作者和读者</h2>
+              <div class="case-copy">
+                <p>连接作者 B 和读者 A，为读者缓存准备数据源。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新连接</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>作者发布两篇文章</h2>
+              <div class="case-copy">
+                <p>作者把两篇签名记录写入自己的本地 Store。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新发布</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>读者同步到缓存</h2>
+              <div class="case-copy">
+                <p>
+                  读者用 <code>find()</code> 找到作者，再用
+                  <code>cache.sync()</code> 把记录、签名和 tombstone 写入本地缓存。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新同步</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>作者离线后读取缓存</h2>
+              <div class="case-copy">
+                <p>
+                  关闭作者节点，再调用 <code>cache.queryPage()</code>。
+                  读者不再请求作者，直接从本地缓存读取。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新读取</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              读取结果
+              <span id="case-status" class="case-status">等待运行</span>
+            </div>
+            <div class="case-result" id="case-result">
+              <div class="case-result-empty">第 3 步同步缓存，第 4 步离线读取。</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerIdentity, PeerNode } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
+
+      const RELAY_URL = "ws://localhost:8081";
+      const SERVICE_ID = "noneos-case-blog-cache";
+      const POSTS = [
+        {
+          id: "offline-post-1",
+          title: "离线也能读",
+          body: "这篇文章已经被读者同步到本地缓存。",
+        },
+        {
+          id: "offline-post-2",
+          title: "作者不在线",
+          body: "读取缓存不需要作者保持连接。",
+        },
+      ];
+
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const result = $("#case-result");
+      let identityA;
+      let identityB;
+      let nodeA;
+      let nodeB;
+      let blogA;
+      let blogB;
+      let authors = [];
+      let authorIds = [];
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      async function closeNodes() {
+        authors = [];
+        authorIds = [];
+        for (const node of [nodeA, nodeB]) {
+          try {
+            await node?.close();
+          } catch {
+            // ignore
+          }
+        }
+        nodeA = null;
+        nodeB = null;
+        blogA = null;
+        blogB = null;
+      }
+
+      async function connect() {
+        await closeNodes();
+        identityA = await PeerIdentity.ensure();
+        identityB = await PeerIdentity.ensure("cache-author");
+        await identityA.updateCard({ name: "读者 A", bio: "离线阅读" });
+        await identityB.updateCard({ name: "作者 B", bio: "缓存演示" });
+
+        try {
+          [nodeA, nodeB] = await Promise.all([
+            PeerNode.connect({ relay: RELAY_URL, identity: identityA }),
+            PeerNode.connect({ relay: RELAY_URL, identity: identityB }),
+          ]);
+        } catch (error) {
+          await closeNodes();
+          throw error;
+        }
+        setStatus(status, "已连接", "ok");
+      }
+
+      async function publish() {
+        if (!nodeB) throw new Error("请先完成连接");
+        blogB = await nodeB.services.open(SERVICE_ID);
+        await blogB.serve();
+        const posts = blogB.store.collection("posts");
+        for (const post of POSTS) {
+          await posts.put(
+            { title: post.title, body: post.body },
+            { id: post.id },
+          );
+        }
+        setStatus(status, "已发布 2 篇", "ok");
+        result.html = `<div class="case-log" style="margin: 0"><div><strong>作者记录</strong> ${POSTS.length}</div></div>`;
+      }
+
+      async function syncCache() {
+        if (!nodeA) throw new Error("请先完成连接");
+        blogA = await nodeA.services.open(SERVICE_ID);
+        authors = await blogA.find();
+        if (authors.length === 0) throw new Error("没有找到作者");
+        authorIds = authors.map((author) => author.id);
+
+        const stats = await blogA.store.cache.sync({
+          from: authorIds,
+          collection: "posts",
+        });
+
+        setStatus(status, "缓存已同步", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>fetch</strong> ${stats.fetched}</div>
+            <div><strong>写入缓存</strong> ${stats.updated}</div>
+            <div><strong>跳过</strong> ${stats.skipped}</div>
+            <div><strong>pages</strong> ${stats.pages}</div>
+          </div>`;
+      }
+
+      async function readOffline() {
+        if (!blogA || authorIds.length === 0) throw new Error("请先同步缓存");
+        await nodeB?.close();
+        nodeB = null;
+        blogB = null;
+
+        const page = await blogA.store.cache.queryPage({
+          from: authorIds,
+          collection: "posts",
+          limit: 20,
+        });
+
+        setStatus(status, "作者离线，缓存可读", "ok");
+        result.html = `
+          <div class="store-posts">
+            ${page.records
+              .map(
+                (record) => `
+                  <article class="store-post">
+                    <h3>${escapeHtml(record.payload?.title || record.id)}</h3>
+                    <p>${escapeHtml(record.payload?.body || "")}</p>
+                    <div class="store-post-meta">
+                      ${escapeHtml(record.updatedAt)}
+                    </div>
+                  </article>`,
+              )
+              .join("")}
+          </div>`;
+      }
+
+      const steps = [
+        { title: "加载作者和读者", description: "两个 PeerNode" },
+        { title: "作者发布", description: "store.put" },
+        { title: "同步到缓存", description: "cache.sync" },
+        { title: "离线读取", description: "cache.queryPage" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            if (index === 0) {
+              if (wizard.current === index) setStatus(status, "连接中", "busy");
+              codeHistory.set(index, "连接作者和读者", `import { PeerNode, PeerIdentity } from "/nos/peer/index.js";
+
+const RELAY_URL = "ws://localhost:8081";
+const SERVICE_ID = "noneos-case-blog-cache";
+
+const identityA = await PeerIdentity.ensure();
+const identityB = await PeerIdentity.ensure("cache-author");
+
+const nodeA = await PeerNode.connect({ relay: RELAY_URL, identity: identityA });
+const nodeB = await PeerNode.connect({ relay: RELAY_URL, identity: identityB });`);
+              await connect();
+              return;
+            }
+            if (index === 1) {
+              if (wizard.current === index) setStatus(status, "发布中", "busy");
+              codeHistory.set(index, "作者发布", `const blogB = await nodeB.services.open(SERVICE_ID);
+await blogB.serve();
+
+const posts = blogB.store.collection("posts");
+
+await posts.put(
+  { title: "离线也能读", body: "……" },
+  { id: "offline-post-1" },
+);`);
+              await publish();
+              return;
+            }
+            if (index === 2) {
+              if (wizard.current === index) setStatus(status, "同步中", "busy");
+              codeHistory.set(index, "同步到缓存", `const blogA = await nodeA.services.open(SERVICE_ID);
+const authors = await blogA.find();
+const authorIds = authors.map((author) => author.id);
+
+const stats = await blogA.store.cache.sync({
+  from: authorIds,
+  collection: "posts",
+});
+
+console.log(stats);
+// {
+//   fetched: 2,
+//   updated: 2,
+//   skipped: 0,
+//   pages: 1
+// }`);
+              await syncCache();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "离线读取中", "busy");
+            codeHistory.set(index, "离线读取", `// 作者已经离线
+await nodeB.close();
+
+const page = await blogA.store.cache.queryPage({
+  from: authorIds,
+  collection: "posts",
+  limit: 20,
+});
+
+console.log(page.records.map((r) => r.payload.title));
+// ["离线也能读", "作者不在线"]
+
+console.log(page.nextCursor);
+// null`);
+            await readOffline();
+          } catch (error) {
+            setStatus(status, "运行失败", "err");
+            result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

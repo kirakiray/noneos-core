@@ -1,7 +1,7 @@
 {
   "version": "5.0.0",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1795932651100,
+  "signTime": 1795932986081,
   "hashes": [
     {
       "path": "crypto/crypto-aes.js",
@@ -160,8 +160,8 @@
     },
     {
       "path": "peer/index.js",
-      "hash": "475140b2321f5a6ef9bf7b33ab4f22ae333e16b8d773983451e3f3316317cf94",
-      "size": 1384
+      "hash": "45aa55776928205818a74a8cf9d5e7260e9d85137413f84eed3712a363956085",
+      "size": 1396
     },
     {
       "path": "peer/links/fake-link.js",
@@ -225,8 +225,8 @@
     },
     {
       "path": "peer/store.js",
-      "hash": "25464fdbd16ccc97b0568623d42b56c836eac1da064f574e1d17ab0d19eb6f12",
-      "size": 12168
+      "hash": "acbbc34c0e12b092f8cbaa81815d5377f08d65fa67d8eb1874f53a2649e4fed4",
+      "size": 16630
     },
     {
       "path": "root-cert.json",
@@ -279,5 +279,5 @@
       "size": 6211
     }
   ],
-  "signature": "H+3pkztLVs+Xv44XYCEXTYQJLDgCKQfZ8pIgs/LHMej/4QriVxrxUoQ3UQdDdNyNJvJjF5AEkpervTGWrp1xWg=="
+  "signature": "NuSAy/0GTV0iY1n+ypmpNoXvY5E5m0pS8K5MbbVZddqTgxnOBX8fZPSdFDnJwtm+2rYmUO57GfZDnD2I8Q2+gQ=="
 }

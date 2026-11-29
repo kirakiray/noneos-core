@@ -199,6 +199,18 @@ const all = await blogA.store.queryPage({
   collection: "posts",
   includeDeleted: true,
 });
+
+// 读者缓存：同步后作者离线也能读
+await blogA.store.cache.sync({
+  from: authors,
+  collection: "posts",
+});
+
+const cached = await blogA.store.cache.queryPage({
+  from: authors,
+  collection: "posts",
+  limit: 20,
+});
 ```
 
 - `services.open(appId)` 返回 `PeerService`，不会自动声明；提供者调用 `serve()`
@@ -207,6 +219,8 @@ const all = await blogA.store.queryPage({
 - `store.queryPage({ from, collection, limit, cursor, includeDeleted })` 稳定分页，返回 `{ records, nextCursor }`
 - `store.collection(name).delete(id)` 写入带签名的 tombstone
 - 同步/缓存合并时比较 `updatedAt`：远端更新则覆盖本地，旧数据保持
+- `store.cache.sync()` 拉取并缓存记录/tombstone；`cache.queryPage()` / `cache.get()` 离线读取
+- `cache.clear()` 清理缓存
 - `store.get(authorId, collection, id, { includeDeleted })` 读取单条记录
 - 记录带 `appId / collection / id / authorId / publicKey / createdAt / updatedAt / payload / signature`
 - 写记录需要带私钥的身份；SharedWorker 默认的公开身份不能写
@@ -214,7 +228,7 @@ const all = await blogA.store.queryPage({
 
 MVP 限制：
 
-- 作者必须在线，暂不支持固定存储/多副本
+- 首次同步/拉取时作者必须在线；缓存后可离线读取，暂不支持固定存储/多副本
 - 暂不包含实时订阅、跨作者索引和删除恢复
 - 只做存量读取，不负责实时消息
 
