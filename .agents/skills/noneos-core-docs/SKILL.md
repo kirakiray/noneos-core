@@ -88,7 +88,7 @@ await bob.sendText("hello");
 ### 服务发现
 
 ```js
-await node.services.register("chat-v1");
+await node.services.serve("chat-v1");
 const peers = await node.services.find("chat-v1"); // Peer[]
 ```
 
@@ -96,7 +96,7 @@ const peers = await node.services.find("chat-v1"); // Peer[]
 
 ```js
 const blog = await node.services.open("blog-v1");
-await blog.register(); // 作者
+await blog.serve(); // 作者
 
 await blog.store.collection("posts").put(
   { title: "Hello", body: "..." },

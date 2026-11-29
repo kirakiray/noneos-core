@@ -30,7 +30,7 @@
 | `auth.js` | 连接认证：签名服务端 challenge，`ready` 后才建立 mux |
 | `e2ee.js` | ECDH + AES-GCM payload 加密 |
 | `public-keys.js` | 已认证连接上的公钥查询 |
-| `services.js` | appId 服务注册/发现 |
+| `services.js` | appId 服务声明/发现 |
 | `identity-store.js` | 身份持久化（nos/storage） |
 
 ## API
@@ -128,7 +128,7 @@ bob.on("state", ({ state }) => console.log("bob state:", state));
 await bob.sendText("hello");
 await bob.sendJson({ type: "ping" });
 
-await node.services.register("chat-v1");
+await node.services.serve("chat-v1");
 const peers = await node.services.find("chat-v1"); // Peer[]
 console.log(peers.map((peer) => peer.id));
 ```
@@ -154,9 +154,9 @@ console.log(peers.map((peer) => peer.id));
 存量数据模式：作者把记录写入本地 `nos/storage`，读者按需通过 PeerSession 拉取、验签。
 
 ```js
-// 作者：注册服务并写入本地
+// 作者：声明服务并写入本地
 const blogB = await nodeB.services.open("noneos-blog");
-await blogB.register();
+await blogB.serve();
 
 const posts = blogB.store.collection("posts");
 await posts.put(
@@ -178,7 +178,7 @@ const feed = await blogA.store.query({
 const one = await blogA.store.get(authors[0].id, "posts", "first-post");
 ```
 
-- `services.open(appId)` 返回 `PeerService`，不会自动注册；提供者调用 `register()`
+- `services.open(appId)` 返回 `PeerService`，不会自动声明；提供者调用 `serve()`
 - `store.collection(name).put(payload, { id })` 写入本地并自动签名
 - `store.query({ from, collection, limit, since })` 从多个作者拉取、验签、合并
 - `store.get(authorId, collection, id)` 读取单条记录

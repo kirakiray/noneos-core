@@ -167,9 +167,9 @@ test("service discovery returns Peer objects without the local user", async () =
   const { hub, node } = await createNode();
   hub.directory.set("chat-v1", ["bob", node.id, "carol"]);
 
-  await node.services.register(["chat-v1", "presence"]);
+  await node.services.serve(["chat-v1", "presence"]);
   assert.deepEqual(hub.registered, ["chat-v1", "presence"]);
-  assert.deepEqual(node.services.registered, ["chat-v1", "presence"]);
+  assert.deepEqual(node.services.serving, ["chat-v1", "presence"]);
 
   const peers = await node.services.find("chat-v1");
   assert.deepEqual(peers.map((peer) => peer.id), ["bob", "carol"]);

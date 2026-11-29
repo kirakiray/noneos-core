@@ -91,7 +91,7 @@ await bob.sendText("hello");
 await bob.sendJson({ type: "ping" });
 
 // 服务发现：返回 Peer[]，已排除自己
-await node.services.register("chat-v1");
+await node.services.serve("chat-v1");
 const peers = await node.services.find("chat-v1");
 ```
 
@@ -108,7 +108,7 @@ const peers = await node.services.find("chat-v1");
 
 ```js
 const blog = await node.services.open("noneos-blog");
-await blog.register(); // 仅服务提供者需要
+await blog.serve(); // 仅服务提供者需要
 
 const posts = blog.store.collection("posts");
 await posts.put({ title: "Hello", body: "..." }, { id: "hello" });
@@ -122,7 +122,7 @@ const feed = await blog.store.query({
 });
 ```
 
-- `services.open(appId)` 不自动注册
+- `services.open(appId)` 不自动声明
 - `put` 写入本地 `nos/storage` 并签名
 - `query` 拉取、验签、合并；作者必须在线
 - 写入需要带私钥的身份

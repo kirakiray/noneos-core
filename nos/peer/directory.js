@@ -5,7 +5,7 @@
  */
 export class PeerDirectory {
   #node;
-  #registered = new Set();
+  #serving = new Set();
   #services = new Map();
 
   constructor(node) {
@@ -13,19 +13,20 @@ export class PeerDirectory {
     this.#node = node;
   }
 
-  get registered() {
-    return [...this.#registered];
+  get serving() {
+    return [...this.#serving];
   }
 
   /**
-   * 注册当前节点提供的服务。
+   * 向 Relay 声明当前节点提供哪些服务，让其他用户能通过 find() 发现。
+   * 这不是“用户注册”，只表示这个 userId 当前在线提供 appId。
    * @param {string|string[]} appIds
    */
-  async register(appIds) {
+  async serve(appIds) {
     const list = (Array.isArray(appIds) ? appIds : [appIds]).filter(Boolean);
-    if (list.length === 0) throw new TypeError("register requires at least one appId");
+    if (list.length === 0) throw new TypeError("serve requires at least one appId");
     await this.#node.registerServices(list);
-    for (const appId of list) this.#registered.add(appId);
+    for (const appId of list) this.#serving.add(appId);
     return this;
   }
 
@@ -47,7 +48,7 @@ export class PeerDirectory {
 
   /**
    * 打开一个应用服务命名空间，提供 store 等能力。
-   * 不会自动注册服务；提供者需要调用 register()。
+   * 不会自动声明服务；提供者需要调用 serve()。
    */
   async open(appId) {
     if (typeof appId !== "string" || !appId) {

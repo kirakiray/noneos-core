@@ -338,8 +338,8 @@ export class PeerService {
     return this.#node.services.find(this.#appId);
   }
 
-  register() {
-    return this.#node.services.register(this.#appId);
+  serve() {
+    return this.#node.services.serve(this.#appId);
   }
 
   close() {

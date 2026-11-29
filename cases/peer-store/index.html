@@ -42,7 +42,7 @@
         <div class="case-eyebrow">Peer store</div>
         <h1>博客存在本地，读者按需拉取</h1>
         <p>
-          作者 B 把文章写入自己的本地存储，并注册博客服务。读者 A
+          作者 B 把文章写入自己的本地存储，并声明博客服务。读者 A
           通过服务发现找到作者，再按需拉取记录、验证签名并展示。
         </p>
         <div class="case-tags">
@@ -102,7 +102,9 @@
                 <p>
                   B 打开自己的博客服务，把两篇文章写入
                   <code>blog.store.collection("posts")</code>。
-                  记录只保存在 B 的本地 <code>nos/storage</code>，同时注册博客服务。
+                  记录只保存在 B 的本地 <code>nos/storage</code>。
+                  <code>open()</code> 只是创建本地服务对象，必须再调用
+                  <code>serve()</code>，读者才能通过 <code>find()</code> 发现 B。
                 </p>
                 <div class="case-callout">
                   这一步模拟博客应用的“发布”动作；读者 A 此时还没有拿任何文章。
@@ -303,7 +305,7 @@
         if (!nodeA || !nodeB) throw new Error("请先完成连接");
 
         blogB = await nodeB.services.open(SERVICE_ID);
-        await blogB.register();
+        await blogB.serve();
 
         const posts = blogB.store.collection("posts");
         for (const post of POSTS) {
@@ -521,7 +523,7 @@
 
       const steps = [
         { title: "加载作者和读者", description: "两个 PeerNode" },
-        { title: "作者发布到本地", description: "store.put + 服务注册" },
+        { title: "作者发布到本地", description: "store.put + 服务声明" },
         { title: "读者发现并拉取", description: "find + store.query" },
         { title: "应用层 View Model", description: "记录映射成应用数据" },
         { title: "生成博客应用", description: "fs 写入 OPFS + 预览" },
@@ -556,7 +558,9 @@ const nodeB = await PeerNode.connect({ relay: RELAY_URL, identity: identityB });
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
               codeHistory.set(index, "作者发布", `const blogB = await nodeB.services.open(SERVICE_ID);
-await blogB.register();
+
+// 声明到 Relay：让读者能通过 services.find 发现 B
+await blogB.serve();
 
 const posts = blogB.store.collection("posts");
 
