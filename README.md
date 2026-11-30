@@ -82,6 +82,7 @@ scripts/              # Build, signing, packing utilities
 - [`peer-store-page/`](cases/peer-store-page/index.html) — paginate with `queryPage()` and `nextCursor`
 - [`peer-store-delete/`](cases/peer-store-delete/index.html) — tombstone deletes with `includeDeleted`
 - [`peer-store-cache/`](cases/peer-store-cache/index.html) — sync signed records to a reader cache and read while the author is offline
+- [`peer-runtime/`](cases/peer-runtime/index.html) — one identity across multiple Relays with a shared `PeerRuntime`
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)

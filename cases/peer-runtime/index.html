@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 04 · 一个身份，多条 Relay | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+    <style>
+      .store-posts { display: grid; gap: 10px; }
+      .store-post {
+        padding: 12px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 12px;
+        background: var(--md-sys-color-surface-container-low);
+      }
+      .store-post h3 { margin: 0 0 6px; font-size: 0.84rem; }
+      .store-post p { margin: 0; font-size: 0.76rem; line-height: 1.6; color: var(--md-sys-color-on-surface-variant); }
+      .store-post-meta { margin-top: 8px; font-size: 0.66rem; color: var(--md-sys-color-primary); }
+    </style>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 04 / 07</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        </div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Peer runtime</div>
+        <h1>一个身份，多条 Relay</h1>
+        <p>
+          <code>PeerRuntime</code> 跟着身份走。<code>PeerNode</code> 只是一条连接；
+          同一个身份可以同时连接多个 Relay，服务只需打开一次。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerRuntime</span>
+          <span class="case-tag">multi-relay</span>
+          <span class="case-tag">service</span>
+          <span class="case-tag">failover</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>演示步骤</strong>
+            <span id="case-counter">1 / 4</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              代码记录
+              <span>保留每一步</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>连接两个 Relay</h2>
+              <div class="case-copy">
+                <p>
+                  A、B 各有一个 <code>PeerRuntime</code>，分别连接
+                  <code>ws://localhost:8081</code> 和
+                  <code>ws://localhost:8082</code>。
+                </p>
+                <div class="case-callout">
+                  需要先启动两个 Relay：<code>npm run relay</code> 和
+                  <code>npm run relay -- --port 8082</code>。
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新连接</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>作者打开一次服务，声明到两条连接</h2>
+              <div class="case-copy">
+                <p>
+                  <code>blogB</code> 挂在 <code>runtimeB</code> 上，不挂在某条
+                  <code>PeerNode</code> 上。<code>serve()</code> 会向两个 Relay 同时声明。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新发布</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>读者从任意 Relay 发现作者</h2>
+              <div class="case-copy">
+                <p>
+                  <code>runtimeA.services.find()</code> 会合并两条 Relay 的服务发现结果，
+                  按 userId 去重，再返回同一个作者。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新查找</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>同一服务，两条 Relay 都可用</h2>
+              <div class="case-copy">
+                <p>
+                  <code>blogB</code> 已经声明到两条 Relay。A 再次查询时不需要重建服务，
+                  也不需要关心这次走的是哪条连接。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新拉取</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              运行状态
+              <span id="case-status" class="case-status">等待运行</span>
+            </div>
+            <div class="case-result" id="case-result">
+              <div class="case-result-empty">连接两条 Relay 后显示运行时状态。</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerIdentity, PeerRuntime } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
+
+      const RELAY_A = "ws://localhost:8081";
+      const RELAY_B = "ws://localhost:8082";
+      const SERVICE_ID = "noneos-case-blog-runtime";
+      const POSTS = [
+        { id: "runtime-post-1", title: "服务跟着身份走", body: "一个 runtime，多条连接。" },
+        { id: "runtime-post-2", title: "断线不等于服务消失", body: "另一条 Relay 仍然可用。" },
+      ];
+
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const result = $("#case-result");
+      let identityA;
+      let identityB;
+      let runtimeA;
+      let runtimeB;
+      let blogA;
+      let blogB;
+      let authors = [];
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      async function closeRuntimes() {
+        authors = [];
+        for (const runtime of [runtimeA, runtimeB]) {
+          try {
+            await runtime?.close();
+          } catch {
+            // ignore
+          }
+        }
+        runtimeA = null;
+        runtimeB = null;
+        blogA = null;
+        blogB = null;
+      }
+
+      async function connect() {
+        await closeRuntimes();
+        identityA = await PeerIdentity.ensure();
+        identityB = await PeerIdentity.ensure("runtime-author");
+        await identityA.updateCard({ name: "读者 A", bio: "多 Relay 读者" });
+        await identityB.updateCard({ name: "作者 B", bio: "多 Relay 作者" });
+
+        const [a, b] = await Promise.all([
+          PeerRuntime.create(identityA),
+          PeerRuntime.create(identityB),
+        ]);
+        try {
+          await Promise.all([
+            a.connect(RELAY_A),
+            a.connect(RELAY_B),
+            b.connect(RELAY_A),
+            b.connect(RELAY_B),
+          ]);
+        } catch (error) {
+          await a.close().catch(() => {});
+          await b.close().catch(() => {});
+          throw error;
+        }
+        runtimeA = a;
+        runtimeB = b;
+        setStatus(status, "已连接", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>runtimeA 连接数</strong> ${a.nodes.length}</div>
+            <div><strong>runtimeB 连接数</strong> ${b.nodes.length}</div>
+            <div><strong>作者 userId</strong> ${identityB.id}</div>
+          </div>`;
+      }
+
+      async function publish() {
+        if (!runtimeB) throw new Error("请先完成连接");
+        blogB = await runtimeB.services.open(SERVICE_ID);
+        await blogB.serve();
+        const posts = blogB.store.collection("posts");
+        for (const post of POSTS) {
+          await posts.put(
+            { title: post.title, body: post.body },
+            { id: post.id },
+          );
+        }
+        setStatus(status, "已发布并声明", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>blogB 绑定</strong> runtimeB</div>
+            <div><strong>serve 连接数</strong> ${runtimeB.nodes.length}</div>
+            <div><strong>文章</strong> ${POSTS.length}</div>
+          </div>`;
+      }
+
+      async function discover() {
+        if (!runtimeA) throw new Error("请先完成连接");
+        blogA = await runtimeA.services.open(SERVICE_ID);
+        authors = await blogA.find();
+        if (authors.length === 0) throw new Error("没有找到作者");
+
+        setStatus(status, "已发现作者", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>runtimeA 连接数</strong> ${runtimeA.nodes.length}</div>
+            <div><strong>发现作者</strong> ${authors.length}</div>
+            <div><strong>作者 userId</strong> ${authors[0].id}</div>
+          </div>`;
+      }
+
+      async function failover() {
+        if (!runtimeA || !runtimeB || authors.length === 0) {
+          throw new Error("请先发现作者");
+        }
+        authors = await blogA.find();
+        if (authors.length === 0) throw new Error("重新查找后没有找到作者");
+
+        const page = await blogA.store.queryPage({
+          from: authors,
+          collection: "posts",
+          limit: 20,
+        });
+        setStatus(status, "已重新拉取", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0; margin-bottom: 10px">
+            <div><strong>runtimeB 连接</strong> ${runtimeB.nodes.filter((node) => node.state === "open").length}</div>
+            <div><strong>重新发现作者</strong> ${authors.length}</div>
+            <div><strong>记录</strong> ${page.records.length}</div>
+          </div>
+          <div class="store-posts">
+            ${page.records
+              .map(
+                (record) => `
+                  <article class="store-post">
+                    <h3>${escapeHtml(record.payload?.title || record.id)}</h3>
+                    <p>${escapeHtml(record.payload?.body || "")}</p>
+                  </article>`,
+              )
+              .join("")}
+          </div>`;
+      }
+
+      const steps = [
+        { title: "连接两个 Relay", description: "PeerRuntime" },
+        { title: "发布并 serve", description: "一次服务，多条连接" },
+        { title: "跨 Relay 发现", description: "find 去重" },
+        { title: "再次拉取", description: "同一服务，多条连接" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            if (index === 0) {
+              if (wizard.current === index) setStatus(status, "连接中", "busy");
+              codeHistory.set(index, "连接两个 Relay", `const runtimeA = await PeerRuntime.create(identityA);
+const runtimeB = await PeerRuntime.create(identityB);
+
+await Promise.all([
+  runtimeA.connect("ws://localhost:8081"),
+  runtimeA.connect("ws://localhost:8082"),
+  runtimeB.connect("ws://localhost:8081"),
+  runtimeB.connect("ws://localhost:8082"),
+]);`);
+              await connect();
+              return;
+            }
+            if (index === 1) {
+              if (wizard.current === index) setStatus(status, "发布中", "busy");
+              codeHistory.set(index, "发布并 serve", `// 服务跟着 runtime/identity，不跟某条 PeerNode
+const blogB = await runtimeB.services.open("noneos-case-blog-runtime");
+await blogB.serve();
+
+const posts = blogB.store.collection("posts");
+await posts.put({ title: "服务跟着身份走", body: "……" });`);
+              await publish();
+              return;
+            }
+            if (index === 2) {
+              if (wizard.current === index) setStatus(status, "发现中", "busy");
+              codeHistory.set(index, "跨 Relay 发现", `const blogA = await runtimeA.services.open("noneos-case-blog-runtime");
+const authors = await blogA.find();
+
+console.log(authors.map((author) => author.id));`);
+              await discover();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "拉取中", "busy");
+            codeHistory.set(index, "再次拉取", `// 同一个 blogA，不需要重建
+const authors = await blogA.find();
+
+const page = await blogA.store.queryPage({
+  from: authors,
+  collection: "posts",
+  limit: 20,
+});
+
+console.log(page.records.length);
+// 2`);
+            await failover();
+          } catch (error) {
+            setStatus(status, "运行失败", "err");
+            result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

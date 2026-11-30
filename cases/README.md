@@ -10,6 +10,7 @@
 | `peer-store-page/` | `queryPage` 分页：稳定排序、`nextCursor`、多页读取 |
 | `peer-store-delete/` | `delete` tombstone 与 `includeDeleted` 对比 |
 | `peer-store-cache/` | 读者先 `cache.sync`，再按需 `cache.queryPage`，作者离线仍可读取 |
+| `peer-runtime/` | 一个 `PeerRuntime` 连接多条 Relay，服务跨连接声明、发现和读取 |
 
 ## 本地运行
 
@@ -26,6 +27,7 @@ http://localhost:3002/cases/peer-store/index.html
 http://localhost:3002/cases/peer-store-page/index.html
 http://localhost:3002/cases/peer-store-delete/index.html
 http://localhost:3002/cases/peer-store-cache/index.html
+http://localhost:3002/cases/peer-runtime/index.html
 ```
 
 Store 案例默认使用本地 Relay，不需要额外配置。
@@ -38,4 +40,5 @@ Store 案例默认使用本地 Relay，不需要额外配置。
 - 案例 03.1 演示 `queryPage()` 的 cursor 分页和稳定排序。
 - 案例 03.2 演示 `delete()` 生成的 tombstone，以及 `includeDeleted` 同步语义。
 - 案例 03.3 演示 `cache.sync()`、`cache.queryPage()` 和清理缓存。
+- 案例 04 演示 identity 级 `PeerRuntime` 和双 Relay；需要同时启动 8081 / 8082。
 - 案例 03 使用模块化 SharedWorker，建议 Chrome / Edge。

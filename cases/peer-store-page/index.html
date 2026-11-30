@@ -18,7 +18,7 @@
       <header class="case-topbar">
         <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
         <div class="case-topbar-meta">
-          <span>Case 03.1 / 06</span>
+          <span>Case 03.1 / 07</span>
           <nos-version auto-install class="case-install"></nos-version>
         </div>
       </header>
@@ -146,7 +146,7 @@
     </div>
 
     <script type="module">
-      import { PeerIdentity, PeerNode } from "/nos/peer/index.js";
+      import { PeerIdentity, PeerRuntime } from "/nos/peer/index.js";
       import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
 
       const RELAY_URL = "ws://localhost:8081";
@@ -162,8 +162,8 @@
       const result = $("#case-result");
       let identityA;
       let identityB;
-      let nodeA;
-      let nodeB;
+      let runtimeA;
+      let runtimeB;
       let blogA;
       let blogB;
       let authors = [];
@@ -177,15 +177,15 @@
 
       async function closeNodes() {
         authors = [];
-        for (const node of [nodeA, nodeB]) {
+        for (const node of [runtimeA, runtimeB]) {
           try {
             await node?.close();
           } catch {
             // ignore
           }
         }
-        nodeA = null;
-        nodeB = null;
+        runtimeA = null;
+        runtimeB = null;
         blogA = null;
         blogB = null;
       }
@@ -198,10 +198,13 @@
         await identityB.updateCard({ name: "作者 B", bio: "发布多篇文章" });
 
         try {
-          [nodeA, nodeB] = await Promise.all([
-            PeerNode.connect({ relay: RELAY_URL, identity: identityA }),
-            PeerNode.connect({ relay: RELAY_URL, identity: identityB }),
+          const [a, b] = await Promise.all([
+            PeerRuntime.create(identityA),
+            PeerRuntime.create(identityB),
           ]);
+          await Promise.all([a.connect(RELAY_URL), b.connect(RELAY_URL)]);
+          runtimeA = a;
+          runtimeB = b;
         } catch (error) {
           await closeNodes();
           throw error;
@@ -210,8 +213,8 @@
       }
 
       async function publish() {
-        if (!nodeB) throw new Error("请先完成连接");
-        blogB = await nodeB.services.open(SERVICE_ID);
+        if (!runtimeB) throw new Error("请先完成连接");
+        blogB = await runtimeB.services.open(SERVICE_ID);
         await blogB.serve();
         const posts = blogB.store.collection("posts");
         for (const post of POSTS) {
@@ -229,8 +232,8 @@
       }
 
       async function findAuthors() {
-        if (!nodeA) throw new Error("请先完成连接");
-        blogA = await nodeA.services.open(SERVICE_ID);
+        if (!runtimeA) throw new Error("请先完成连接");
+        blogA = await runtimeA.services.open(SERVICE_ID);
         authors = await blogA.find();
         if (authors.length === 0) throw new Error("没有找到作者");
         setStatus(status, "已找到作者", "ok");
@@ -281,7 +284,7 @@
       }
 
       const steps = [
-        { title: "加载作者和读者", description: "两个 PeerNode" },
+        { title: "加载作者和读者", description: "两个 PeerRuntime" },
         { title: "发布 5 篇文章", description: "store.put" },
         { title: "find 作者", description: "拿到 userIds" },
         { title: "queryPage 翻页", description: "cursor + nextCursor" },
@@ -299,7 +302,7 @@
           try {
             if (index === 0) {
               if (wizard.current === index) setStatus(status, "连接中", "busy");
-              codeHistory.set(index, "连接作者和读者", `import { PeerNode, PeerIdentity } from "/nos/peer/index.js";
+              codeHistory.set(index, "连接作者和读者", `import { PeerRuntime, PeerIdentity } from "/nos/peer/index.js";
 
 const RELAY_URL = "ws://localhost:8081";
 const SERVICE_ID = "noneos-case-blog-page";
@@ -307,14 +310,17 @@ const SERVICE_ID = "noneos-case-blog-page";
 const identityA = await PeerIdentity.ensure();
 const identityB = await PeerIdentity.ensure("page-author");
 
-const nodeA = await PeerNode.connect({ relay: RELAY_URL, identity: identityA });
-const nodeB = await PeerNode.connect({ relay: RELAY_URL, identity: identityB });`);
+const runtimeA = await PeerRuntime.create(identityA);
+await runtimeA.connect(RELAY_URL);
+
+const runtimeB = await PeerRuntime.create(identityB);
+await runtimeB.connect(RELAY_URL);`);
               await connect();
               return;
             }
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
-              codeHistory.set(index, "作者发布", `const blogB = await nodeB.services.open(SERVICE_ID);
+              codeHistory.set(index, "作者发布", `const blogB = await runtimeB.services.open(SERVICE_ID);
 await blogB.serve();
 
 const posts = blogB.store.collection("posts");
@@ -330,7 +336,7 @@ for (const post of POSTS) {
             }
             if (index === 2) {
               if (wizard.current === index) setStatus(status, "查找作者", "busy");
-              codeHistory.set(index, "find 作者", `const blogA = await nodeA.services.open(SERVICE_ID);
+              codeHistory.set(index, "find 作者", `const blogA = await runtimeA.services.open(SERVICE_ID);
 const authors = await blogA.find();
 const from = authors.map((author) => author.id);
 
