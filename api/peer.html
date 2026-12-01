@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · Peer / PeerMessage | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <link rel="stylesheet" href="/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/api/index.html">API 文档</a>
+        <span class="spread">Peer API / Peer / PeerMessage</span>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>Peer / PeerMessage</h1>
+        <p>远端用户句柄</p>
+      </section>
+      <div class="api-layout">
+        <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/api/peer-user.html">PeerUser</a><a href="/api/peer-runtime.html">PeerRuntime</a><a href="/api/peer-node.html">PeerNode</a><a href="/api/peer-identity.html">PeerIdentity</a><a href="/api/peer-card.html">PeerCard</a><a href="/api/peer-directory.html">PeerDirectory</a><a href="/api/peer-service.html">PeerService / Store</a><a href="/api/store-cache.html">StoreCache</a><a href="/api/peer-session.html">PeerSession</a><a href="/api/peer.html" aria-current="page">Peer / Message</a>
+        </nav>
+        <article class="api-doc">
+          <st-markdown>
+# Peer / PeerMessage
+
+```js
+const peer = user.peer(remoteUserId);
+
+peer.id;
+peer.state;
+peer.card;
+
+peer.on("message", (message) => console.log(message.text));
+peer.on("card", (card) => console.log(card.name));
+peer.on("state", ({ state }) => {});
+```
+
+## 发送
+
+```js
+await peer.sendText("hello");
+await peer.sendJson({ type: "ping" });
+```
+
+## 消息
+
+```js
+message.from;
+message.text;
+message.json();
+message.bytes;
+```
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

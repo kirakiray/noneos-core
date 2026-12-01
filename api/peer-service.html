@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · PeerService / Store | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <link rel="stylesheet" href="/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/api/index.html">API 文档</a>
+        <span class="spread">Peer API / PeerService / Store</span>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>PeerService / Store</h1>
+        <p>签名记录与查询</p>
+      </section>
+      <div class="api-layout">
+        <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/api/peer-user.html">PeerUser</a><a href="/api/peer-runtime.html">PeerRuntime</a><a href="/api/peer-node.html">PeerNode</a><a href="/api/peer-identity.html">PeerIdentity</a><a href="/api/peer-card.html">PeerCard</a><a href="/api/peer-directory.html">PeerDirectory</a><a href="/api/peer-service.html" aria-current="page">PeerService / Store</a><a href="/api/store-cache.html">StoreCache</a><a href="/api/peer-session.html">PeerSession</a><a href="/api/peer.html">Peer / Message</a>
+        </nav>
+        <article class="api-doc">
+          <st-markdown>
+# PeerService / Store
+
+```js
+const blog = await user.store.open("noneos-blog");
+await blog.serve();
+```
+
+## 写入
+
+```js
+const posts = blog.store.collection("posts");
+
+const record = await posts.put(
+  { title: "第一篇", body: "……" },
+  { id: "first-post" },
+);
+```
+
+同一个 `collection + id` 是更新。
+
+## 查询
+
+```js
+const page = await blog.store.queryPage({
+  from: authorIds,
+  collection: "posts",
+  limit: 20,
+  cursor: null,
+});
+
+const one = await blog.store.get(authorId, "posts", "first-post");
+```
+
+## tombstone
+
+```js
+await posts.delete("first-post");
+
+await blog.store.queryPage({
+  from: authorIds,
+  collection: "posts",
+  includeDeleted: true,
+});
+```
+
+## 记录
+
+```js
+{
+  appId, collection, id,
+  authorId, publicKey,
+  createdAt, updatedAt,
+  payload, signature
+}
+```
+
+## 缓存
+
+```js
+const cache = blog.store.cache;
+await cache.sync({ from: authorIds, collection: "posts" });
+```
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

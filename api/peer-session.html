@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · PeerSession | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <link rel="stylesheet" href="/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/api/index.html">API 文档</a>
+        <span class="spread">Peer API / PeerSession</span>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>PeerSession</h1>
+        <p>底层可靠会话</p>
+      </section>
+      <div class="api-layout">
+        <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/api/peer-user.html">PeerUser</a><a href="/api/peer-runtime.html">PeerRuntime</a><a href="/api/peer-node.html">PeerNode</a><a href="/api/peer-identity.html">PeerIdentity</a><a href="/api/peer-card.html">PeerCard</a><a href="/api/peer-directory.html">PeerDirectory</a><a href="/api/peer-service.html">PeerService / Store</a><a href="/api/store-cache.html">StoreCache</a><a href="/api/peer-session.html" aria-current="page">PeerSession</a><a href="/api/peer.html">Peer / Message</a>
+        </nav>
+        <article class="api-doc">
+          <st-markdown>
+# PeerSession
+
+底层 API：seq、ACK、重传、交付。普通业务使用 `PeerUser` 即可。
+
+```js
+import { PeerSession } from "/nos/peer/session.js";
+
+const session = new PeerSession({ link }).start();
+await session.send(bytes, { reliable: true });
+session.onMessage((payload, { seq }) => {});
+```
+
+`replaceLink(link)` 会按原 seq 重发未确认消息，接收端按 seq 去重。
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

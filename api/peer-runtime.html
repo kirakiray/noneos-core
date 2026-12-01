@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · PeerRuntime | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <link rel="stylesheet" href="/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/api/index.html">API 文档</a>
+        <span class="spread">Peer API / PeerRuntime</span>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>PeerRuntime</h1>
+        <p>高级多连接运行时</p>
+      </section>
+      <div class="api-layout">
+        <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/api/peer-user.html">PeerUser</a><a href="/api/peer-runtime.html" aria-current="page">PeerRuntime</a><a href="/api/peer-node.html">PeerNode</a><a href="/api/peer-identity.html">PeerIdentity</a><a href="/api/peer-card.html">PeerCard</a><a href="/api/peer-directory.html">PeerDirectory</a><a href="/api/peer-service.html">PeerService / Store</a><a href="/api/store-cache.html">StoreCache</a><a href="/api/peer-session.html">PeerSession</a><a href="/api/peer.html">Peer / Message</a>
+        </nav>
+        <article class="api-doc">
+          <st-markdown>
+# PeerRuntime
+
+管理一个 identity 的多条 Relay 连接。普通业务优先用 `PeerUser`。
+
+```js
+import { PeerRuntime } from "/nos/peer/index.js";
+
+const runtime = await PeerRuntime.create(identity);
+await runtime.connect("ws://localhost:8081");
+await runtime.connect("ws://localhost:8082");
+```
+
+## 服务
+
+```js
+const blog = await runtime.services.open("noneos-blog");
+await blog.serve();
+```
+
+- `serve()` 向所有连接声明
+- `find()` 合并去重
+- `peer(id)` 选择可用连接
+
+## 属性
+
+```js
+runtime.id;
+runtime.nodes;
+runtime.state;
+runtime.services;
+```
+
+## 关闭
+
+```js
+await runtime.close();
+```
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · PeerCard | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <link rel="stylesheet" href="/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/api/index.html">API 文档</a>
+        <span class="spread">Peer API / PeerCard</span>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>PeerCard</h1>
+        <p>公开资料卡片</p>
+      </section>
+      <div class="api-layout">
+        <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/api/peer-user.html">PeerUser</a><a href="/api/peer-runtime.html">PeerRuntime</a><a href="/api/peer-node.html">PeerNode</a><a href="/api/peer-identity.html">PeerIdentity</a><a href="/api/peer-card.html" aria-current="page">PeerCard</a><a href="/api/peer-directory.html">PeerDirectory</a><a href="/api/peer-service.html">PeerService / Store</a><a href="/api/store-cache.html">StoreCache</a><a href="/api/peer-session.html">PeerSession</a><a href="/api/peer.html">Peer / Message</a>
+        </nav>
+        <article class="api-doc">
+          <st-markdown>
+# PeerCard
+
+```js
+{
+  userId, publicKey,
+  name, bio, avatar,
+  updatedAt, signature
+}
+```
+
+## 读取与更新
+
+```js
+const card = identity.card;
+card.name;
+card.toJSON();
+
+await identity.updateCard({ name: "林墨" });
+```
+
+## 验证
+
+```js
+import { PeerCard } from "/nos/peer/index.js";
+
+await PeerCard.verify(card.toJSON());
+```
+
+必须同时满足：
+
+- 签名有效
+- `userId === SHA-256(publicKey)`
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

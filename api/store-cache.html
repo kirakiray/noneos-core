@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · StoreCache | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <link rel="stylesheet" href="/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/api/index.html">API 文档</a>
+        <span class="spread">Peer API / StoreCache</span>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>StoreCache</h1>
+        <p>本地缓存与转发</p>
+      </section>
+      <div class="api-layout">
+        <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/api/peer-user.html">PeerUser</a><a href="/api/peer-runtime.html">PeerRuntime</a><a href="/api/peer-node.html">PeerNode</a><a href="/api/peer-identity.html">PeerIdentity</a><a href="/api/peer-card.html">PeerCard</a><a href="/api/peer-directory.html">PeerDirectory</a><a href="/api/peer-service.html">PeerService / Store</a><a href="/api/store-cache.html" aria-current="page">StoreCache</a><a href="/api/peer-session.html">PeerSession</a><a href="/api/peer.html">Peer / Message</a>
+        </nav>
+        <article class="api-doc">
+          <st-markdown>
+# StoreCache
+
+缓存与作者本地记录分开，key 包含 `authorId`。
+
+## 同步
+
+```js
+const stats = await blog.store.cache.sync({
+  from: authorIds,
+  collection: "posts",
+});
+```
+
+## 读取
+
+```js
+const page = await blog.store.cache.queryPage({
+  from: authorIds,
+  collection: "posts",
+  limit: 20,
+});
+
+const one = await blog.store.cache.get(authorId, "posts", "first-post");
+```
+
+## 分享 / 转发
+
+```js
+await blog.store.cache.share({
+  from: [authorA.id],
+  collection: "posts",
+  ttl: 60 * 60 * 1000,
+});
+```
+
+B 返回 A 的缓存记录时，C 仍验证 A 的签名。
+
+## 清理
+
+```js
+await blog.store.cache.clear({
+  from: authorIds,
+  collection: "posts",
+});
+```
+
+合并规则：`updatedAt` 较新覆盖，`authorId + id` 去重，tombstone 参与合并。
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

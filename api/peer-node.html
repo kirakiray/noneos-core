@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · PeerNode | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <link rel="stylesheet" href="/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/api/index.html">API 文档</a>
+        <span class="spread">Peer API / PeerNode</span>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>PeerNode</h1>
+        <p>单条 Relay 连接</p>
+      </section>
+      <div class="api-layout">
+        <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/api/peer-user.html">PeerUser</a><a href="/api/peer-runtime.html">PeerRuntime</a><a href="/api/peer-node.html" aria-current="page">PeerNode</a><a href="/api/peer-identity.html">PeerIdentity</a><a href="/api/peer-card.html">PeerCard</a><a href="/api/peer-directory.html">PeerDirectory</a><a href="/api/peer-service.html">PeerService / Store</a><a href="/api/store-cache.html">StoreCache</a><a href="/api/peer-session.html">PeerSession</a><a href="/api/peer.html">Peer / Message</a>
+        </nav>
+        <article class="api-doc">
+          <st-markdown>
+# PeerNode
+
+一条 Relay 连接。底层 API，多 Relay 场景优先用 `PeerUser`。
+
+```js
+import { PeerNode } from "/nos/peer/index.js";
+
+const node = await PeerNode.connect({
+  relay: "ws://localhost:8081",
+  identity,
+});
+```
+
+## Peer 与消息
+
+```js
+const peer = node.peer(remoteUserId);
+peer.on("message", (message) => console.log(message.text));
+
+await peer.sendText("hello");
+```
+
+## 事件
+
+```js
+node.on("message", (message) => {});
+node.on("peer", (peer) => {});
+node.on("card", (card) => {});
+node.on("state", ({ state }) => {});
+node.on("error", ({ error }) => {});
+node.on("close", () => {});
+```
+
+## 服务
+
+```js
+await node.services.serve("chat-v1");
+const peers = await node.services.find("chat-v1");
+```
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>

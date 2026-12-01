@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · PeerUser | NoneOS Core</title>
+    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <link rel="stylesheet" href="/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/api/index.html">API 文档</a>
+        <span class="spread">Peer API / PeerUser</span>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>PeerUser</h1>
+        <p>本地用户聚合根</p>
+      </section>
+      <div class="api-layout">
+        <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/api/peer-user.html" aria-current="page">PeerUser</a><a href="/api/peer-runtime.html">PeerRuntime</a><a href="/api/peer-node.html">PeerNode</a><a href="/api/peer-identity.html">PeerIdentity</a><a href="/api/peer-card.html">PeerCard</a><a href="/api/peer-directory.html">PeerDirectory</a><a href="/api/peer-service.html">PeerService / Store</a><a href="/api/store-cache.html">StoreCache</a><a href="/api/peer-session.html">PeerSession</a><a href="/api/peer.html">Peer / Message</a>
+        </nav>
+        <article class="api-doc">
+          <st-markdown>
+# PeerUser
+
+业务入口。一个 `PeerUser` 拥有身份、Store、缓存和多条 Relay 连接。
+
+```js
+import { PeerUser } from "/nos/peer/index.js";
+
+const user = await PeerUser.ensure();
+await user.connect("ws://localhost:8081");
+
+const blog = await user.store.open("noneos-blog");
+```
+
+## 创建
+
+```js
+await PeerUser.ensure();             // default
+await PeerUser.ensure("work");       // 其他账号
+PeerUser.fromIdentity(identity);     // 已有 PeerIdentity
+```
+
+## 属性
+
+```js
+user.id;
+user.identity;
+user.card;
+user.nodes;
+user.state;
+user.services;
+```
+
+## Store 与服务
+
+```js
+const blog = await user.store.open("noneos-blog");
+await blog.serve();
+
+const peers = await user.services.find("noneos-blog");
+```
+
+## 消息
+
+```js
+const peer = user.peer(remoteUserId);
+peer.on("message", (message) => console.log(message.text));
+
+await user.send(remoteUserId, "hello");
+```
+
+## 关闭
+
+```js
+await user.close();
+```
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>
