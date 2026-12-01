@@ -11,6 +11,7 @@ export { PeerHub } from "./hub/hub.js";
 export { PeerHubClient } from "./hub/client.js";
 export { PeerNode } from "./node.js";
 export { PeerRuntime } from "./runtime.js";
+export { PeerUser } from "./user.js";
 export { Peer, PeerMessage, MessageReceipt } from "./peer.js";
 export { PeerIdentity } from "./peer-identity.js";
 export { PeerCard } from "./card.js";

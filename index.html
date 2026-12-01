@@ -55,7 +55,7 @@
       }
 
       .wrap {
-        width: min(860px, calc(100% - 32px));
+        width: min(1320px, calc(100% - 40px));
         margin: 0 auto;
         padding: 34px 0 56px;
       }
@@ -142,8 +142,8 @@
 
       .cases {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
         padding-top: 18px;
         border-top: 1px solid var(--md-sys-color-outline-variant);
       }
@@ -268,6 +268,12 @@
         color: var(--md-sys-color-on-surface-variant);
       }
 
+      @media (max-width: 1100px) {
+        .cases {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
       @media (max-width: 620px) {
         .wrap {
           width: min(100% - 24px, 560px);
@@ -340,7 +346,7 @@
           <div>
             <h2>创建用户，更新资料</h2>
             <p>生成 ECDSA 身份、查看 userId，直接更新 identity.card 上的昵称和简介。</p>
-            <div class="case-tags"><span>PeerIdentity</span><span>userId</span><span>PeerCard</span></div>
+            <div class="case-tags"><span>PeerUser</span><span>userId</span><span>PeerCard</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>
@@ -385,12 +391,12 @@
           <span class="case-arrow">↗</span>
         </a>
 
-        <a class="case-row" href="/cases/peer-runtime/index.html">
+        <a class="case-row" href="/cases/peer-user/index.html">
           <span class="case-num">04</span>
           <div>
             <h2>一个身份，多条 Relay</h2>
-            <p>PeerRuntime 跟着身份走，服务一次打开，跨多条 Relay 声明与发现。</p>
-            <div class="case-tags"><span>PeerRuntime</span><span>multi-relay</span><span>service</span></div>
+            <p>PeerUser 跟着身份走，服务一次打开，跨多条 Relay 声明与发现。</p>
+            <div class="case-tags"><span>PeerUser</span><span>multi-relay</span><span>service</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>

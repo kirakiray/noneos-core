@@ -151,7 +151,7 @@ export class PeerRuntime {
 
   async updateCard(patch = {}) {
     await this.#identity.updateCard(patch);
-    const nodes = this.#openNodes();
+    const nodes = this.#nodes.filter((node) => node.state === "open");
     for (const node of nodes) await node.updateCard({});
     return this.#identity.card;
   }

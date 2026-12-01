@@ -26,7 +26,8 @@
 | `peer.js` | `Peer` / `PeerMessage` / `MessageReceipt`：远端用户句柄 |
 | `directory.js` | `PeerDirectory`：appId 服务发现，返回 `Peer` 对象 |
 | `node.js` | `PeerNode`：单条 Relay 连接（身份 + peers + 服务发现） |
-| `runtime.js` | `PeerRuntime`：身份级多连接运行时（多 Relay + 共享服务） |
+| `user.js` | `PeerUser`：本地用户聚合根（identity + store + cache + 多连接） |
+| `runtime.js` | `PeerRuntime`：高级多连接运行时（多 Relay + 共享服务） |
 | `store.js` | `ServiceStore` / `PeerService`：存量数据记录、签名、拉取（Store MVP） |
 | `auth.js` | 连接认证：签名服务端 challenge，`ready` 后才建立 mux |
 | `e2ee.js` | ECDH + AES-GCM payload 加密 |
@@ -51,29 +52,30 @@ await sender.send(new TextEncoder().encode("hello"));
 `send(data, { reliable })`：可靠消息返回的 Promise 在对端 ACK 后 resolve；`reliable:false` 只保证交给链路。
 `replaceLink(link)`：切换底层链路，并按原 seq 重发所有未确认消息；接收端按 seq 去重。
 
-## PeerRuntime（身份级多连接）
+## PeerUser（推荐入口）
 
-`PeerNode` 只代表一条 Relay 连接；`PeerRuntime` 跟着 identity 走。一个身份可以同时连接多个 Relay，服务只打开一次：
+`PeerUser` 是本地用户聚合根，数据、缓存、服务和连接都跟着它走：
 
 ```js
-import { PeerRuntime } from "/nos/peer/index.js";
+import { PeerUser } from "/nos/peer/index.js";
 
-const runtime = await PeerRuntime.create(identityB);
+const user = await PeerUser.ensure();
+await user.connect("ws://localhost:8081");
+await user.connect("ws://localhost:8082");
 
-await runtime.connect("ws://localhost:8081");
-await runtime.connect("ws://localhost:8082");
+const blog = await user.store.open("noneos-blog");
+await blog.serve();
 
-const blog = await runtime.services.open("noneos-blog");
-await blog.serve(); // 向所有连接声明
+await blog.collection("posts").put(payload, { id });
 ```
 
-- `runtime.services.open(appId)` 每个 appId 只创建一个 `PeerService`
-- `runtime.services.serve()` 向所有在线 Relay 声明
-- `runtime.services.find()` 合并多条 Relay 的结果并按 userId 去重
-- `runtime.peer(id)` 优先复用 open Peer；原连接关闭后会尝试走其他连接
-- `runtime.close()` 关闭所有连接
+- `user.identity` 是密钥/卡片，`user.id` 是 userId
+- `user.store.open(appId)` 每个 appId 只创建一个 `PeerService`
+- `user.services.find()` 合并多条 Relay 并去重
+- `user.connect()` 可以连接多条 Relay
+- `user.close()` 关闭所有连接
 
-`PeerNode` 仍保留为底层单连接 API。需要多 Relay、服务跟身份走时使用 `PeerRuntime`。
+`PeerIdentity` 只负责加密身份；`PeerNode` 是单连接底层；`PeerRuntime` 是高级运行时。普通业务优先用 `PeerUser`。
 
 ## 三个概念
 

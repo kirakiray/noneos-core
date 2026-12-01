@@ -82,7 +82,7 @@ scripts/              # 构建、签名、打包工具
 - [`peer-store-page/`](cases/peer-store-page/index.html) — 用 `queryPage()` 和 `nextCursor` 分页
 - [`peer-store-delete/`](cases/peer-store-delete/index.html) — tombstone 删除与 `includeDeleted`
 - [`peer-store-cache/`](cases/peer-store-cache/index.html) — 同步记录到读者缓存，作者离线仍可读取
-- [`peer-runtime/`](cases/peer-runtime/index.html) — 一个身份连接多条 Relay，服务共享 `PeerRuntime`
+- [`peer-user/`](cases/peer-user/index.html) — 一个身份连接多条 Relay，服务共享 `PeerUser`
 
 ### 虚拟文件系统(`nos/fs/`)
 - 基于 **OPFS** 的沙箱化文件系统(`navigator.storage.getDirectory()`)

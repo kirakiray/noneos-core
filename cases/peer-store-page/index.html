@@ -146,12 +146,12 @@
     </div>
 
     <script type="module">
-      import { PeerIdentity, PeerRuntime } from "/nos/peer/index.js";
+      import { PeerUser } from "/nos/peer/index.js";
       import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
 
       const RELAY_URL = "ws://localhost:8081";
       const SERVICE_ID = "noneos-case-blog-page";
-      const POSTS = Array.from({ length: 5 }, (_, index) => ({
+      const samplePosts = Array.from({ length: 5 }, (_, index) => ({
         id: `post-${index + 1}`,
         title: `第 ${index + 1} 篇`,
         body: `分页示例文章 ${index + 1}`,
@@ -160,10 +160,8 @@
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");
       const result = $("#case-result");
-      let identityA;
-      let identityB;
-      let runtimeA;
-      let runtimeB;
+      let userA;
+      let userB;
       let blogA;
       let blogB;
       let authors = [];
@@ -177,34 +175,31 @@
 
       async function closeNodes() {
         authors = [];
-        for (const node of [runtimeA, runtimeB]) {
+        for (const node of [userA, userB]) {
           try {
             await node?.close();
           } catch {
             // ignore
           }
         }
-        runtimeA = null;
-        runtimeB = null;
+        userA = null;
+        userB = null;
         blogA = null;
         blogB = null;
       }
 
       async function connect() {
         await closeNodes();
-        identityA = await PeerIdentity.ensure();
-        identityB = await PeerIdentity.ensure("page-author");
-        await identityA.updateCard({ name: "读者 A", bio: "翻页测试" });
-        await identityB.updateCard({ name: "作者 B", bio: "发布多篇文章" });
+        userA = await PeerUser.ensure();
+        userB = await PeerUser.ensure("page-author");
+        await userA.updateCard({ name: "读者 A", bio: "翻页测试" });
+        await userB.updateCard({ name: "作者 B", bio: "发布多篇文章" });
 
         try {
-          const [a, b] = await Promise.all([
-            PeerRuntime.create(identityA),
-            PeerRuntime.create(identityB),
+          await Promise.all([
+            userA.connect(RELAY_URL),
+            userB.connect(RELAY_URL),
           ]);
-          await Promise.all([a.connect(RELAY_URL), b.connect(RELAY_URL)]);
-          runtimeA = a;
-          runtimeB = b;
         } catch (error) {
           await closeNodes();
           throw error;
@@ -213,11 +208,11 @@
       }
 
       async function publish() {
-        if (!runtimeB) throw new Error("请先完成连接");
-        blogB = await runtimeB.services.open(SERVICE_ID);
+        if (!userB) throw new Error("请先完成连接");
+        blogB = await userB.store.open(SERVICE_ID);
         await blogB.serve();
         const posts = blogB.store.collection("posts");
-        for (const post of POSTS) {
+        for (const post of samplePosts) {
           await posts.put(
             { title: post.title, body: post.body },
             { id: post.id },
@@ -226,14 +221,14 @@
         setStatus(status, "已发布 5 篇", "ok");
         result.html = `
           <div class="case-log" style="margin: 0">
-            <div><strong>作者记录</strong> ${POSTS.length}</div>
+            <div><strong>作者记录</strong> ${samplePosts.length}</div>
             <div><strong>排序</strong> updatedAt DESC, id DESC</div>
           </div>`;
       }
 
       async function findAuthors() {
-        if (!runtimeA) throw new Error("请先完成连接");
-        blogA = await runtimeA.services.open(SERVICE_ID);
+        if (!userA) throw new Error("请先完成连接");
+        blogA = await userA.store.open(SERVICE_ID);
         authors = await blogA.find();
         if (authors.length === 0) throw new Error("没有找到作者");
         setStatus(status, "已找到作者", "ok");
@@ -284,7 +279,7 @@
       }
 
       const steps = [
-        { title: "加载作者和读者", description: "两个 PeerRuntime" },
+        { title: "加载作者和读者", description: "两个 PeerUser" },
         { title: "发布 5 篇文章", description: "store.put" },
         { title: "find 作者", description: "拿到 userIds" },
         { title: "queryPage 翻页", description: "cursor + nextCursor" },
@@ -302,30 +297,27 @@
           try {
             if (index === 0) {
               if (wizard.current === index) setStatus(status, "连接中", "busy");
-              codeHistory.set(index, "连接作者和读者", `import { PeerRuntime, PeerIdentity } from "/nos/peer/index.js";
+              codeHistory.set(index, "连接作者和读者", `import { PeerUser } from "/nos/peer/index.js";
 
 const RELAY_URL = "ws://localhost:8081";
 const SERVICE_ID = "noneos-case-blog-page";
 
-const identityA = await PeerIdentity.ensure();
-const identityB = await PeerIdentity.ensure("page-author");
+const userA = await PeerUser.ensure();
+const userB = await PeerUser.ensure("page-author");
 
-const runtimeA = await PeerRuntime.create(identityA);
-await runtimeA.connect(RELAY_URL);
-
-const runtimeB = await PeerRuntime.create(identityB);
-await runtimeB.connect(RELAY_URL);`);
+await userA.connect(RELAY_URL);
+await userB.connect(RELAY_URL);`);
               await connect();
               return;
             }
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
-              codeHistory.set(index, "作者发布", `const blogB = await runtimeB.services.open(SERVICE_ID);
+              codeHistory.set(index, "作者发布", `const blogB = await userB.store.open(SERVICE_ID);
 await blogB.serve();
 
 const posts = blogB.store.collection("posts");
 
-for (const post of POSTS) {
+for (const post of samplePosts) {
   await posts.put(
     { title: post.title, body: post.body },
     { id: post.id },
@@ -336,7 +328,7 @@ for (const post of POSTS) {
             }
             if (index === 2) {
               if (wizard.current === index) setStatus(status, "查找作者", "busy");
-              codeHistory.set(index, "find 作者", `const blogA = await runtimeA.services.open(SERVICE_ID);
+              codeHistory.set(index, "find 作者", `const blogA = await userA.store.open(SERVICE_ID);
 const authors = await blogA.find();
 const from = authors.map((author) => author.id);
 

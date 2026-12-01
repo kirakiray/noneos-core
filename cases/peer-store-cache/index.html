@@ -218,12 +218,12 @@
     </div>
 
     <script type="module">
-      import { PeerIdentity, PeerRuntime } from "/nos/peer/index.js";
+      import { PeerUser } from "/nos/peer/index.js";
       import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
 
       const RELAY_URL = "ws://localhost:8081";
       const SERVICE_ID = "noneos-case-blog-cache";
-      const POSTS = [
+      const samplePosts = [
         {
           id: "offline-post-1",
           title: "离线也能读",
@@ -239,10 +239,8 @@
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");
       const result = $("#case-result");
-      let identityA;
-      let identityB;
-      let runtimeA;
-      let runtimeB;
+      let userA;
+      let userB;
       let blogA;
       let blogB;
       let authors = [];
@@ -258,34 +256,31 @@
       async function closeNodes() {
         authors = [];
         authorIds = [];
-        for (const node of [runtimeA, runtimeB]) {
+        for (const node of [userA, userB]) {
           try {
             await node?.close();
           } catch {
             // ignore
           }
         }
-        runtimeA = null;
-        runtimeB = null;
+        userA = null;
+        userB = null;
         blogA = null;
         blogB = null;
       }
 
       async function connect() {
         await closeNodes();
-        identityA = await PeerIdentity.ensure();
-        identityB = await PeerIdentity.ensure("cache-author");
-        await identityA.updateCard({ name: "读者 A", bio: "离线阅读" });
-        await identityB.updateCard({ name: "作者 B", bio: "缓存演示" });
+        userA = await PeerUser.ensure();
+        userB = await PeerUser.ensure("cache-author");
+        await userA.updateCard({ name: "读者 A", bio: "离线阅读" });
+        await userB.updateCard({ name: "作者 B", bio: "缓存演示" });
 
         try {
-          const [a, b] = await Promise.all([
-            PeerRuntime.create(identityA),
-            PeerRuntime.create(identityB),
+          await Promise.all([
+            userA.connect(RELAY_URL),
+            userB.connect(RELAY_URL),
           ]);
-          await Promise.all([a.connect(RELAY_URL), b.connect(RELAY_URL)]);
-          runtimeA = a;
-          runtimeB = b;
         } catch (error) {
           await closeNodes();
           throw error;
@@ -294,23 +289,23 @@
       }
 
       async function publish() {
-        if (!runtimeB) throw new Error("请先完成连接");
-        blogB = await runtimeB.services.open(SERVICE_ID);
+        if (!userB) throw new Error("请先完成连接");
+        blogB = await userB.store.open(SERVICE_ID);
         await blogB.serve();
         const posts = blogB.store.collection("posts");
-        for (const post of POSTS) {
+        for (const post of samplePosts) {
           await posts.put(
             { title: post.title, body: post.body },
             { id: post.id },
           );
         }
         setStatus(status, "已发布 2 篇", "ok");
-        result.html = `<div class="case-log" style="margin: 0"><div><strong>作者记录</strong> ${POSTS.length}</div></div>`;
+        result.html = `<div class="case-log" style="margin: 0"><div><strong>作者记录</strong> ${samplePosts.length}</div></div>`;
       }
 
       async function syncCache() {
-        if (!runtimeA) throw new Error("请先完成连接");
-        blogA = await runtimeA.services.open(SERVICE_ID);
+        if (!userA) throw new Error("请先完成连接");
+        blogA = await userA.store.open(SERVICE_ID);
         authors = await blogA.find();
         if (authors.length === 0) throw new Error("没有找到作者");
         authorIds = authors.map((author) => author.id);
@@ -332,8 +327,8 @@
 
       async function readOffline() {
         if (!blogA || authorIds.length === 0) throw new Error("请先查询缓存");
-        await runtimeB?.close();
-        runtimeB = null;
+        await userB?.close();
+        userB = null;
         blogB = null;
 
         const page = await blogA.store.cache.queryPage({
@@ -381,7 +376,7 @@
       }
 
       const steps = [
-        { title: "加载作者和读者", description: "两个 PeerRuntime" },
+        { title: "加载作者和读者", description: "两个 PeerUser" },
         { title: "作者发布", description: "store.put" },
         { title: "同步到缓存", description: "cache.sync" },
         { title: "离线读取", description: "cache.queryPage" },
@@ -400,25 +395,22 @@
           try {
             if (index === 0) {
               if (wizard.current === index) setStatus(status, "连接中", "busy");
-              codeHistory.set(index, "连接作者和读者", `import { PeerRuntime, PeerIdentity } from "/nos/peer/index.js";
+              codeHistory.set(index, "连接作者和读者", `import { PeerUser } from "/nos/peer/index.js";
 
 const RELAY_URL = "ws://localhost:8081";
 const SERVICE_ID = "noneos-case-blog-cache";
 
-const identityA = await PeerIdentity.ensure();
-const identityB = await PeerIdentity.ensure("cache-author");
+const userA = await PeerUser.ensure();
+const userB = await PeerUser.ensure("cache-author");
 
-const runtimeA = await PeerRuntime.create(identityA);
-await runtimeA.connect(RELAY_URL);
-
-const runtimeB = await PeerRuntime.create(identityB);
-await runtimeB.connect(RELAY_URL);`);
+await userA.connect(RELAY_URL);
+await userB.connect(RELAY_URL);`);
               await connect();
               return;
             }
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
-              codeHistory.set(index, "作者发布", `const blogB = await runtimeB.services.open(SERVICE_ID);
+              codeHistory.set(index, "作者发布", `const blogB = await userB.store.open(SERVICE_ID);
 await blogB.serve();
 
 const posts = blogB.store.collection("posts");
@@ -432,7 +424,7 @@ await posts.put(
             }
             if (index === 2) {
               if (wizard.current === index) setStatus(status, "同步中", "busy");
-              codeHistory.set(index, "查询并缓存", `const blogA = await runtimeA.services.open(SERVICE_ID);
+              codeHistory.set(index, "查询并缓存", `const blogA = await userA.store.open(SERVICE_ID);
 const authors = await blogA.find();
 const authorIds = authors.map((author) => author.id);
 
@@ -454,7 +446,7 @@ console.log(stats);
             if (index === 3) {
               if (wizard.current === index) setStatus(status, "离线读取中", "busy");
               codeHistory.set(index, "离线读取", `// 作者已经离线
-await runtimeB.close();
+await userB.close();
 
 const page = await blogA.store.cache.queryPage({
   from: authorIds,

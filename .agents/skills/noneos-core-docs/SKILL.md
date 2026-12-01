@@ -60,49 +60,40 @@ console.log(identity.id); // sha256(publicKey)
 
 `PeerIdentity` 负责密钥与签名。`ensure(account)` 按账号名加载，没有才创建；省略账号名使用 `default`。同一域名可保存多个账号。`PeerNode.connect()` 省略 `identity` 时由 SharedWorker 按 `account` 加载/生成并持久化到 `nos/storage`，页面侧只拿到公钥。身份自带公开卡片：`identity.updateCard({ name, bio })`，卡片带 `userId` / `publicKey` / `signature`，可用 `PeerCard.verify()` 验证签名和 userId/publicKey 的哈希关系；PeerSession 建立后自动交换，Hub 会拒绝无效卡片，`peer.card` 读取对方卡片。
 
-### 推荐入口：PeerRuntime
+### 推荐入口：PeerUser
 
 ```js
-import { PeerRuntime } from "/nos/peer/index.js";
+import { PeerUser } from "/nos/peer/index.js";
 
-const runtime = await PeerRuntime.create(identity);
-await runtime.connect("ws://localhost:8081");
+const user = await PeerUser.ensure();
+await user.connect("ws://localhost:8081");
 
-const node = runtime.nodes[0];
-
-node.on("message", (message) => {
+user.on("message", (message) => {
   console.log(message.from, message.text);
 });
 
-const bob = node.peer(remoteUserId);
+const bob = user.peer(remoteUserId);
 bob.on("message", (message) => console.log(message.text));
-await bob.sendText("hello");
+await user.send(remoteUserId, "hello");
 ```
 
-- `PeerNode` = 本地身份 + 一条 Relay 连接 + 所有远端 `Peer` + 服务发现
-- 自动完成 ECDSA 挑战应答；省略 `identity` 时由 SharedWorker 加载/生成身份，页面只拿到公钥
-- 所有标签页共享一条 Relay WS 和同一身份
-- 自动尝试 RTC 直连，失败回退 WS
-- 可选 E2EE（身份 + 公钥解析）
-- 不传 `identity` 时用 `account` 选择账号（默认 `"default"`）；传了 `identity` 时账号自动取 `identity.account`，不用重复传；`name` 只是 SharedWorker 通道名，不是卡片昵称，默认自动生成
-
-- `PeerRuntime` = 一个身份 + 多条 Relay 连接 + 共享服务/事件
-- 服务用 `runtime.services.open(appId)`，`serve()` 会声明到所有连接
-- `PeerNode` 只代表单条连接，多 Relay 场景不要直接用它做业务入口
-
-底层 `PeerHubClient` 仍保留，用于直接操作 MessagePort / 多标签页广播。
+- `PeerUser` = identity + store/cache + 多条 Relay + 共享服务
+- `user.store.open(appId)` 打开服务和数据
+- `user.services.find()` 跨 Relay 合并去重
+- `PeerIdentity` 只负责密钥/账号/卡片
+- `PeerNode` 是单连接底层；`PeerRuntime` 是高级运行时
 
 ### 服务发现
 
 ```js
-await runtime.services.serve("chat-v1");
-const peers = await runtime.services.find("chat-v1"); // Peer[]
+await user.services.serve("chat-v1");
+const peers = await user.services.find("chat-v1"); // Peer[]
 ```
 
 ### Store（存量数据 MVP）
 
 ```js
-const blog = await runtime.services.open("blog-v1");
+const blog = await user.store.open("blog-v1");
 await blog.serve(); // 作者
 
 await blog.store.collection("posts").put(

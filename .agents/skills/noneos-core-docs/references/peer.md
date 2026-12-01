@@ -60,31 +60,31 @@ console.log(identity.card.toJSON());
 - `identity.updateCard(patch)`：更新、签名并持久化
 - 卡片是公开资料，不包含私钥；PeerSession 建立后（通常首次发送消息时）自动交换；Hub 会拒绝 `userId` 与连接身份不一致或签名无效的卡片
 
-## PeerRuntime（身份级入口）
+## PeerUser（推荐入口）
 
-一个 identity 可以连接多条 Relay；`PeerNode` 只代表其中一条连接。
+`PeerUser` 是本地用户聚合根：identity + store/cache + 多条 Relay + 服务。
 
 ```js
-import { PeerRuntime } from "/nos/peer/index.js";
+import { PeerUser } from "/nos/peer/index.js";
 
-const runtime = await PeerRuntime.create(identity);
-await runtime.connect("ws://localhost:8081");
-await runtime.connect("ws://localhost:8082");
+const user = await PeerUser.ensure();
+await user.connect("ws://localhost:8081");
+await user.connect("ws://localhost:8082");
 
-const blog = await runtime.services.open("noneos-blog");
-await blog.serve(); // 向所有连接声明
+const blog = await user.store.open("noneos-blog");
+await blog.serve();
 
-const peers = await runtime.services.find("noneos-blog");
+const peers = await user.services.find("noneos-blog");
 ```
 
-- `runtime.services.open(appId)` 每个 appId 只创建一个 `PeerService`
+- `user.store.open(appId)` 每个 appId 只创建一个 `PeerService`
 - `serve()` 向所有在线 Relay 声明；`find()` 合并去重
-- 某条连接失效时，`runtime.peer(id)` 会尝试其他连接
-- `runtime.close()` 关闭所有连接
+- 某条连接失效时，`user.peer(id)` 会尝试其他连接
+- `user.close()` 关闭所有连接
 
 ## PeerNode（单连接底层）
 
-`PeerNode` 表示一条 Relay 连接：持有身份、远端 `Peer` 和服务发现；多 Relay 场景优先用 `PeerRuntime`。
+`PeerNode` 表示一条 Relay 连接：持有身份、远端 `Peer` 和服务发现；多 Relay 场景优先用 `PeerUser`。
 
 ```js
 import { PeerNode } from "/nos/peer/index.js";

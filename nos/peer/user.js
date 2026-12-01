@@ -1,0 +1,108 @@
+/**
+ * PeerUser：本地用户聚合根
+ *
+ * 负责把 PeerIdentity（密钥/账号/卡片）与运行时的数据、缓存、连接聚合在一起。
+ * 业务层优先使用 PeerUser；PeerIdentity 只作为加密身份。
+ */
+import { PeerIdentity } from "./peer-identity.js";
+import { PeerRuntime } from "./runtime.js";
+
+class UserStore {
+  #user;
+
+  constructor(user) {
+    this.#user = user;
+  }
+
+  /** 打开 appId 的 Store/Service，每个 appId 复用同一个 PeerService。 */
+  open(appId) {
+    return this.#user.services.open(appId);
+  }
+}
+
+export class PeerUser {
+  #identity;
+  #runtime;
+  #store;
+
+  constructor(identity) {
+    if (!(identity instanceof PeerIdentity)) {
+      throw new TypeError("PeerUser requires a PeerIdentity");
+    }
+    this.#identity = identity;
+    this.#runtime = new PeerRuntime(identity);
+    this.#store = new UserStore(this);
+  }
+
+  static async ensure(account = "default") {
+    return new PeerUser(await PeerIdentity.ensure(account));
+  }
+
+  static fromIdentity(identity) {
+    return new PeerUser(identity);
+  }
+
+  get identity() {
+    return this.#identity;
+  }
+
+  get id() {
+    return this.#identity.id;
+  }
+
+  get userId() {
+    return this.#identity.id;
+  }
+
+  get account() {
+    return this.#identity.account;
+  }
+
+  get card() {
+    return this.#identity.card;
+  }
+
+  get state() {
+    return this.#runtime.state;
+  }
+
+  get nodes() {
+    return this.#runtime.nodes;
+  }
+
+  get runtime() {
+    return this.#runtime;
+  }
+
+  get services() {
+    return this.#runtime.services;
+  }
+
+  get store() {
+    return this.#store;
+  }
+
+  connect(options = {}) {
+    return this.#runtime.connect(options);
+  }
+
+  peer(peerId) {
+    return this.#runtime.peer(peerId);
+  }
+
+  send(peerId, data, options) {
+    return this.peer(peerId).send(data, options);
+  }
+
+  on(type, handler) {
+    return this.#runtime.on(type, handler);
+  }
+
+  async updateCard(patch = {}) {
+    return this.#runtime.updateCard(patch);
+  }
+
+  close(reason = "closed") {
+    return this.#runtime.close(reason);
+  }
+}
