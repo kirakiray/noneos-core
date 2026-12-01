@@ -238,6 +238,13 @@ const cached = await blogA.store.cache.queryPage({
   collection: "posts",
   limit: 20,
 });
+
+// 让 B 可以把自己的缓存转发给其他读者
+await blogB.store.cache.share({
+  from: [authorA.id],
+  collection: "posts",
+  ttl: 60 * 60 * 1000,
+});
 ```
 
 - `services.open(appId)` 返回 `PeerService`，不会自动声明；提供者调用 `serve()`
@@ -249,6 +256,8 @@ const cached = await blogA.store.cache.queryPage({
 - `store.cache.sync()` 拉取并缓存记录/tombstone
 - `cache.queryPage()` / `cache.get()` 只读缓存，可离线使用
 - `cache.clear()` 清理读者副本
+- `cache.share({ from, collection, ttl })` 允许其他用户通过本机读取这些作者的缓存
+- 转发记录仍保留原作者签名，接收方仍按 `authorId` 验签
 - 远端查询仍用 `queryPage()` / `get()`，与缓存互不隐式混用
 - `store.get(authorId, collection, id, { includeDeleted })` 读取单条记录
 - 记录带 `appId / collection / id / authorId / publicKey / createdAt / updatedAt / payload / signature`

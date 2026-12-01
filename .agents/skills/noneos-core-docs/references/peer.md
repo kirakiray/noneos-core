@@ -150,6 +150,7 @@ const feed = await blog.store.query({
 - `queryPage` 支持 `cursor` / `nextCursor`、多作者归并、稳定排序
 - `delete` 写入 tombstone；默认查询过滤，`includeDeleted: true` 用于同步
 - `store.cache.sync` / `cache.queryPage` 提供显式读者缓存和离线读取
+- `cache.share({ from, collection, ttl })` 允许 B 转发 A 的缓存记录；C 仍验证 A 的签名
 - 写入需要带私钥的身份
 - 暂不包含实时订阅和删除恢复
 

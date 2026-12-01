@@ -11,6 +11,7 @@
 | `peer-store-delete/` | `delete` tombstone 与 `includeDeleted` 对比 |
 | `peer-store-cache/` | 读者先 `cache.sync`，再按需 `cache.queryPage`，作者离线仍可读取 |
 | `peer-user/` | 一个 `PeerUser` 连接多条 Relay，服务跨连接声明、发现和读取 |
+| `peer-store-share/` | B 缓存并分享 A 的签名记录；A 离线后 C 通过 B 拉取 |
 
 ## 本地运行
 
@@ -28,6 +29,7 @@ http://localhost:3002/cases/peer-store-page/index.html
 http://localhost:3002/cases/peer-store-delete/index.html
 http://localhost:3002/cases/peer-store-cache/index.html
 http://localhost:3002/cases/peer-user/index.html
+http://localhost:3002/cases/peer-store-share/index.html
 ```
 
 Store 案例默认使用本地 Relay，不需要额外配置。
@@ -41,4 +43,5 @@ Store 案例默认使用本地 Relay，不需要额外配置。
 - 案例 03.2 演示 `delete()` 生成的 tombstone，以及 `includeDeleted` 同步语义。
 - 案例 03.3 演示 `cache.sync()`、`cache.queryPage()` 和清理缓存。
 - 案例 04 演示 identity 级 `PeerUser` 和双 Relay；需要同时启动 8081 / 8082。
+- 案例 05 演示 `cache.share()` 转发：A 离线后 C 通过 B 读取 A 的签名记录。
 - 案例 03 使用模块化 SharedWorker，建议 Chrome / Edge。

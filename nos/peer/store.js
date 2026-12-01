@@ -13,10 +13,12 @@
 import { getStorage } from "../storage/main.js";
 import { getHash } from "../util/hash/get-hash.js";
 import { verifySignature } from "./identity.js";
+import { isShareFresh, mergeSharedRecords } from "./store-share.js";
 
 const STORAGE_ID = "nos-peer-store";
 const KEY_PREFIX = "record:";
 const CACHE_PREFIX = "cache:";
+const SHARE_KEY = (appId) => `share:${appId}`;
 const PROTOCOL = "__noneosStore";
 const store = getStorage(STORAGE_ID);
 
@@ -201,6 +203,8 @@ export class StoreCollection {
 
 export class StoreCache {
   #service;
+  #shares = new Map();
+  #sharesLoaded = false;
 
   constructor(service) {
     this.#service = service;
@@ -232,10 +236,79 @@ export class StoreCache {
         skipped++;
         continue;
       }
-      await store.setItem(key, record);
+      await store.setItem(key, {
+        ...record,
+        cachedAt: new Date().toISOString(),
+      });
       updated++;
     }
     return { updated, skipped };
+  }
+
+  async #loadShares() {
+    if (this.#sharesLoaded) return;
+    const saved = await store.getItem(SHARE_KEY(this.appId));
+    if (saved && typeof saved === "object") {
+      for (const [collection, config] of Object.entries(saved)) {
+        if (!config || typeof config !== "object") continue;
+        this.#shares.set(collection, {
+          authorIds: Array.isArray(config.authorIds) ? config.authorIds : [],
+          ttl: Number.isFinite(config.ttl) ? config.ttl : 3600000,
+        });
+      }
+    }
+    this.#sharesLoaded = true;
+  }
+
+  async #saveShares() {
+    const data = {};
+    for (const [collection, config] of this.#shares) {
+      data[collection] = config;
+    }
+    await store.setItem(SHARE_KEY(this.appId), data);
+  }
+
+  /** 允许其他用户通过本机获取这些作者的缓存记录。 */
+  async share({ from = [], collection, ttl = 60 * 60 * 1000 } = {}) {
+    if (typeof collection !== "string" || !collection) {
+      throw new TypeError("cache.share requires a collection");
+    }
+    await this.#loadShares();
+    this.#shares.set(collection, {
+      authorIds: [...normalizeAuthorIds(from)],
+      ttl: Number.isFinite(ttl) && ttl > 0 ? ttl : 0,
+    });
+    await this.#saveShares();
+    return this;
+  }
+
+  async unshare({ collection } = {}) {
+    await this.#loadShares();
+    if (collection) this.#shares.delete(collection);
+    else this.#shares.clear();
+    await this.#saveShares();
+    return this;
+  }
+
+  async sharedPage({
+    collection,
+    since = 0,
+    limit = 20,
+    cursor = null,
+    includeDeleted = false,
+  } = {}) {
+    await this.#loadShares();
+    const config = this.#shares.get(collection);
+    if (!config) return [];
+    const page = await this.queryPage({
+      from: config.authorIds,
+      collection,
+      since,
+      limit,
+      cursor,
+      includeDeleted,
+    });
+    return page.records.filter((record) => isShareFresh(record, config.ttl));
   }
 
   /**
@@ -561,12 +634,34 @@ export class ServiceStore {
 
     const collection = this.collection(data.collection);
     if (data.type === "query") {
-      const records = await collection.listLocal({
+      const limit = normalizeLimit(data.limit);
+      const local = await collection.listLocal({
         since: data.since,
-        limit: data.limit,
+        limit,
         cursor: data.cursor,
         includeDeleted: data.includeDeleted,
       });
+      const shared = await this.cache.sharedPage({
+        collection: data.collection,
+        since: data.since,
+        limit,
+        cursor: data.cursor,
+        includeDeleted: data.includeDeleted,
+      });
+
+      const records = mergeSharedRecords({
+        local,
+        shared,
+        limit,
+        matches: (record) => recordMatches(record, {
+          appId: this.#appId,
+          collection: data.collection,
+          since: data.since,
+          cursor: data.cursor,
+          includeDeleted: data.includeDeleted,
+        }),
+      });
+
       await this.#node.peer(message.from).sendJson({
         [PROTOCOL]: 1,
         appId: this.#appId,

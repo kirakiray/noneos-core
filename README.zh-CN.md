@@ -83,6 +83,7 @@ scripts/              # 构建、签名、打包工具
 - [`peer-store-delete/`](cases/peer-store-delete/index.html) — tombstone 删除与 `includeDeleted`
 - [`peer-store-cache/`](cases/peer-store-cache/index.html) — 同步记录到读者缓存，作者离线仍可读取
 - [`peer-user/`](cases/peer-user/index.html) — 一个身份连接多条 Relay，服务共享 `PeerUser`
+- [`peer-store-share/`](cases/peer-store-share/index.html) — A 离线后 B 把 A 的缓存签名记录转发给 C
 
 ### 虚拟文件系统(`nos/fs/`)
 - 基于 **OPFS** 的沙箱化文件系统(`navigator.storage.getDirectory()`)

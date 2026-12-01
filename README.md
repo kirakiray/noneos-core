@@ -83,6 +83,7 @@ scripts/              # Build, signing, packing utilities
 - [`peer-store-delete/`](cases/peer-store-delete/index.html) — tombstone deletes with `includeDeleted`
 - [`peer-store-cache/`](cases/peer-store-cache/index.html) — sync signed records to a reader cache and read while the author is offline
 - [`peer-user/`](cases/peer-user/index.html) — one identity across multiple Relays with a shared `PeerUser`
+- [`peer-store-share/`](cases/peer-store-share/index.html) — B serves A's cached signed records to C after A goes offline
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)

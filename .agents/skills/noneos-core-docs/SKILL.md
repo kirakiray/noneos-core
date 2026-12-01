@@ -109,7 +109,7 @@ const feed = await blog.store.query({
 });
 ```
 
-记录写入本地并签名；读者按需拉取、验签。支持 `queryPage` cursor 分页、`delete` tombstone 和 `store.cache` 离线读取；同步按 `updatedAt` 合并，不做 version/CAS；写入需要带私钥的身份。
+记录写入本地并签名；读者按需拉取、验签。支持 `queryPage` cursor 分页、`delete` tombstone、`store.cache` 离线读取和 `cache.share` 缓存转发；同步按 `updatedAt` 合并，不做 version/CAS；写入需要带私钥的身份。
 
 ### 低层 API
 
