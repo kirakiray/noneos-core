@@ -32,7 +32,7 @@
       <section class="api-layout" style="grid-template-columns: 1fr">
         <div>
           <div class="api-mind">
-            <div class="api-mind-root">
+            <div class="api-mind-root" data-api="PeerUser">
               <strong>PeerUser</strong>
               <small>本地用户聚合根</small>
             </div>
@@ -88,6 +88,11 @@
             </div>
           </div>
 
+          <div class="api-hover-info" id="api-hover-info">
+            <strong>悬停 API 查看说明</strong>
+            <span>把鼠标放到上方节点上，这里会显示它的职责和入口。</span>
+          </div>
+
           <div class="api-links">
             <a href="/api/peer-user.html">PeerUser</a>
             <a href="/api/peer-runtime.html">PeerRuntime</a>
@@ -108,5 +113,84 @@
         </div>
       </section>
     </main>
+    <script type="module">
+      const info = document.querySelector("#api-hover-info");
+      const API_INFO = {
+        PeerUser: {
+          desc: "本地用户聚合根，业务层的默认入口。",
+          meta: "PeerUser.ensure() · fromIdentity() · connect() · store.open() · services.find() · peer() · send() · close()",
+          detail: "拥有 identity、Store、缓存、服务发现和多条 Relay 连接。普通应用只需要面对 PeerUser，不需要直接管理 PeerNode 或 PeerRuntime。",
+        },
+        PeerIdentity: {
+          desc: "ECDSA P-256 密钥、账号、userId、签名和公开卡片。",
+          meta: "PeerIdentity.ensure(account) · fromKeys() · fromPublic() · updateCard() · sign()",
+          detail: "只负责身份和签名，不持有网络连接。userId 是公钥的 SHA-256；私钥只保存在本机 nos/storage。",
+        },
+        PeerCard: {
+          desc: "可公开、可验证的用户资料卡片。",
+          meta: "card.toJSON() · PeerCard.verify(card) · identity.updateCard()",
+          detail: "包含 userId、publicKey、name、bio、avatar、updatedAt 和 signature。验证会同时检查签名和 userId === SHA-256(publicKey)。",
+        },
+        UserStore: {
+          desc: "PeerUser 上的 Store 命名空间。",
+          meta: "user.store.open(appId) → PeerService",
+          detail: "按 appId 打开服务；同一个 PeerUser 对同一个 appId 复用同一个 PeerService，不会重复创建服务实例。",
+        },
+        PeerService: {
+          desc: "一个 appId 的应用服务句柄。",
+          meta: "blog.serve() · blog.find() · blog.store · blog.cache · blog.close()",
+          detail: "作者用它声明服务、打开 Store；读者用它发现作者并查询远端记录。PeerService 由 PeerUser 持有，跟着身份走。",
+        },
+        ServiceStore: {
+          desc: "远端记录读取层：查询、分页和单条读取。",
+          meta: "query({ from, collection }) · queryPage({ cursor }) · get(authorId, collection, id)",
+          detail: "负责找 Peer、发请求、验签、按 updatedAt 合并和 cursor 分页。queryPage 会向多个作者请求并归并结果。",
+        },
+        StoreCollection: {
+          desc: "作者自己的本地记录集合。",
+          meta: "put(payload, { id }) · delete(id) · getLocal(id) · listLocal()",
+          detail: "put 是 upsert：同 collection + id 会更新原记录；delete 写入 deleted: true 的 tombstone，不做物理删除。",
+        },
+        StoreCache: {
+          desc: "读者的本地缓存和缓存转发配置。",
+          meta: "cache.sync() · cache.queryPage() · cache.share({ from, collection, ttl }) · cache.unshare() · cache.clear()",
+          detail: "缓存按 authorId + collection + id 保存；sync 从远端拉取并验签，share 允许其他读者通过本机读取这些作者的缓存。",
+        },
+        PeerRuntime: {
+          desc: "身份级多连接运行时。",
+          meta: "PeerRuntime.create(identity) · connect(relay) · services · peer(id) · close()",
+          detail: "一个 identity 可以同时连接多条 Relay；services.serve 会声明到所有连接，find 会合并去重，peer 会优先选择可用连接。",
+        },
+        PeerNode: {
+          desc: "单条 Relay 连接。",
+          meta: "PeerNode.connect({ relay, identity }) · peer(id) · send() · services · close()",
+          detail: "底层连接 API。每条 PeerNode 有自己的 Hub 和 RTC；多 Relay 业务优先使用 PeerUser。",
+        },
+        Peer: {
+          desc: "远端用户句柄。",
+          meta: "peer.id · state · card · on('message' | 'card' | 'state') · sendText() · sendJson()",
+          detail: "同一个 userId 在同一个 PeerNode 下返回同一个 Peer；消息通过 PeerSession 可靠传输，RTC 可用时优先走 RTC。",
+        },
+        PeerSession: {
+          desc: "底层可靠消息会话。",
+          meta: "send(data, { reliable }) · replaceLink(link) · onMessage()",
+          detail: "负责 seq、ACK、重传、重排和交付。普通应用使用 Peer 或 PeerUser，不需要直接操作 PeerSession。",
+        },
+        PeerDirectory: {
+          desc: "appId 服务声明与发现。",
+          meta: "services.serve(appId) · find(appId) · lookup(appId) · serving",
+          detail: "提供者调用 serve() 后，读者才能 find()。find 返回 Peer[]，lookup 返回 userId[]；多连接下会合并并去重。",
+        },
+      };
+      document.querySelectorAll(".api-chip, .api-mind-root").forEach((chip) => {
+        const name = chip.dataset.api || chip.textContent.trim();
+        const show = () => {
+          const api = API_INFO[name] || { desc: "API", meta: "", detail: "" };
+          info.innerHTML = `<strong>${name}</strong><span>${api.desc}</span><code>${api.meta}</code><p>${api.detail}</p>`;
+        };
+        chip.addEventListener("mouseenter", show);
+        chip.addEventListener("focus", show);
+      });
+    </script>
   </body>
 </html>
