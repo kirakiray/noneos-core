@@ -14,7 +14,10 @@ class UserStore {
     this.#user = user;
   }
 
-  /** 打开 appId 的 Store/Service，每个 appId 复用同一个 PeerService。 */
+  /**
+   * 打开 appId 的 Store/Service，每个 appId 复用同一个 PeerService。
+   * 只创建应用服务，不建立网络连接；底层连接由 PeerUser 共享。
+   */
   open(appId) {
     return this.#user.services.open(appId);
   }

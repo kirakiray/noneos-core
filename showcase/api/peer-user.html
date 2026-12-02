@@ -70,6 +70,31 @@ await blog.serve();
 const peers = await user.services.find("noneos-blog");
 ```
 
+## 多个 appId 会共用连接
+
+```js
+const blog = await user.store.open("noneos-blog");
+const chat = await user.store.open("noneos-chat");
+```
+
+这两个 `open()` 只创建两个应用服务句柄，不会各建一条 WebSocket 或 RTC。
+
+底层仍然是同一个：
+
+```text
+PeerUser
+  └─ PeerRuntime
+       └─ PeerNode
+            └─ PeerSession / RTC / WS
+```
+
+- `open()` 本身不联网
+- 第一次查询某个用户时才建立会话
+- blog 和 chat 查同一个用户会复用同一个 `Peer`
+- 消息按 `appId` 分流到各自的 `ServiceStore`
+- `blog.close()` 只关闭该服务监听，不断开用户连接
+- `user.close()` 才关闭所有连接
+
 ## 消息
 
 ```js

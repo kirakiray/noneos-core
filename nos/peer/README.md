@@ -73,7 +73,8 @@ await blog.collection("posts").put(payload, { id });
 - `user.store.open(appId)` 每个 appId 只创建一个 `PeerService`
 - `user.services.find()` 合并多条 Relay 并去重
 - `user.connect()` 可以连接多条 Relay
-- `user.close()` 关闭所有连接
+- 多个 `appId` 的 `user.store.open(appId)` 只创建应用服务，不会各建连接；底层共用同一个 `PeerNode` / `PeerSession`，消息按 appId 分流
+- `blog.close()` 只关闭该 appId 的服务监听；`user.close()` 才关闭所有连接
 
 `PeerIdentity` 只负责加密身份；`PeerNode` 是单连接底层；`PeerRuntime` 是高级运行时。普通业务优先用 `PeerUser`。
 

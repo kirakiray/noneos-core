@@ -36,6 +36,8 @@ const blog = await user.store.open("noneos-blog");
 await blog.serve();
 ```
 
+> `user.store.open()` 只打开应用服务，不创建网络连接。多个 appId 会共用同一个 `PeerUser` / `PeerNode` / `PeerSession`；消息按 appId 分流。
+
 ## 写入
 
 ```js

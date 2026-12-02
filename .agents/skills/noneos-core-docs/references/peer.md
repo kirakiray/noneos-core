@@ -80,6 +80,7 @@ const peers = await user.services.find("noneos-blog");
 - `user.store.open(appId)` 每个 appId 只创建一个 `PeerService`
 - `serve()` 向所有在线 Relay 声明；`find()` 合并去重
 - 某条连接失效时，`user.peer(id)` 会尝试其他连接
+- 多个 `appId` 的 `user.store.open(appId)` 只创建应用服务，不各建连接；底层复用同一个 `PeerNode` / `PeerSession`，消息按 appId 分流
 - `user.close()` 关闭所有连接
 
 ## PeerNode（单连接底层）
