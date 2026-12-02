@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 06 · 签名与验签 | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+    <style>
+      .sig-block {
+        display: grid;
+        gap: 8px;
+        padding: 14px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 14px;
+        background: var(--md-sys-color-surface-container-lowest);
+      }
+      .sig-label { color: var(--md-sys-color-on-surface-variant); font-size: 0.68rem; }
+      .sig-value { word-break: break-all; font: 0.72rem/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--md-sys-color-on-surface); }
+      .sig-ok { color: var(--md-sys-color-primary); font-weight: 700; }
+      .sig-bad { color: var(--md-sys-color-error); font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 06 / 09</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        </div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">ECDSA signature</div>
+        <h1>签名一段内容，再验证它</h1>
+        <p>
+          用 PeerUser 的 ECDSA 私钥签名，再用公开公钥验证。
+          内容被改动后，验证必须失败。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerUser</span>
+          <span class="case-tag">sign()</span>
+          <span class="case-tag">verifySignature()</span>
+          <span class="case-tag">ECDSA P-256</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>演示步骤</strong>
+            <span id="case-counter">1 / 4</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              代码记录
+              <span>保留每一步</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>加载签名用户</h2>
+              <div class="case-copy">
+                <p>签名需要带私钥的 <code>PeerIdentity</code>。这里通过 <code>PeerUser.ensure()</code> 加载。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新加载</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>签名一段内容</h2>
+              <div class="case-copy">
+                <p>私钥在本地完成签名，只输出签名结果，不暴露私钥。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新签名</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>验证原内容</h2>
+              <div class="case-copy">
+                <p>用公钥和原始 message 验证，结果应为 <code>true</code>。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新验证</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>改动内容后再验证</h2>
+              <div class="case-copy">
+                <p>把 message 改动一个字，签名仍然存在，但验证结果必须是 <code>false</code>。</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新验证篡改内容</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              签名结果
+              <span id="case-status" class="case-status">等待运行</span>
+            </div>
+            <div class="case-result" id="case-result">
+              <div class="case-result-empty">加载用户后开始签名。</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerUser, verifySignature } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
+
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const result = $("#case-result");
+      const ORIGINAL = JSON.stringify({
+        appId: "noneos-blog",
+        action: "publish",
+        title: "签名示例",
+      });
+      let user;
+      let signature = "";
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      function renderSignature() {
+        result.html = `
+          <div class="sig-block">
+            <div>
+              <div class="sig-label">message</div>
+              <div class="sig-value">${escapeHtml(ORIGINAL)}</div>
+            </div>
+            <div>
+              <div class="sig-label">signature</div>
+              <div class="sig-value">${escapeHtml(signature || "尚未签名")}</div>
+            </div>
+            <div class="sig-label">publicKey</div>
+            <div class="sig-value">${escapeHtml(user?.identity?.publicKey?.slice(0, 58) ?? "")}…</div>
+          </div>`;
+      }
+
+      async function load() {
+        user = await PeerUser.ensure();
+        signature = "";
+        setStatus(status, "用户已加载", "ok");
+        result.html = `
+          <div class="sig-block">
+            <div><strong>userId</strong></div>
+            <div class="sig-value">${escapeHtml(user.id)}</div>
+            <div class="sig-label">hasPrivateKey · ${user.identity.hasPrivateKey}</div>
+          </div>`;
+      }
+
+      async function sign() {
+        if (!user) throw new Error("请先加载用户");
+        signature = await user.identity.sign(ORIGINAL);
+        setStatus(status, "已签名", "ok");
+        renderSignature();
+      }
+
+      async function verifyOriginal() {
+        if (!signature) throw new Error("请先签名");
+        const valid = await verifySignature(user.identity.publicKey, ORIGINAL, signature);
+        setStatus(status, valid ? "原内容验证通过" : "验证失败", valid ? "ok" : "err");
+        result.html = `
+          <div class="sig-block">
+            <div><strong>原始 message</strong></div>
+            <div class="sig-value">${escapeHtml(ORIGINAL)}</div>
+            <div class="${valid ? "sig-ok" : "sig-bad"}">verifySignature → ${valid}</div>
+          </div>`;
+      }
+
+      async function verifyTampered() {
+        if (!signature) throw new Error("请先签名");
+        const tampered = ORIGINAL.replace("publish", "delete");
+        const valid = await verifySignature(user.identity.publicKey, tampered, signature);
+        setStatus(status, valid ? "意外通过" : "篡改被拒绝", valid ? "err" : "ok");
+        result.html = `
+          <div class="sig-block">
+            <div><strong>被修改的 message</strong></div>
+            <div class="sig-value">${escapeHtml(tampered)}</div>
+            <div class="${valid ? "sig-ok" : "sig-bad"}">verifySignature → ${valid}</div>
+            <div class="sig-label">签名仍是原来的签名，但内容已经不匹配。</div>
+          </div>`;
+      }
+
+      const steps = [
+        { title: "加载用户", description: "PeerUser.ensure" },
+        { title: "签名", description: "identity.sign" },
+        { title: "验证原内容", description: "verifySignature → true" },
+        { title: "验证篡改内容", description: "verifySignature → false" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            if (index === 0) {
+              if (wizard.current === index) setStatus(status, "加载中", "busy");
+              codeHistory.set(index, "加载用户", `import { PeerUser } from "/nos/peer/index.js";
+
+const user = await PeerUser.ensure();
+
+console.log(user.id);
+console.log(user.identity.hasPrivateKey);`);
+              await load();
+              return;
+            }
+            if (index === 1) {
+              if (wizard.current === index) setStatus(status, "签名中", "busy");
+              codeHistory.set(index, "签名内容", `const message = JSON.stringify({
+  appId: "noneos-blog",
+  action: "publish",
+  title: "签名示例",
+});
+
+const signature = await user.identity.sign(message);
+
+console.log(signature);`);
+              await sign();
+              return;
+            }
+            if (index === 2) {
+              if (wizard.current === index) setStatus(status, "验证中", "busy");
+              codeHistory.set(index, "验证原内容", `import { verifySignature } from "/nos/peer/index.js";
+
+const valid = await verifySignature(
+  user.identity.publicKey,
+  message,
+  signature,
+);
+
+console.log(valid); // true`);
+              await verifyOriginal();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "验证篡改", "busy");
+            codeHistory.set(index, "验证篡改内容", `const tampered = message.replace("publish", "delete");
+
+const valid = await verifySignature(
+  user.identity.publicKey,
+  tampered,
+  signature,
+);
+
+console.log(valid); // false`);
+            await verifyTampered();
+          } catch (error) {
+            setStatus(status, "运行失败", "err");
+            result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

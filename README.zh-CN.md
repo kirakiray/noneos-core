@@ -87,6 +87,7 @@ API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.
 - [`peer-store-cache/`](showcase/cases/peer-store-cache/index.html) — 同步记录到读者缓存，作者离线仍可读取
 - [`peer-user/`](showcase/cases/peer-user/index.html) — 一个身份连接多条 Relay，服务共享 `PeerUser`
 - [`peer-store-share/`](showcase/cases/peer-store-share/index.html) — A 离线后 B 把 A 的缓存签名记录转发给 C
+- [`signature/`](showcase/cases/signature/index.html) — ECDSA 签名、验签与篡改检测
 
 ### 虚拟文件系统(`nos/fs/`)
 - 基于 **OPFS** 的沙箱化文件系统(`navigator.storage.getDirectory()`)

@@ -87,6 +87,7 @@ API structure and per-API docs: [`showcase/api/index.html`](showcase/api/index.h
 - [`peer-store-cache/`](showcase/cases/peer-store-cache/index.html) — sync signed records to a reader cache and read while the author is offline
 - [`peer-user/`](showcase/cases/peer-user/index.html) — one identity across multiple Relays with a shared `PeerUser`
 - [`peer-store-share/`](showcase/cases/peer-store-share/index.html) — B serves A's cached signed records to C after A goes offline
+- [`signature/`](showcase/cases/signature/index.html) — ECDSA sign, verify, and tamper detection
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)

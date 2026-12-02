@@ -12,6 +12,7 @@
 | `peer-store-cache/` | 读者先 `cache.sync`，再按需 `cache.queryPage`，作者离线仍可读取 |
 | `peer-user/` | 一个 `PeerUser` 连接多条 Relay，服务跨连接声明、发现和读取 |
 | `peer-store-share/` | B 缓存并分享 A 的签名记录；A 离线后 C 通过 B 拉取 |
+| `signature/` | ECDSA 签名、原内容验证、篡改内容验证失败 |
 | `nos-version/` | `<nos-version>` 安装/升级入口的用法 |
 | `locale-text/` | `<locale-text>` 与 `getLocaleText()` 多语言示例 |
 | `n-icon/` | `<n-icon>` 图标加载示例 |
@@ -52,4 +53,5 @@ API 结构图与各 API 文档：[`/showcase/api/index.html`](/showcase/api/inde
 - 案例 03.3 演示 `cache.sync()`、`cache.queryPage()` 和清理缓存。
 - 案例 04 演示 identity 级 `PeerUser` 和双 Relay；需要同时启动 8081 / 8082。
 - 案例 05 演示 `cache.share()` 转发：A 离线后 C 通过 B 读取 A 的签名记录。
+- 案例 06 演示 `identity.sign()` 与 `verifySignature()`，包括篡改失败。
 - 案例 03 使用模块化 SharedWorker，建议 Chrome / Edge。
