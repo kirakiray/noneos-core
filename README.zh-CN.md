@@ -66,7 +66,8 @@ nos-tool/             # 内置工具集,任何基于 NoneOS Core 的系统都可
 sw/                   # Service Worker(请求拦截、路由、缓存)
 server/relay/         # Rust WebSocket 中继（认证、信箱、服务发现）
 tests/                # 浏览器测试套件(.sb.html)
-cases/                # 面向用户的交互式案例
+showcase/cases/                # 面向用户的交互式案例
+showcase/api/                  # API 结构图与各 API 文档
 scripts/              # 构建、签名、打包工具
 .agents/skills/       # AI 代理技能定义
 ```
@@ -75,15 +76,17 @@ scripts/              # 构建、签名、打包工具
 
 ## 特性
 
-### 交互式案例(`cases/`)
-- [`fs-browser-open/`](cases/fs-browser-open/index.html) — 写入 OPFS 文件，再通过浏览器 GET 打开
-- [`user-profile/`](cases/user-profile/index.html) — 加载命名身份，更新带签名的公开卡片 `identity.card`
-- [`peer-store/`](cases/peer-store/index.html) — 作者发布到本地 Store，读者用 find 拿到作者 userId，再按 userId 拉取签名记录
-- [`peer-store-page/`](cases/peer-store-page/index.html) — 用 `queryPage()` 和 `nextCursor` 分页
-- [`peer-store-delete/`](cases/peer-store-delete/index.html) — tombstone 删除与 `includeDeleted`
-- [`peer-store-cache/`](cases/peer-store-cache/index.html) — 同步记录到读者缓存，作者离线仍可读取
-- [`peer-user/`](cases/peer-user/index.html) — 一个身份连接多条 Relay，服务共享 `PeerUser`
-- [`peer-store-share/`](cases/peer-store-share/index.html) — A 离线后 B 把 A 的缓存签名记录转发给 C
+### 交互式案例(`showcase/cases/`)
+
+API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.html)。
+- [`fs-browser-open/`](showcase/cases/fs-browser-open/index.html) — 写入 OPFS 文件，再通过浏览器 GET 打开
+- [`user-profile/`](showcase/cases/user-profile/index.html) — 加载命名用户，更新带签名的公开卡片 `user.card`
+- [`peer-store/`](showcase/cases/peer-store/index.html) — 作者发布到本地 Store，读者用 find 拿到作者 userId，再按 userId 拉取签名记录
+- [`peer-store-page/`](showcase/cases/peer-store-page/index.html) — 用 `queryPage()` 和 `nextCursor` 分页
+- [`peer-store-delete/`](showcase/cases/peer-store-delete/index.html) — tombstone 删除与 `includeDeleted`
+- [`peer-store-cache/`](showcase/cases/peer-store-cache/index.html) — 同步记录到读者缓存，作者离线仍可读取
+- [`peer-user/`](showcase/cases/peer-user/index.html) — 一个身份连接多条 Relay，服务共享 `PeerUser`
+- [`peer-store-share/`](showcase/cases/peer-store-share/index.html) — A 离线后 B 把 A 的缓存签名记录转发给 C
 
 ### 虚拟文件系统(`nos/fs/`)
 - 基于 **OPFS** 的沙箱化文件系统(`navigator.storage.getDirectory()`)

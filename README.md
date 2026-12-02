@@ -66,7 +66,8 @@ nos-tool/             # Built-in tools, usable by any NoneOS Core system
 sw/                   # Service Worker (fetch interception, routing, caching)
 server/relay/         # Rust WebSocket relay (auth, mailbox, services)
 tests/                # Browser-based test suites (.sb.html)
-cases/                # User-facing interactive walkthroughs
+showcase/cases/                # User-facing interactive walkthroughs
+showcase/api/                  # API structure and per-API docs
 scripts/              # Build, signing, packing utilities
 .agents/skills/       # AI agent skill definitions
 ```
@@ -75,15 +76,17 @@ scripts/              # Build, signing, packing utilities
 
 ## Features
 
-### Interactive Cases (`cases/`)
-- [`fs-browser-open/`](cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
-- [`user-profile/`](cases/user-profile/index.html) — load a named identity and update its signed public card (`identity.card`)
-- [`peer-store/`](cases/peer-store/index.html) — publish to a local Store, find the author userId, then pull that author's signed posts
-- [`peer-store-page/`](cases/peer-store-page/index.html) — paginate with `queryPage()` and `nextCursor`
-- [`peer-store-delete/`](cases/peer-store-delete/index.html) — tombstone deletes with `includeDeleted`
-- [`peer-store-cache/`](cases/peer-store-cache/index.html) — sync signed records to a reader cache and read while the author is offline
-- [`peer-user/`](cases/peer-user/index.html) — one identity across multiple Relays with a shared `PeerUser`
-- [`peer-store-share/`](cases/peer-store-share/index.html) — B serves A's cached signed records to C after A goes offline
+### Interactive Cases (`showcase/cases/`)
+
+API structure and per-API docs: [`showcase/api/index.html`](showcase/api/index.html).
+- [`fs-browser-open/`](showcase/cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
+- [`user-profile/`](showcase/cases/user-profile/index.html) — load a named user and update its signed public card (`user.card`)
+- [`peer-store/`](showcase/cases/peer-store/index.html) — publish to a local Store, find the author userId, then pull that author's signed posts
+- [`peer-store-page/`](showcase/cases/peer-store-page/index.html) — paginate with `queryPage()` and `nextCursor`
+- [`peer-store-delete/`](showcase/cases/peer-store-delete/index.html) — tombstone deletes with `includeDeleted`
+- [`peer-store-cache/`](showcase/cases/peer-store-cache/index.html) — sync signed records to a reader cache and read while the author is offline
+- [`peer-user/`](showcase/cases/peer-user/index.html) — one identity across multiple Relays with a shared `PeerUser`
+- [`peer-store-share/`](showcase/cases/peer-store-share/index.html) — B serves A's cached signed records to C after A goes offline
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)

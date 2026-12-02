@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>案例 03.1 · Store 分页与 cursor | NoneOS Core</title>
-    <link rel="stylesheet" href="/cases/shared/case.css" />
+    <title>案例 04 · 一个身份，多条 Relay | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
     <script type="module">
       import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
       globalThis.$ = $;
@@ -12,30 +12,41 @@
     <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
     <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
     <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+    <style>
+      .store-posts { display: grid; gap: 10px; }
+      .store-post {
+        padding: 12px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 12px;
+        background: var(--md-sys-color-surface-container-low);
+      }
+      .store-post h3 { margin: 0 0 6px; font-size: 0.84rem; }
+      .store-post p { margin: 0; font-size: 0.76rem; line-height: 1.6; color: var(--md-sys-color-on-surface-variant); }
+      .store-post-meta { margin-top: 8px; font-size: 0.66rem; color: var(--md-sys-color-primary); }
+    </style>
   </head>
   <body>
     <div class="case-page">
       <header class="case-topbar">
         <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
         <div class="case-topbar-meta">
-          <span>Case 03.1 / 08</span>
+          <span>Case 04 / 08</span>
           <nos-version auto-install class="case-install"></nos-version>
         </div>
       </header>
 
       <section class="case-hero">
-        <div class="case-eyebrow">Store pagination</div>
-        <h1>用 cursor 稳定翻页</h1>
+        <div class="case-eyebrow">Peer user</div>
+        <h1>一个身份，多条 Relay</h1>
         <p>
-          作者发布多篇文章，读者用 <code>store.queryPage()</code>
-          按 <code>updatedAt + id</code> 稳定排序，并通过 <code>nextCursor</code>
-          继续读取下一页。
+          <code>PeerUser</code> 跟着身份走。<code>PeerNode</code> 只是一条连接；
+          同一个身份可以同时连接多个 Relay，服务只需打开一次。
         </p>
         <div class="case-tags">
-          <span class="case-tag">Store</span>
-          <span class="case-tag">queryPage</span>
-          <span class="case-tag">cursor</span>
-          <span class="case-tag">多作者归并</span>
+          <span class="case-tag">PeerUser</span>
+          <span class="case-tag">multi-relay</span>
+          <span class="case-tag">service</span>
+          <span class="case-tag">failover</span>
         </div>
       </section>
 
@@ -63,9 +74,17 @@
           <article class="case-step is-active" data-step="0">
             <div class="case-panel">
               <div class="case-step-kicker">Step 01</div>
-              <h2>加载作者和读者</h2>
+              <h2>连接两个 Relay</h2>
               <div class="case-copy">
-                <p>连接两个账号，为后面的 Store 分页准备节点。</p>
+                <p>
+                  A、B 各有一个 <code>PeerUser</code>，分别连接
+                  <code>ws://localhost:8081</code> 和
+                  <code>ws://localhost:8082</code>。
+                </p>
+                <div class="case-callout">
+                  需要先启动两个 Relay：<code>npm run relay</code> 和
+                  <code>npm run relay -- --port 8082</code>。
+                </div>
               </div>
               <div class="case-actions">
                 <st-button variant="outlined" class="case-run">重新连接</st-button>
@@ -77,11 +96,11 @@
           <article class="case-step" data-step="1">
             <div class="case-panel">
               <div class="case-step-kicker">Step 02</div>
-              <h2>作者发布 5 篇文章</h2>
+              <h2>作者打开一次服务，声明到两条连接</h2>
               <div class="case-copy">
                 <p>
-                  每篇文章有独立 id，按 <code>updatedAt DESC, id DESC</code>
-                  排序。测试时用 <code>limit: 2</code> 分成多页。
+                  <code>blogB</code> 挂在 <code>userB</code> 上，不挂在某条
+                  <code>PeerNode</code> 上。<code>serve()</code> 会向两个 Relay 同时声明。
                 </p>
               </div>
               <div class="case-actions">
@@ -94,11 +113,11 @@
           <article class="case-step" data-step="2">
             <div class="case-panel">
               <div class="case-step-kicker">Step 03</div>
-              <h2>读者 find 作者 userId</h2>
+              <h2>读者从任意 Relay 发现作者</h2>
               <div class="case-copy">
                 <p>
-                  读者通过 <code>find()</code> 拿到作者 userId，作为下一页查询的
-                  <code>from</code>。
+                  <code>userA.services.find()</code> 会合并两条 Relay 的服务发现结果，
+                  按 userId 去重，再返回同一个作者。
                 </p>
               </div>
               <div class="case-actions">
@@ -111,15 +130,15 @@
           <article class="case-step" data-step="3">
             <div class="case-panel">
               <div class="case-step-kicker">Step 04</div>
-              <h2>用 nextCursor 翻页</h2>
+              <h2>同一服务，两条 Relay 都可用</h2>
               <div class="case-copy">
                 <p>
-                  每次请求携带上一页的 <code>nextCursor</code>；
-                  <code>queryPage()</code> 返回当前页和新的 cursor。
+                  <code>blogB</code> 已经声明到两条 Relay。A 再次查询时不需要重建服务，
+                  也不需要关心这次走的是哪条连接。
                 </p>
               </div>
               <div class="case-actions">
-                <st-button variant="outlined" class="case-run">重新翻页</st-button>
+                <st-button variant="outlined" class="case-run">重新拉取</st-button>
                 <span class="spacer"></span>
               </div>
             </div>
@@ -134,11 +153,11 @@
         <aside class="case-side">
           <section class="case-side-card">
             <div class="case-side-head">
-              分页结果
+              运行状态
               <span id="case-status" class="case-status">等待运行</span>
             </div>
             <div class="case-result" id="case-result">
-              <div class="case-result-empty">第 4 步后显示三页结果。</div>
+              <div class="case-result-empty">连接两条 Relay 后显示运行时状态。</div>
             </div>
           </section>
         </aside>
@@ -147,15 +166,15 @@
 
     <script type="module">
       import { PeerUser } from "/nos/peer/index.js";
-      import { createCaseWizard, createCodeHistory, setStatus } from "/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
 
-      const RELAY_URL = "ws://localhost:8081";
-      const SERVICE_ID = "noneos-case-blog-page";
-      const samplePosts = Array.from({ length: 5 }, (_, index) => ({
-        id: `post-${index + 1}`,
-        title: `第 ${index + 1} 篇`,
-        body: `分页示例文章 ${index + 1}`,
-      }));
+      const RELAY_A = "ws://localhost:8081";
+      const RELAY_B = "ws://localhost:8082";
+      const SERVICE_ID = "noneos-case-blog-runtime";
+      const samplePosts = [
+        { id: "runtime-post-1", title: "服务跟着身份走", body: "一个 user，多条连接。" },
+        { id: "runtime-post-2", title: "同一份服务数据", body: "不依赖某一条 Relay 连接。" },
+      ];
 
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");
@@ -173,11 +192,11 @@
           .replaceAll(">", "&gt;")
           .replaceAll('"', "&quot;");
 
-      async function closeNodes() {
+      async function closeRuntimes() {
         authors = [];
-        for (const node of [userA, userB]) {
+        for (const runtime of [userA, userB]) {
           try {
-            await node?.close();
+            await runtime?.close();
           } catch {
             // ignore
           }
@@ -189,22 +208,30 @@
       }
 
       async function connect() {
-        await closeNodes();
+        await closeRuntimes();
         userA = await PeerUser.ensure();
-        userB = await PeerUser.ensure("page-author");
-        await userA.updateCard({ name: "读者 A", bio: "翻页测试" });
-        await userB.updateCard({ name: "作者 B", bio: "发布多篇文章" });
+        userB = await PeerUser.ensure("runtime-author");
+        await userA.updateCard({ name: "读者 A", bio: "多 Relay 读者" });
+        await userB.updateCard({ name: "作者 B", bio: "多 Relay 作者" });
 
         try {
           await Promise.all([
-            userA.connect(RELAY_URL),
-            userB.connect(RELAY_URL),
+            userA.connect(RELAY_A),
+            userA.connect(RELAY_B),
+            userB.connect(RELAY_A),
+            userB.connect(RELAY_B),
           ]);
         } catch (error) {
-          await closeNodes();
+          await closeRuntimes();
           throw error;
         }
         setStatus(status, "已连接", "ok");
+        result.html = `
+          <div class="case-log" style="margin: 0">
+            <div><strong>userA 连接数</strong> ${userA.nodes.length}</div>
+            <div><strong>userB 连接数</strong> ${userB.nodes.length}</div>
+            <div><strong>作者 userId</strong> ${userB.id}</div>
+          </div>`;
       }
 
       async function publish() {
@@ -218,71 +245,67 @@
             { id: post.id },
           );
         }
-        setStatus(status, "已发布 5 篇", "ok");
+        setStatus(status, "已发布并声明", "ok");
         result.html = `
           <div class="case-log" style="margin: 0">
-            <div><strong>作者记录</strong> ${samplePosts.length}</div>
-            <div><strong>排序</strong> updatedAt DESC, id DESC</div>
+            <div><strong>blogB 绑定</strong> userB</div>
+            <div><strong>serve 连接数</strong> ${userB.nodes.length}</div>
+            <div><strong>文章</strong> ${samplePosts.length}</div>
           </div>`;
       }
 
-      async function findAuthors() {
+      async function discover() {
         if (!userA) throw new Error("请先完成连接");
         blogA = await userA.store.open(SERVICE_ID);
         authors = await blogA.find();
         if (authors.length === 0) throw new Error("没有找到作者");
-        setStatus(status, "已找到作者", "ok");
+
+        setStatus(status, "已发现作者", "ok");
         result.html = `
           <div class="case-log" style="margin: 0">
+            <div><strong>userA 连接数</strong> ${userA.nodes.length}</div>
             <div><strong>发现作者</strong> ${authors.length}</div>
-            <div><strong>userIds</strong></div>
-            <pre class="case-response" style="max-height: none">${escapeHtml(JSON.stringify(authors.map((a) => a.id), null, 2))}</pre>
+            <div><strong>作者 userId</strong> ${authors[0].id}</div>
           </div>`;
       }
 
-      async function paginate() {
-        if (!blogA || authors.length === 0) throw new Error("请先找到作者");
-        const from = authors.map((author) => author.id);
-        const page1 = await blogA.store.queryPage({
-          from,
-          collection: "posts",
-          limit: 2,
-        });
-        const page2 = await blogA.store.queryPage({
-          from,
-          collection: "posts",
-          limit: 2,
-          cursor: page1.nextCursor,
-        });
-        const page3 = await blogA.store.queryPage({
-          from,
-          collection: "posts",
-          limit: 2,
-          cursor: page2.nextCursor,
-        });
+      async function failover() {
+        if (!userA || !userB || authors.length === 0) {
+          throw new Error("请先发现作者");
+        }
+        authors = await blogA.find();
+        if (authors.length === 0) throw new Error("重新查找后没有找到作者");
 
-        const summarize = (page) => ({
-          ids: page.records.map((record) => record.id),
-          nextCursor: page.nextCursor,
+        const page = await blogA.store.queryPage({
+          from: authors,
+          collection: "posts",
+          limit: 20,
         });
-
-        setStatus(status, "翻页完成", "ok");
+        setStatus(status, "已重新拉取", "ok");
         result.html = `
-          <div class="case-log" style="margin: 0">
-            <div><strong>Page 1</strong></div>
-            <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page1), null, 2))}</pre>
-            <div><strong>Page 2</strong></div>
-            <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page2), null, 2))}</pre>
-            <div><strong>Page 3</strong></div>
-            <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page3), null, 2))}</pre>
+          <div class="case-log" style="margin: 0; margin-bottom: 10px">
+            <div><strong>userB 连接</strong> ${userB.nodes.filter((node) => node.state === "open").length}</div>
+            <div><strong>重新发现作者</strong> ${authors.length}</div>
+            <div><strong>记录</strong> ${page.records.length}</div>
+          </div>
+          <div class="store-posts">
+            ${page.records
+              .map(
+                (record) => `
+                  <article class="store-post">
+                    <h3>${escapeHtml(record.payload?.title || record.id)}</h3>
+                    <p>${escapeHtml(record.payload?.body || "")}</p>
+                  </article>`,
+              )
+              .join("")}
           </div>`;
       }
 
       const steps = [
-        { title: "加载作者和读者", description: "两个 PeerUser" },
-        { title: "发布 5 篇文章", description: "store.put" },
-        { title: "find 作者", description: "拿到 userIds" },
-        { title: "queryPage 翻页", description: "cursor + nextCursor" },
+        { title: "连接两个 Relay", description: "PeerUser" },
+        { title: "发布并 serve", description: "一次服务，多条连接" },
+        { title: "跨 Relay 发现", description: "find 去重" },
+        { title: "再次拉取", description: "同一服务，多条连接" },
       ];
 
       const wizard = createCaseWizard({
@@ -297,88 +320,51 @@
           try {
             if (index === 0) {
               if (wizard.current === index) setStatus(status, "连接中", "busy");
-              codeHistory.set(index, "连接作者和读者", `import { PeerUser } from "/nos/peer/index.js";
+              codeHistory.set(index, "连接两个 Relay", `const userA = await PeerUser.ensure();
+const userB = await PeerUser.ensure("runtime-author");
 
-const RELAY_URL = "ws://localhost:8081";
-const SERVICE_ID = "noneos-case-blog-page";
-
-const userA = await PeerUser.ensure();
-const userB = await PeerUser.ensure("page-author");
-
-await userA.connect(RELAY_URL);
-await userB.connect(RELAY_URL);`);
+await Promise.all([
+  userA.connect("ws://localhost:8081"),
+  userA.connect("ws://localhost:8082"),
+  userB.connect("ws://localhost:8081"),
+  userB.connect("ws://localhost:8082"),
+]);`);
               await connect();
               return;
             }
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
-              codeHistory.set(index, "作者发布", `const blogB = await userB.store.open(SERVICE_ID);
+              codeHistory.set(index, "发布并 serve", `// 服务跟着 user/identity，不跟某条 PeerNode
+const blogB = await userB.store.open("noneos-case-blog-runtime");
 await blogB.serve();
 
 const posts = blogB.store.collection("posts");
-
-for (const post of samplePosts) {
-  await posts.put(
-    { title: post.title, body: post.body },
-    { id: post.id },
-  );
-}`);
+await posts.put({ title: "服务跟着身份走", body: "……" });`);
               await publish();
               return;
             }
             if (index === 2) {
-              if (wizard.current === index) setStatus(status, "查找作者", "busy");
-              codeHistory.set(index, "find 作者", `const blogA = await userA.store.open(SERVICE_ID);
+              if (wizard.current === index) setStatus(status, "发现中", "busy");
+              codeHistory.set(index, "跨 Relay 发现", `const blogA = await userA.store.open("noneos-case-blog-runtime");
 const authors = await blogA.find();
-const from = authors.map((author) => author.id);
 
-console.log(from);
-// [
-//   "8f2c91a4e67b...",
-//   "1ac0ad0131f8..."
-// ]`);
-              await findAuthors();
+console.log(authors.map((author) => author.id));`);
+              await discover();
               return;
             }
-            if (wizard.current === index) setStatus(status, "翻页中", "busy");
-            codeHistory.set(index, "cursor 翻页", `const page1 = await blogA.store.queryPage({
-  from,
+            if (wizard.current === index) setStatus(status, "拉取中", "busy");
+            codeHistory.set(index, "再次拉取", `// 同一个 blogA，不需要重建
+const authors = await blogA.find();
+
+const page = await blogA.store.queryPage({
+  from: authors,
   collection: "posts",
-  limit: 2,
+  limit: 20,
 });
 
-const page2 = await blogA.store.queryPage({
-  from,
-  collection: "posts",
-  limit: 2,
-  cursor: page1.nextCursor,
-});
-
-const page3 = await blogA.store.queryPage({
-  from,
-  collection: "posts",
-  limit: 2,
-  cursor: page2.nextCursor,
-});
-
-console.log(page1.records.map((r) => r.id));
-// ["post-5", "post-4"]
-
-console.log(page1.nextCursor);
-// {
-//   "updatedAt": "2026-11-29T05:47:07.349Z",
-//   "id": "post-4"
-// }
-
-console.log(page2.records.map((r) => r.id));
-// ["post-3", "post-2"]
-
-console.log(page3.records.map((r) => r.id));
-// ["post-1"]
-
-console.log(page3.nextCursor);
-// null`);
-            await paginate();
+console.log(page.records.length);
+// 2`);
+            await failover();
           } catch (error) {
             setStatus(status, "运行失败", "err");
             result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
