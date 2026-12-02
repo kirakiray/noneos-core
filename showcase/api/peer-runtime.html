@@ -59,7 +59,17 @@ runtime.id;
 runtime.nodes;
 runtime.state;
 runtime.services;
+runtime.relayStats; // 各连接 RTT / 失败率
+await runtime.probeNow(); // 立即探测
 ```
+
+默认每 15 秒做一次轻量 RTT 探测。延迟使用 EWMA 平滑，评分约为：
+
+```text
+rtt * (1 + failureRate * 4)
+```
+
+`peer()` 会优先选择评分更好的连接。
 
 ## 关闭
 

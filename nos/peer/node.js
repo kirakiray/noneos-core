@@ -206,6 +206,26 @@ export class PeerNode {
     return Array.isArray(userIds) ? userIds : [];
   }
 
+  /** 测量到当前 Relay 的一次轻量 RTT，用于 PeerRuntime 路径评分。 */
+  async probe({ timeout = 2000 } = {}) {
+    if (this.#state !== "open") {
+      throw new Error("PeerNode is not connected");
+    }
+    const started = Date.now();
+    let timer;
+    try {
+      await Promise.race([
+        this.lookupService("__noneos_probe__"),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("probe timeout")), timeout);
+        }),
+      ]);
+      return Date.now() - started;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async close(reason = "closed") {
     if (this.#state === "closed") return;
     this.#setState("closed", reason);

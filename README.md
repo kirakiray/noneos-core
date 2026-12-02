@@ -76,6 +76,10 @@ scripts/              # Build, signing, packing utilities
 
 ## Features
 
+### Architecture
+
+[Peer network and data flow](showcase/articles/peer-network.html) — how PeerUser, Relay, PeerSession and RTC fit together.
+
 ### Interactive Cases (`showcase/cases/`)
 
 API structure and per-API docs: [`showcase/api/index.html`](showcase/api/index.html).

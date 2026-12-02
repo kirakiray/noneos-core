@@ -53,6 +53,7 @@ class FakeHub {
   }
 
   async lookupService(appId) {
+    if (this.probeDelay) await new Promise((resolve) => setTimeout(resolve, this.probeDelay));
     return this.directory.get(appId) || [];
   }
 
@@ -114,4 +115,23 @@ test("PeerRuntime reroutes a peer to a surviving connection", async () => {
 
   assert.notEqual(after, before);
   assert.equal(after.state, "idle");
+});
+
+test("PeerRuntime records RTT scores for each relay", async () => {
+  const runtime = await newRuntime();
+  const hubA = new FakeHub();
+  const hubB = new FakeHub();
+  hubA.probeDelay = 35;
+  hubB.probeDelay = 2;
+  await runtime.connect({ relay: "ws://relay-a.test", hub: hubA });
+  await runtime.connect({ relay: "ws://relay-b.test", hub: hubB });
+
+  await runtime.probeNow();
+  const stats = runtime.relayStats;
+  const a = stats.find((item) => item.node === runtime.nodes[0]);
+  const b = stats.find((item) => item.node === runtime.nodes[1]);
+
+  assert.ok(a.rtt > b.rtt);
+  assert.ok(b.failureRate === 0);
+  assert.ok(b.rtt > 0);
 });

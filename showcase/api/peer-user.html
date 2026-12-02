@@ -95,6 +95,18 @@ PeerUser
 - `blog.close()` 只关闭该服务监听，不断开用户连接
 - `user.close()` 才关闭所有连接
 
+## Relay 评分
+
+```js
+await user.probeNow();
+
+for (const item of user.relayStats) {
+  console.log(item.rtt, item.failureRate, item.node.state);
+}
+```
+
+Relay 会定期做轻量 RTT 探测；`peer()` 会优先选择评分更好的连接。当前评分基于 Relay 查询 RTT 的 EWMA 和失败率，不代表 RTC 的实际往返延迟。
+
 ## 消息
 
 ```js

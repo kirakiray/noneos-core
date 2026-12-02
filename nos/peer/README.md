@@ -73,6 +73,8 @@ await blog.collection("posts").put(payload, { id });
 - `user.store.open(appId)` 每个 appId 只创建一个 `PeerService`
 - `user.services.find()` 合并多条 Relay 并去重
 - `user.connect()` 可以连接多条 Relay
+- Relay 会定期做轻量 RTT 探测；`user.relayStats` 查看延迟/失败率，`user.probeNow()` 立即探测
+- `peer()` 在多个连接间优先选择评分更好的路径；评分是 Relay RTT 的 EWMA，不是 RTC 往返延迟
 - 多个 `appId` 的 `user.store.open(appId)` 只创建应用服务，不会各建连接；底层共用同一个 `PeerNode` / `PeerSession`，消息按 appId 分流
 - `blog.close()` 只关闭该 appId 的服务监听；`user.close()` 才关闭所有连接
 

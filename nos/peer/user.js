@@ -89,6 +89,14 @@ export class PeerUser {
     return this.#runtime.connect(options);
   }
 
+  get relayStats() {
+    return this.#runtime.relayStats;
+  }
+
+  probeNow() {
+    return this.#runtime.probeNow();
+  }
+
   peer(peerId) {
     return this.#runtime.peer(peerId);
   }

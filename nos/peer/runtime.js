@@ -27,15 +27,19 @@ export class PeerRuntime {
   #emitter = new Emitter();
   #directory;
   #nextConnection = 1;
+  #probeInterval;
+  #probeTimer;
+  #stats = new Map();
 
-  constructor(identity) {
+  constructor(identity, { probeInterval = 15000 } = {}) {
     if (!identity) throw new TypeError("PeerRuntime requires an identity");
     this.#identity = identity;
     this.#account = normalizeAccount(identity.account ?? DEFAULT_ACCOUNT);
+    this.#probeInterval = probeInterval;
   }
 
-  static async create(identity) {
-    return new PeerRuntime(await resolveIdentity(identity));
+  static async create(identity, options = {}) {
+    return new PeerRuntime(await resolveIdentity(identity), options);
   }
 
   get id() {
@@ -89,6 +93,8 @@ export class PeerRuntime {
     });
     this.#attach(node);
     this.#nodes.push(node);
+    this.#probeNode(node);
+    this.#startProbeLoop();
     return node;
   }
 
@@ -100,8 +106,10 @@ export class PeerRuntime {
   }
 
   peer(peerId) {
-    const nodes = this.#nodes.filter((node) => node.state === "open");
-    const existing = this.#nodes
+    const nodes = this.#nodes
+      .filter((node) => node.state === "open")
+      .sort((a, b) => this.#score(a) - this.#score(b));
+    const existing = nodes
       .flatMap((node) => node.peers)
       .filter((peer) => peer.id === peerId);
     const open = existing.find((peer) => peer.state === "open");
@@ -114,6 +122,18 @@ export class PeerRuntime {
     if (node) return node.peer(peerId);
     if (nodes[0]) return nodes[0].peer(peerId);
     throw new Error("PeerRuntime has no open connection");
+  }
+
+  get relayStats() {
+    return this.#nodes.map((node) => ({
+      node,
+      ...(this.#stats.get(node) || {}),
+    }));
+  }
+
+  async probeNow() {
+    await Promise.allSettled(this.#nodes.map((node) => this.#probeNode(node)));
+    return this.relayStats;
   }
 
   async registerServices(appIds) {
@@ -157,8 +177,57 @@ export class PeerRuntime {
   }
 
   async close(reason = "closed") {
+    clearInterval(this.#probeTimer);
+    this.#probeTimer = null;
     await Promise.all(this.#nodes.map((node) => node.close(reason)));
     this.#nodes = [];
+  }
+
+  #score(node) {
+    const stats = this.#stats.get(node);
+    if (!stats || stats.samples === 0) return Number.POSITIVE_INFINITY;
+    return stats.rtt * (1 + stats.failureRate * 4);
+  }
+
+  async #probeNode(node) {
+    const previous = this.#stats.get(node) || {
+      rtt: 0,
+      samples: 0,
+      failures: 0,
+      attempts: 0,
+      failureRate: 0,
+    };
+    const attempts = previous.attempts + 1;
+    try {
+      const measured = await node.probe();
+      const rtt = previous.samples === 0
+        ? measured
+        : previous.rtt * 0.7 + measured * 0.3;
+      this.#stats.set(node, {
+        rtt,
+        samples: previous.samples + 1,
+        failures: previous.failures,
+        attempts,
+        failureRate: previous.failures / attempts,
+      });
+    } catch {
+      this.#stats.set(node, {
+        ...previous,
+        attempts,
+        failures: previous.failures + 1,
+        failureRate: (previous.failures + 1) / attempts,
+      });
+    }
+  }
+
+  #startProbeLoop() {
+    if (this.#probeTimer || !this.#probeInterval || typeof window === "undefined") {
+      return;
+    }
+    this.#probeTimer = setInterval(() => {
+      this.probeNow();
+    }, this.#probeInterval);
+    this.#probeTimer.unref?.();
   }
 
   #openNodes() {

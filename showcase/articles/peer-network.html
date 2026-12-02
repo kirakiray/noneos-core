@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Peer 网络连接与数据流 | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <style>
+      .article-page { width: min(900px, calc(100% - 32px)); margin: 0 auto; padding: 26px 0 72px; }
+      .article-hero { padding: 26px 0 22px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+      .article-eyebrow { color: var(--md-sys-color-primary); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+      .article-hero h1 { margin: 8px 0 10px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -0.03em; }
+      .article-hero p { margin: 0; color: var(--md-sys-color-on-surface-variant); line-height: 1.8; font-size: 0.9rem; }
+      .article-body { max-width: 760px; padding: 12px 0; }
+      .article-body st-markdown {
+        display: block;
+        font-size: 0.9rem;
+        line-height: 1.8;
+        --st-markdown-heading-gap: 2.4em;
+        --st-markdown-heading-bottom: 0.7em;
+        --st-markdown-line-height: 1.8;
+      }
+      .article-body st-markdown h2 { margin-top: 2.2rem; padding-top: 1rem; border-top: 1px solid var(--md-sys-color-outline-variant); font-size: 1.25rem; }
+      .article-body st-markdown pre { overflow: auto; padding: 14px; border-radius: 12px; border: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-lowest); }
+    </style>
+  </head>
+  <body>
+    <main class="article-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/showcase/api/index.html">API 文档</a>
+        <span class="spread">Architecture / Peer</span>
+      </header>
+      <section class="article-hero">
+        <div class="article-eyebrow">Architecture note</div>
+        <h1>Peer 网络连接与数据流</h1>
+        <p>从 PeerUser、PeerNode、WebSocket、RTC，到 Store、缓存和各种“为什么”的完整解释。</p>
+      </section>
+      <article class="article-body">
+        <st-markdown>
+# 先看整体
+
+```text
+PeerUser
+├─ identity: PeerIdentity
+├─ store: UserStore
+│    └─ open(appId) → PeerService
+└─ runtime: PeerRuntime
+     ├─ PeerNode(relay1)
+     ├─ PeerNode(relay2)
+     └─ services: PeerDirectory
+```
+
+- `PeerIdentity`：密钥、账号、userId、卡片
+- `PeerUser`：用户聚合根，业务入口
+- `PeerRuntime`：身份级多连接
+- `PeerNode`：一条 Relay 连接
+- `PeerService`：一个 appId 的应用服务句柄
+
+## 本文回答
+
+1. 用户之间怎么连上？
+2. 消息为什么能发？
+3. RTC 什么时候建立？
+4. RTC 信令走哪里？
+5. 一个用户连两个 Relay 会怎样？
+6. 多个 appId 会各建连接吗？
+7. Store、缓存和转发是什么关系？
+8. 签名和授权是一回事吗？
+9. 纯浏览器能不用 Relay 吗？
+
+## 01 · 用户之间怎么连上
+
+不是 A 直接找到 B 的 IP，而是：
+
+```text
+A 连 Relay WS
+B 连 Relay WS
+A 通过 Relay 服务发现找到 B 的 userId
+A 发消息 → Relay 按 userId 转发给 B
+```
+
+第一版连接一定是 Relay WebSocket。
+
+## 02 · 消息为什么能发
+
+Relay 只负责路由，真正保证消息顺序、ACK、重传的是 `PeerSession`：
+
+```text
+PeerService
+  └─ Peer
+      └─ PeerSession
+          └─ Link
+```
+
+`PeerSession` 通过 seq / ACK / 重排，保证上层看到的是可靠消息流。
+
+## 03 · RTC 是什么时候建立的
+
+RTC 不是前置条件，而是渐进升级：
+
+```text
+t0  双方各自连上 Relay
+t1  A 第一次给 B 发消息，消息立刻走 WS
+t2  后台交换 SDP / ICE
+t3  RTC DataChannel 建立
+t4  后续消息自动切到 RTC
+```
+
+所以：
+
+- WS 连上后，业务已经能通信
+- 不需要等 RTC
+- RTC 失败就一直用 WS
+- 切换对业务无感
+
+## 04 · RTC 信令也走 WS
+
+RTC 之前没有“另一个通道”。offer / answer / ICE candidate 都通过 Relay 的 WS control 帧转发：
+
+```text
+A createOffer → WS → Relay → B
+B createAnswer → WS → Relay → A
+ICE candidate 同理
+```
+
+WebRTC 自己用 DTLS 生成数据加密密钥，不需要应用层交换 RTC key。
+
+## 05 · 一个用户连两个 Relay 会怎样
+
+```text
+PeerUser
+  ├─ PeerNode(relay1) → Hub1 → RtcLeader1
+  └─ PeerNode(relay2) → Hub2 → RtcLeader2
+```
+
+每条 Relay 连接都有自己的 Hub 和 RTC leader。
+
+所以 RTC 是**按连接路径**建立的：
+
+- 从 relay1 找到对方，就在 relay1 这条路径上做 RTC 信令
+- 不是“一个 RTC 同时服务两条 Relay”
+- 某条连接关闭后，Runtime 可以选择另一条连接上的 Peer
+- 目前不会自动共享同一条 RTC
+
+## 06 · 多个 appId 会各建连接吗
+
+不会。
+
+```js
+const blog = await user.store.open("noneos-blog");
+const chat = await user.store.open("noneos-chat");
+```
+
+这里只是打开两个应用服务句柄：
+
+- 两个 `PeerService`
+- 两个 `ServiceStore`
+- 消息按 appId 分流
+
+底层仍然是同一个 PeerUser / PeerNode / PeerSession。`open()` 本身不联网。
+
+## 07 · Store、缓存和转发
+
+Store 是作者本地数据：
+
+```text
+作者 put → 本地 nos/storage → 读者 query → 验签
+```
+
+缓存是读者本地副本：
+
+```text
+cache.sync → 本地缓存 → cache.queryPage
+```
+
+缓存可以显式分享：
+
+```text
+B cache.share(A 的记录)
+→ A 离线
+→ C 从 B 查询 A 的记录
+→ C 仍验证 A 的签名
+```
+
+所以去中心化的是**内容和传播**，发现和信令仍然依赖 Relay。
+
+## 08 · 签名和授权不是一回事
+
+签名证明：
+
+```text
+这条数据是谁写的
+内容有没有被改
+```
+
+它不自动证明：
+
+```text
+某个用户有没有权限做某个操作
+```
+
+如果要授权，需要另外的 grant：
+
+```text
+issuer → subject → appId → scopes → expiresAt → signature
+```
+
+执行方必须验证：
+
+- issuer 签名
+- subject 是否匹配
+- appId / scope
+- 是否过期、是否撤销
+
+## 09 · 纯浏览器能完全不用 Relay 吗
+
+不能自动发现陌生节点。
+
+浏览器没有 UDP、mDNS、局域网广播，也没有监听入站连接的能力。WebRTC 能直连，但建立前必须通过某种信令交换 SDP / ICE。
+
+可以做到：
+
+- 内容不经过 Relay
+- RTC 建立后数据直连
+- 换成其他公共信令层
+- 手动复制 SDP / 二维码配对
+
+不能做到：
+
+- 完全没有信令基础设施
+- 自动发现任意陌生节点
+
+一句话：
+
+> WS 负责“先连上、先能用”，RTC 负责“后面更快”，Relay 负责发现、信令和兜底。
+
+## 10 · 常见疑问
+
+### Q1 · `find()` 之后为什么 `peer.card` 是空的
+
+因为 `find()` 只返回 Peer，卡片通常要等 PeerSession 建立后交换。更明确的 API 应该是 `peer.ensureCard()`。
+
+### Q2 · 为什么 `blog.close()` 后还能聊天
+
+`blog.close()` 只关闭 blog 的 ServiceStore 监听，不断开用户连接。`user.close()` 才会关闭所有连接。
+
+### Q3 · 为什么同一个用户有两个 appId 却只有一条 WS
+
+因为 appId 是应用层命名空间，不是传输层连接。连接属于 PeerUser / PeerRuntime。
+        </st-markdown>
+      </article>
+    </main>
+  </body>
+</html>

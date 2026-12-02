@@ -54,7 +54,7 @@
         <aside class="case-rail">
           <div class="case-rail-head">
             <strong>演示步骤</strong>
-            <span id="case-counter">1 / 4</span>
+            <span id="case-counter">1 / 5</span>
           </div>
           <div class="case-progress"><i id="case-progress"></i></div>
           <ol class="case-steps" id="case-rail"></ol>
@@ -139,6 +139,23 @@
               </div>
               <div class="case-actions">
                 <st-button variant="outlined" class="case-run">重新拉取</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="4">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 05</div>
+              <h2>查看 Relay RTT 与失败率</h2>
+              <div class="case-copy">
+                <p>
+                  Runtime 会定期探测每条 Relay。评分由 RTT 的 EWMA 和失败率组成，
+                  <code>peer()</code> 会优先选择评分更好的连接。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新探测</st-button>
                 <span class="spacer"></span>
               </div>
             </div>
@@ -301,11 +318,24 @@
           </div>`;
       }
 
+      async function showScores() {
+        await Promise.all([userA?.probeNow(), userB?.probeNow()]);
+        const format = (user, label) => {
+          const rows = (user?.relayStats || [])
+            .map((item) => `<div><strong>${label}</strong> · ${item.node.state} · RTT ${Math.round(item.rtt || 0)}ms · 失败率 ${Math.round((item.failureRate || 0) * 100)}%</div>`)
+            .join("");
+          return rows;
+        };
+        setStatus(status, "探测完成", "ok");
+        result.html = `<div class="case-log" style="margin: 0">${format(userA, "A")}${format(userB, "B")}</div>`;
+      }
+
       const steps = [
         { title: "连接两个 Relay", description: "PeerUser" },
         { title: "发布并 serve", description: "一次服务，多条连接" },
         { title: "跨 Relay 发现", description: "find 去重" },
         { title: "再次拉取", description: "同一服务，多条连接" },
+        { title: "Relay 评分", description: "RTT + 失败率" },
       ];
 
       const wizard = createCaseWizard({
@@ -352,8 +382,9 @@ console.log(authors.map((author) => author.id));`);
               await discover();
               return;
             }
-            if (wizard.current === index) setStatus(status, "拉取中", "busy");
-            codeHistory.set(index, "再次拉取", `// 同一个 blogA，不需要重建
+            if (index === 3) {
+              if (wizard.current === index) setStatus(status, "拉取中", "busy");
+              codeHistory.set(index, "再次拉取", `// 同一个 blogA，不需要重建
 const authors = await blogA.find();
 
 const page = await blogA.store.queryPage({
@@ -364,7 +395,18 @@ const page = await blogA.store.queryPage({
 
 console.log(page.records.length);
 // 2`);
-            await failover();
+              await failover();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "探测中", "busy");
+            codeHistory.set(index, "Relay 评分", `await userA.probeNow();
+
+console.log(userA.relayStats.map((item) => ({
+  state: item.node.state,
+  rtt: Math.round(item.rtt),
+  failureRate: item.failureRate,
+})));`);
+            await showScores();
           } catch (error) {
             setStatus(status, "运行失败", "err");
             result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;

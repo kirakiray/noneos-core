@@ -76,6 +76,10 @@ scripts/              # 构建、签名、打包工具
 
 ## 特性
 
+### 架构说明
+
+[Peer 网络连接与数据流](showcase/articles/peer-network.html) —— PeerUser、Relay、PeerSession 和 RTC 的关系。
+
 ### 交互式案例(`showcase/cases/`)
 
 API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.html)。
