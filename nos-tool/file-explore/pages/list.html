@@ -2,525 +2,330 @@
   <l-m src="/nos-lib/n-icon/n-icon.html"></l-m>
   <l-m src="/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
   <l-m src="/gh/ofajs/senti-ui@latest/packages/button/icon-button.html"></l-m>
-  <l-m src="/gh/ofajs/senti-ui@latest/packages/list/list.html"></l-m>
   <style>
-    :host {
-      display: block;
-    }
-    .container {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      font-family:
-        -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu,
-        Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
-      max-width: 1200px;
-      margin: 0 auto;
-      color: var(--md-sys-color-on-surface);
-      background-color: var(--md-sys-color-surface);
-    }
-
-    .header {
-      padding: 16px 24px;
-      border-bottom: 1px solid var(--md-sys-color-outline-variant);
-      background-color: var(--md-sys-color-surface-container-low);
-    }
-
-    .header-main {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .breadcrumb {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      font-size: 14px;
-      font-family: "Courier New", monospace;
-    }
-
-    .breadcrumb-item {
-      color: var(--md-sys-color-primary);
-      cursor: pointer;
-      padding: 4px 8px;
-      border-radius: 8px;
-      transition: background-color 0.15s ease;
-      white-space: nowrap;
-    }
-
-    .breadcrumb-item:hover {
-      background-color: var(--md-sys-color-primary-container);
-      color: var(--md-sys-color-on-primary-container);
-    }
-
-    .breadcrumb-separator {
-      color: var(--md-sys-color-on-surface-variant);
-      opacity: 0.6;
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 12px;
-    }
-
-    .list {
-      flex: 1;
-      overflow-y: auto;
-      min-height: 0;
-      padding: 12px 16px;
-    }
-
-    .list st-list {
-      max-width: 100%;
-    }
-
-    .item-size {
-      font-size: 12px;
-      color: var(--md-sys-color-on-surface-variant);
-      padding: 0 8px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .item-actions {
-      /* st-list-item 的内部 .native 按钮（z-index:2）整行覆盖，
-         suffix 里的操作按钮必须叠在它上面才能收到点击 */
-      position: relative;
-      z-index: 3;
-      display: flex;
-      align-items: center;
-      gap: 2px;
-    }
-
-    .empty {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      padding: 64px 0;
-      color: var(--md-sys-color-on-surface-variant);
-    }
-    .empty n-icon {
-      font-size: 48px;
-      opacity: 0.5;
-    }
-
-    /* 响应式设计 */
-    @media (max-width: 768px) {
-      .header {
-        padding: 12px 16px;
-      }
-
-      .header-main {
-        flex-wrap: wrap;
-      }
-
-      .breadcrumb {
-        font-size: 12px;
-      }
-
-      .list {
-        padding: 8px;
-      }
-    }
-
-    @media (max-width: 480px) {
-      .container {
-        max-width: 100%;
-      }
-
-      .header {
-        padding: 10px 12px;
-      }
-
-      .breadcrumb {
-        font-size: 11px;
-      }
-
-      .breadcrumb-item {
-        padding: 3px 6px;
-      }
+    :host { display: block; height: 100%; min-height: 0; color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface); font-family: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    .page { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
+    .content { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 8px 14px 60px; }
+    .table-head, .file-row { display: grid; grid-template-columns: minmax(180px, 1fr) 90px 100px 150px 34px; gap: 10px; align-items: center; }
+    .table-head { position: sticky; z-index: 2; top: 0; padding: 9px 10px; color: var(--md-sys-color-on-surface-variant); background: var(--md-sys-color-surface); font-size: 0.66rem; font-weight: 750; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+    .file-row { padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent); border-radius: 8px; cursor: default; user-select: none; }
+    .file-row:hover { background: var(--md-sys-color-surface-container-low); }
+    .name-cell { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 0.78rem; }
+    .name-cell n-icon { flex: none; font-size: 19px; color: var(--md-sys-color-primary); }
+    .name-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .meta-cell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--md-sys-color-on-surface-variant); font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+    .row-menu { opacity: 0; }
+    .file-row:hover .row-menu, .file-row:focus-within .row-menu { opacity: 1; }
+    .empty { display: grid; place-items: center; gap: 8px; padding: 80px 0; color: var(--md-sys-color-on-surface-variant); font-size: 0.8rem; text-align: center; }
+    .empty n-icon { font-size: 46px; opacity: 0.45; }
+    @media (max-width: 760px) {
+      .content { padding: 6px 8px 50px; }
+      .table-head, .file-row { grid-template-columns: minmax(150px, 1fr) 70px 34px; }
+      .col-type, .col-date { display: none; }
     }
   </style>
-  <div class="container">
-    <div class="header">
-      <div class="header-main">
-        <div class="breadcrumb">
-          <span class="breadcrumb-item" on:click="handleBreadcrumbClick('/')">
-            Root
-          </span>
-          <o-if :value="path !== '/' && breadcrumbItems.length > 0">
-            <o-fill :value="breadcrumbItems">
-              <div style="display: inline-flex; align-items: center">
-                <span class="breadcrumb-separator">/</span>
-                <span
-                  class="breadcrumb-item"
-                  on:click="$host.handleBreadcrumbClick($data.path)"
-                  >{{$data.name}}</span
-                >
-              </div>
-            </o-fill>
-          </o-if>
-          <st-icon-button
-            style="font-size: 13px; margin-left: auto"
-            title="复制当前路径"
-            on:click="handleCopyPath($event)"
-          >
-            <n-icon icon="mdi:content-copy"></n-icon>
-          </st-icon-button>
-        </div>
+
+  <div class="page" on:contextmenu="backgroundMenu($event)">
+    <div class="content">
+      <div class="table-head">
+        <span>名称</span><span class="col-type">类型</span><span>大小</span><span class="col-date">修改时间</span><span></span>
       </div>
-      <div class="header-actions">
-        <st-button variant="outlined" style="font-size: 13px" on:click="handleCreateDirectory($event)">
-          <n-icon icon="mdi:folder-plus-outline" slot="prefix"></n-icon>
-          新建目录
-        </st-button>
-        <st-button variant="outlined" style="font-size: 13px" on:click="shadow.$('#import-file').ele.click()">
-          <n-icon icon="mdi:file-upload-outline" slot="prefix"></n-icon>
-          导入文件
-        </st-button>
-        <st-button variant="outlined" style="font-size: 13px" on:click="shadow.$('#import-directory').ele.click()">
-          <n-icon icon="mdi:folder-upload-outline" slot="prefix"></n-icon>
-          导入目录
-        </st-button>
-        <input
-          type="file"
-          id="import-file"
-          style="display: none"
-          multiple
-          on:change="handleImportFile($event)"
-        />
-        <input
-          type="file"
-          id="import-directory"
-          style="display: none"
-          webkitdirectory
-          on:change="handleImportDirectory($event)"
-        />
-      </div>
-    </div>
-    <div class="list">
-      <o-if :value="list.length === 0">
+      <o-if :value="visibleList.length === 0">
         <div class="empty">
           <n-icon icon="mdi:folder-open-outline"></n-icon>
-          <div>此目录为空</div>
+          <div>{{searchTerm ? '没有匹配项' : '此目录为空'}}</div>
+          <div style="font-size:0.72rem">右键空白处可以新建文件或目录</div>
         </div>
       </o-if>
-      <st-list>
-        <o-fill :value="list" fill-key="name">
-          <st-list-item button on:click="$host.handleClick($data)">
-            <n-icon slot="prefix" :icon="$data.type === 'directory' ? 'mdi:folder' : 'mdi:file-outline'"></n-icon>
-            <span
-              :style.color="$data.type === 'directory' ? 'var(--md-sys-color-primary)' : ''"
-              >{{$data.name}}</span
-            >
-            <div slot="suffix" class="item-actions">
-              <o-if :value="$data.type === 'file'">
-                <span class="item-size">{{$data.size}}</span>
-              </o-if>
-              <st-icon-button
-                style="font-size: 13px"
-                title="下载"
-                on:click="$host.handleDownload($data, $event)"
-              >
-                <n-icon icon="mdi:download-outline"></n-icon>
-              </st-icon-button>
-              <st-icon-button
-                color="error"
-                style="font-size: 13px"
-                title="删除"
-                on:click="$host.handleDelete($data, $event)"
-              >
-                <n-icon icon="mdi:delete-outline"></n-icon>
-              </st-icon-button>
-            </div>
-          </st-list-item>
-        </o-fill>
-      </st-list>
+      <o-fill :value="visibleList" fill-key="path">
+        <div class="file-row" :style.background="$data.path === $host.selected ? 'var(--md-sys-color-primary-container)' : ''" on:click="$host.selectItem($data, $event)" on:dblclick="$host.openItem($data, $event)" on:contextmenu="$host.itemMenu($data, $event)">
+          <div class="name-cell">
+            <n-icon :icon="$data.type === 'directory' ? 'mdi:folder' : 'mdi:file-outline'"></n-icon>
+            <span class="name-text" :style.color="$data.type === 'directory' ? 'var(--md-sys-color-primary)' : ''">{{$data.name}}</span>
+          </div>
+          <span class="meta-cell col-type">{{$data.type === 'directory' ? '文件夹' : '文件'}}</span>
+          <span class="meta-cell">{{$data.size}}</span>
+          <span class="meta-cell col-date">{{$data.modified}}</span>
+          <span class="row-menu"><st-icon-button title="更多" on:click="$host.itemMenu($data, $event)"><n-icon icon="mdi:dots-vertical"></n-icon></st-icon-button></span>
+        </div>
+      </o-fill>
     </div>
   </div>
+  <input type="file" id="import-file" style="display: none" multiple on:change="importFile($event)" />
+  <input type="file" id="import-directory" style="display: none" webkitdirectory on:change="importDirectory($event)" />
+
   <script>
+    export const parent = "./layout.html";
+
     export default async ({ load, query }) => {
       const currentPath = query.path || "/";
       const { get } = await load("/nos/fs/main.js");
       const { download } = await load("/nos/fs/download.js");
-      const { default: prompt } = await load(
-        "/gh/ofajs/senti-ui@latest/packages/dialog/prompt.js",
-      );
-      const { default: confirm } = await load(
-        "/gh/ofajs/senti-ui@latest/packages/dialog/confirm.js",
-      );
-      const { default: toast } = await load(
-        "/gh/ofajs/senti-ui@latest/packages/snackbar/toast.js",
-      );
+      const { default: prompt } = await load("/gh/ofajs/senti-ui@latest/packages/dialog/prompt.js");
+      const { default: confirm } = await load("/gh/ofajs/senti-ui@latest/packages/dialog/confirm.js");
+      const { default: toast } = await load("/gh/ofajs/senti-ui@latest/packages/snackbar/toast.js");
+      const { default: contextMenu } = await load("/gh/ofajs/senti-ui@latest/packages/menu/context-menu.js");
+
+      const formatSize = (size) => {
+        if (size < 1024) return `${size} B`;
+        if (size < 1024 * 1024) return `${(size / 1024).toFixed(2)} KB`;
+        if (size < 1024 * 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+        return `${(size / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+      };
 
       return {
         data: {
           path: currentPath,
-          list: [],
-          breadcrumbItems: [],
+          allList: [],
+          visibleList: [],
+          selected: "",
+          searchTerm: "",
+          contextOpen: false,
         },
         proto: {
-          async handleDownload(item, event) {
-            event.stopPropagation();
-            const handle = await get(item.path);
-            await download(handle);
+          noop() {},
+          async getCurrentHandle(path = this.path) {
+            let current = await navigator.storage.getDirectory();
+            for (const name of path.split("/").filter(Boolean)) {
+              current = await current.getDirectoryHandle(name);
+            }
+            return current;
           },
-          async handleCopyPath() {
+          async loadFile() {
             try {
-              await navigator.clipboard.writeText(this.path);
-              toast({ message: "路径已复制", color: "success" });
-            } catch (err) {
-              toast({ message: "复制失败：" + (err.message || err), color: "error" });
+              const current = await this.getCurrentHandle();
+              const list = [];
+              for await (const entry of current.values()) {
+                const item = {
+                  name: entry.name,
+                  type: entry.kind === "directory" ? "directory" : "file",
+                  path: this.path === "/" ? `/${entry.name}` : `${this.path}/${entry.name}`,
+                  size: "",
+                  modified: "",
+                };
+                if (entry.kind === "file") {
+                  const file = await entry.getFile();
+                  item.size = formatSize(file.size);
+                  item.modified = new Date(file.lastModified).toLocaleString();
+                }
+                list.push(item);
+              }
+              list.sort((a, b) => a.type !== b.type ? (a.type === "directory" ? -1 : 1) : a.name.localeCompare(b.name));
+              this.allList = list;
+              this.selected = "";
+              this.applyFilter();
+            } catch (error) {
+              toast({ message: "读取目录失败：" + (error.message || error), color: "error" });
             }
           },
-          getSize(size) {
-            if (size < 1024) {
-              return `${size} B`;
-            } else if (size < 1024 * 1024) {
-              return `${(size / 1024).toFixed(2)} KB`;
-            } else if (size < 1024 * 1024 * 1024) {
-              return `${(size / (1024 * 1024)).toFixed(2)} MB`;
-            } else {
-              return `${(size / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-            }
+          applyFilter() {
+            const term = this.searchTerm.trim().toLowerCase();
+            this.visibleList = term ? this.allList.filter((item) => item.name.toLowerCase().includes(term)) : [...this.allList];
+            this.emitStatus();
           },
-          async handleCreateDirectory() {
-            const currentHandle = await this.getCurrentHandle();
-
-            const directoryName = await prompt({
-              title: "新建目录",
-              message: `在 ${currentPath === "/" ? "根目录" : currentPath} 下创建：`,
-              placeholder: "目录名",
+          search(event) {
+            this.searchTerm = event.target.value || "";
+            this.applyFilter();
+          },
+          emitStatus() {
+            this.emit("file-status", {
+              data: { count: this.visibleList.length, selected: Boolean(this.selected), path: this.path },
+              bubbles: true,
+              composed: true,
             });
+          },
 
-            if (!directoryName) {
-              return;
+          selectItem(item, event) {
+            event.stopPropagation();
+            if (this.contextOpen) return;
+            this.selected = item.path;
+            this.emitStatus();
+          },
+          async openItem(item, event) {
+            event?.stopPropagation();
+            if (this.contextOpen) return;
+            this.selected = item.path;
+            if (item.type === "directory") {
+              this.goto(`./list.html?path=${encodeURIComponent(item.path)}`);
+            } else if (/^\/_/.test(item.path)) {
+              window.open(item.path);
+            } else {
+              window.open(`/$${item.path.replace(/^\/?/, "")}`);
             }
-
-            try {
-              await currentHandle.getDirectoryHandle(directoryName, {
-                create: true,
-              });
-              toast({ message: `已创建目录 ${directoryName}`, color: "success" });
-            } catch (err) {
-              toast({
-                message: "创建失败：" + (err.message || err),
-                color: "error",
-              });
-              return;
-            }
-
+          },
+          reload() {
             this.loadFile();
           },
-
-          async handleImportFile(event) {
-            const files = event.target.files;
-
-            if (files.length === 0) {
-              return;
+          triggerImport() {
+            shadow.$("#import-file").ele.click();
+          },
+          async createFile() {
+            const name = await prompt({ title: "新建文件", message: `在 ${this.path} 下创建：`, placeholder: "文件名" });
+            if (!name) return;
+            try {
+              const current = await this.getCurrentHandle();
+              await current.getFileHandle(name, { create: true });
+              toast({ message: `已创建 ${name}`, color: "success" });
+              this.loadFile();
+            } catch (error) {
+              toast({ message: "创建失败：" + (error.message || error), color: "error" });
             }
-
-            const currentHandle = await this.getCurrentHandle();
-
+          },
+          async createDirectory() {
+            const name = await prompt({ title: "新建目录", message: `在 ${this.path} 下创建：`, placeholder: "目录名" });
+            if (!name) return;
+            try {
+              const current = await this.getCurrentHandle();
+              await current.getDirectoryHandle(name, { create: true });
+              toast({ message: `已创建 ${name}`, color: "success" });
+              this.loadFile();
+            } catch (error) {
+              toast({ message: "创建失败：" + (error.message || error), color: "error" });
+            }
+          },
+          async importFile(event) {
+            const files = [...event.target.files];
+            if (!files.length) return;
+            const current = await this.getCurrentHandle();
             for (const file of files) {
-              const handle = await currentHandle.getFileHandle(file.name, {
-                create: true,
-              });
-
+              const handle = await current.getFileHandle(file.name, { create: true });
               const writer = await handle.createWritable();
               await writer.write(file);
               await writer.close();
             }
-
-            toast({ message: `已导入 ${files.length} 个文件`, color: "success" });
             event.target.value = "";
+            toast({ message: `已导入 ${files.length} 个文件`, color: "success" });
             this.loadFile();
           },
-
-          async handleImportDirectory(event) {
-            const files = event.target.files;
-
-            if (files.length === 0) {
-              return;
-            }
-
-            const currentHandle = await this.getCurrentHandle();
-
-            // 创建一个映射来跟踪已创建的目录
-            const directoryHandles = new Map();
-
-            // 处理每个文件
+          async importDirectory(event) {
+            const files = [...event.target.files];
+            if (!files.length) return;
+            const current = await this.getCurrentHandle();
             for (const file of files) {
-              // 获取文件的相对路径
-              const relativePath = file.webkitRelativePath;
-              const pathParts = relativePath.split("/");
-              const fileName = pathParts.pop(); // 最后一个是文件名
-              const directoryPath = pathParts; // 剩余的是目录路径
-
-              // 创建必要的目录结构
-              let targetDirectoryHandle = currentHandle;
-              let currentPath = "";
-
-              for (const dirName of directoryPath) {
-                currentPath += "/" + dirName;
-                if (!directoryHandles.has(currentPath)) {
-                  const dirHandle =
-                    await targetDirectoryHandle.getDirectoryHandle(dirName, {
-                      create: true,
-                    });
-                  directoryHandles.set(currentPath, dirHandle);
-                  targetDirectoryHandle = dirHandle;
-                } else {
-                  targetDirectoryHandle = directoryHandles.get(currentPath);
-                }
-              }
-
-              // 在目标目录中创建文件
-              const fileHandle = await targetDirectoryHandle.getFileHandle(
-                fileName,
-                {
-                  create: true,
-                },
-              );
-
-              const writer = await fileHandle.createWritable();
+              const parts = file.webkitRelativePath.split("/");
+              const fileName = parts.pop();
+              let target = current;
+              for (const dir of parts) target = await target.getDirectoryHandle(dir, { create: true });
+              const handle = await target.getFileHandle(fileName, { create: true });
+              const writer = await handle.createWritable();
               await writer.write(file);
               await writer.close();
             }
-
-            toast({ message: `已导入 ${files.length} 个文件`, color: "success" });
             event.target.value = "";
+            toast({ message: `已导入 ${files.length} 个文件`, color: "success" });
             this.loadFile();
           },
-
-          async handleClick(data) {
-            if (data.type === "directory") {
-              this.goto(`./list.html?path=${data.path}`);
-            } else {
-              if (/^\/_/.test(data.path)) {
-                window.open(data.path);
-              } else {
-                window.open(`/$${data.path.replace("/", "")}`);
-              }
+          async rename(item) {
+            const name = await prompt({ title: "重命名", message: `重命名「${item.name}」：`, value: item.name });
+            if (!name || name === item.name) return;
+            try {
+              const handle = await get(item.path.replace(/^\//, ""));
+              await handle.moveTo(name);
+              toast({ message: `已重命名为 ${name}`, color: "success" });
+              this.loadFile();
+            } catch (error) {
+              toast({ message: "重命名失败：" + (error.message || error), color: "error" });
             }
           },
-          async handleDelete(data, event) {
-            event.stopPropagation();
-
-            const currentHandle = await this.getCurrentHandle();
-
-            if (data.type === "directory") {
-              const result = await confirm({
-                title: "删除目录",
-                message: `确定删除目录「${data.name}」及其全部内容吗？此操作不可恢复。`,
-                yes: "删除",
-                cancel: "取消",
-                color: "error",
-              });
-
-              if (!result) {
-                return;
-              }
-
-              await currentHandle.removeEntry(data.name, {
-                recursive: true,
-              });
-            } else {
-              const result = await confirm({
-                title: "删除文件",
-                message: `确定删除文件「${data.name}」吗？`,
-                yes: "删除",
-                cancel: "取消",
-                color: "error",
-              });
-
-              if (!result) {
-                return;
-              }
-
-              await currentHandle.removeEntry(data.name);
-            }
-
-            toast({ message: `已删除 ${data.name}`, color: "success" });
-            this.loadFile();
-          },
-          async handleBreadcrumbClick(path) {
-            this.goto(`./list.html?path=${path}`);
-          },
-          generateBreadcrumbItems(currentPath) {
-            if (currentPath === "/") {
-              this.breadcrumbItems = [];
-              return;
-            }
-
-            const paths = currentPath.split("/").filter((item) => item !== "");
-            this.breadcrumbItems = paths.map((path, index) => {
-              const fullPath = "/" + paths.slice(0, index + 1).join("/");
-              return {
-                name: path,
-                path: fullPath,
-              };
+          async deleteItem(item) {
+            const isDir = item.type === "directory";
+            const ok = await confirm({
+              title: isDir ? "删除目录" : "删除文件",
+              message: isDir ? `确定删除目录「${item.name}」及其全部内容吗？此操作不可恢复。` : `确定删除文件「${item.name}」吗？`,
+              yes: "删除",
+              cancel: "取消",
+              color: "error",
             });
-          },
-          async getCurrentHandle() {
-            const rootHandle = await navigator.storage.getDirectory();
-            let currentHandle = rootHandle;
-
-            if (currentPath !== "/") {
-              let paths = currentPath.split("/");
-              paths = paths.filter((item) => item !== "");
-              for (const path of paths) {
-                currentHandle = await currentHandle.getDirectoryHandle(path);
-              }
+            if (!ok) return;
+            try {
+              const current = await this.getCurrentHandle();
+              await current.removeEntry(item.name, { recursive: isDir });
+              toast({ message: `已删除 ${item.name}`, color: "success" });
+              this.loadFile();
+            } catch (error) {
+              toast({ message: "删除失败：" + (error.message || error), color: "error" });
             }
-
-            return currentHandle;
           },
-          async loadFile() {
-            const currentHandle = await this.getCurrentHandle();
-
-            const list = [];
-
-            for await (const entry of currentHandle.values()) {
-              const obj = {
-                name: entry.name,
-                type: entry.kind === "directory" ? "directory" : "file",
-                path:
-                  currentPath === "/"
-                    ? `/${entry.name}`
-                    : `${currentPath}/${entry.name}`,
-              };
-
-              if (entry.kind === "file") {
-                const file = await entry.getFile();
-                obj.size = this.getSize(file.size);
-              }
-
-              list.push(obj);
+          async deleteSelected() {
+            const item = this.allList.find((entry) => entry.path === this.selected);
+            if (item) await this.deleteItem(item);
+          },
+          async downloadItem(item) {
+            const handle = await get(item.path.replace(/^\//, ""));
+            await download(handle);
+          },
+          async copyPath(item) {
+            try {
+              await navigator.clipboard.writeText(item.path);
+              toast({ message: "路径已复制", color: "success" });
+            } catch (error) {
+              toast({ message: "复制失败：" + (error.message || error), color: "error" });
             }
+          },
+          async itemMenu(item, event) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.selected = item.path;
+            this.emitStatus();
+            this.contextOpen = true;
+            const items = [
+              { id: "open", label: "打开", prefix: "▸" },
+            ];
+            if (item.type === "file") {
+              items.push({ id: "download", label: "下载", prefix: "↓" });
+            }
+            items.push(
+              { id: "rename", label: "重命名", prefix: "✎" },
+              { id: "copy", label: "复制路径", prefix: "⧉" },
+              { separator: true },
+              { id: "delete", label: "删除", prefix: "×" },
+            );
+            const action = await contextMenu(event, items);
+            this.contextOpen = false;
+            if (action) await this.runMenuAction(action, item);
+          },
 
-            this.list = list;
+          async backgroundMenu(event) {
+            if (event.target.closest(".file-row")) return;
+            event.preventDefault();
+            this.contextOpen = true;
+            const action = await contextMenu(event, [
+              { id: "new-dir", label: "新建目录", prefix: "＋" },
+              { id: "new-file", label: "新建文件", prefix: "＋" },
+              { id: "refresh", label: "刷新", prefix: "↻" },
+            ]);
+            this.contextOpen = false;
+            if (action) await this.runMenuAction(action, null);
+          },
+
+          async runMenuAction(action, item) {
+            if (action === "open") return this.openItem(item);
+            if (action === "download") return this.downloadItem(item);
+            if (action === "rename") return this.rename(item);
+            if (action === "copy") return this.copyPath(item);
+            if (action === "delete") return this.deleteItem(item);
+            if (action === "new-dir") return this.createDirectory();
+            if (action === "new-file") return this.createFile();
+            if (action === "refresh") return this.reload();
+          },
+
+          onKeyDown(event) {
+            if (event.target && event.target.matches && event.target.matches("input")) return;
+            const item = this.allList.find((entry) => entry.path === this.selected);
+            if (!item) return;
+            if (event.key === "Delete") this.deleteItem(item);
+            if (event.key === "F2") this.rename(item);
+            if (event.key === "Enter") this.openItem(item);
           },
         },
         attached() {
-          this.generateBreadcrumbItems(this.path);
           this.loadFile();
-
-          const lastName = currentPath.split("/").pop();
-
-          if (lastName) {
-            $("title").text = lastName;
-          } else {
-            $("title").text = "Root";
-          }
+          this.keyHandler = (event) => this.onKeyDown(event);
+          document.addEventListener("keydown", this.keyHandler);
+        },
+        detached() {
+          document.removeEventListener("keydown", this.keyHandler);
         },
       };
     };

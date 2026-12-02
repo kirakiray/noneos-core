@@ -317,8 +317,22 @@
 
       .lib-card code { font: inherit; }
 
+      .lib-groups--two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .lib-group-label {
+        margin: 18px 0 8px;
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.7rem;
+        font-weight: 750;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
       @media (max-width: 900px) {
-        .lib-groups {
+        .lib-groups,
+        .lib-groups--two {
           grid-template-columns: 1fr;
         }
       }
@@ -549,6 +563,53 @@
             </div>
             <p><code>&lt;n-icon&gt;</code> 按需加载图标，并用 <code>nos/storage</code> 做持久化缓存。</p>
             <div class="lib-tags"><span>n-icon</span><span>mdi</span><span>cache</span></div>
+          </a>
+        </div>
+      </section>
+
+      <section class="lib-section">
+        <div class="lib-head">
+          <h2>官方工具 nos-tool</h2>
+          <p>内置页面级工具，直接通过 <code>/nos-tool/</code> 使用，不需要额外安装。</p>
+        </div>
+
+        <div class="lib-group-label">文件与系统</div>
+        <div class="lib-groups lib-groups--two">
+          <a class="lib-card" href="/nos-tool/file-explore/">
+            <div class="lib-card-head">
+              <h3>File Explore</h3>
+              <span>↗</span>
+            </div>
+            <p>浏览、导入、下载和删除 OPFS 文件，查看目录与文件详情。</p>
+            <div class="lib-tags"><span>file-explore</span><span>OPFS</span><span>文件管理</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/system-info/">
+            <div class="lib-card-head">
+              <h3>System Info</h3>
+              <span>↗</span>
+            </div>
+            <p>查看本地 / 在线版本、Service Worker 与安装状态，执行更新和完整系统安装。</p>
+            <div class="lib-tags"><span>system-info</span><span>版本</span><span>SW</span></div>
+          </a>
+        </div>
+
+        <div class="lib-group-label">开发辅助</div>
+        <div class="lib-groups lib-groups--two">
+          <a class="lib-card" href="/nos-tool/locale-text-tool/">
+            <div class="lib-card-head">
+              <h3>Locale Text Tool</h3>
+              <span>↗</span>
+            </div>
+            <p>扫描页面中的 <code>&lt;locale-text&gt;</code> 和 <code>getLocaleText()</code>，提取文案到 <code>locale-text.json</code>。</p>
+            <div class="lib-tags"><span>locale-text-tool</span><span>i18n</span><span>提取</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/rtc-tool/">
+            <div class="lib-card-head">
+              <h3>RTC Tool</h3>
+              <span>↗</span>
+            </div>
+            <p>管理 WebRTC 的 STUN / TURN 服务器列表，检查配置和连通性。</p>
+            <div class="lib-tags"><span>rtc-tool</span><span>STUN / TURN</span><span>RTC</span></div>
           </a>
         </div>
       </section>

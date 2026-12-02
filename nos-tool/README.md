@@ -1,3 +1,9 @@
+> **维护状态：过渡期**
+>
+> `nos-tool` 目前仍保留，但后续可能整体取消或拆分。
+> 新项目不要把它当作稳定的核心 API；现有工具会逐步迁移到独立应用或 `nos-lib`。
+> 路径和入口在迁移时可能调整，届时以新的文档为准。
+
 # nos-tool
 
 内置页面级工具集：file-explore、system-info、locale-text-tool、rtc-tool。任何基于 NoneOS Core 的系统都可通过 `/nos-tool/` 直接使用（SW 代理到官方源）。
