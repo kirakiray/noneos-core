@@ -12,6 +12,9 @@
 | `peer-store-cache/` | 读者先 `cache.sync`，再按需 `cache.queryPage`，作者离线仍可读取 |
 | `peer-user/` | 一个 `PeerUser` 连接多条 Relay，服务跨连接声明、发现和读取 |
 | `peer-store-share/` | B 缓存并分享 A 的签名记录；A 离线后 C 通过 B 拉取 |
+| `nos-version/` | `<nos-version>` 安装/升级入口的用法 |
+| `locale-text/` | `<locale-text>` 与 `getLocaleText()` 多语言示例 |
+| `n-icon/` | `<n-icon>` 图标加载示例 |
 
 ## 本地运行
 
@@ -30,6 +33,9 @@ http://localhost:3002/showcase/cases/peer-store-delete/index.html
 http://localhost:3002/showcase/cases/peer-store-cache/index.html
 http://localhost:3002/showcase/cases/peer-user/index.html
 http://localhost:3002/showcase/cases/peer-store-share/index.html
+http://localhost:3002/showcase/cases/nos-version/index.html
+http://localhost:3002/showcase/cases/locale-text/index.html
+http://localhost:3002/showcase/cases/n-icon/index.html
 ```
 
 Store 案例默认使用本地 Relay，不需要额外配置。

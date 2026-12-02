@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>安装与升级 | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <style>
+      .nlib-wrap { width: min(900px, calc(100% - 32px)); margin: 0 auto; padding: 26px 0 60px; }
+      .nlib-code { margin: 14px 0; padding: 14px; overflow: auto; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; background: var(--md-sys-color-surface-container-lowest); font: .78rem/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+      .nlib-demo { margin: 16px 0; padding: 18px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-low); }
+      .nlib-demo h2 { margin: 0 0 10px; font-size: 1rem; }
+      .nlib-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .nlib-note { color: var(--md-sys-color-on-surface-variant); font-size: .8rem; line-height: 1.7; }
+    </style>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta"><span>nos-lib / nos-version</span></div>
+      </header>
+      <section class="case-hero">
+        <div class="case-eyebrow">nos-lib</div>
+        <h1>安装与升级</h1>
+        <p>使用 <nos-version> 检查版本、执行安装或升级。</p>
+      </section>
+      <main class="nlib-wrap">
+        <section class="case-panel">
+          <div class="case-copy">
+            <p>NoneOS 宿主页面使用本地路径；跨域站点使用完整 CDN 地址。</p>
+          </div>
+          <pre class="nlib-code">&lt;l-m src="https://core.noneos.com/nos-lib/nos-version/nos-version.html"&gt;&lt;/l-m&gt;
+&lt;nos-version auto-install&gt;&lt;/nos-version&gt;</pre>
+          <div class="nlib-note">宿主内也可以使用 <code>/nos-lib/nos-version/nos-version.html</code>。设置 <code>auto-install</code> 后会自动检查并安装/升级。</div>
+        </section>
+        <section class="case-panel">
+          <h2>属性与事件</h2>
+          <pre class="nlib-code">auto-install    挂载后自动安装/升级
+version         只读，当前本地版本
+state           只读，当前状态
+
+installed       安装完成
+upgraded        升级完成
+error           安装/检查失败</pre>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

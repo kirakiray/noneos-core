@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>多语言 locale-text | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <style>
+      .nlib-wrap { width: min(900px, calc(100% - 32px)); margin: 0 auto; padding: 26px 0 60px; }
+      .nlib-code { margin: 14px 0; padding: 14px; overflow: auto; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; background: var(--md-sys-color-surface-container-lowest); font: .78rem/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+      .nlib-demo { margin: 16px 0; padding: 18px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-low); }
+      .nlib-demo h2 { margin: 0 0 10px; font-size: 1rem; }
+      .nlib-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .nlib-note { color: var(--md-sys-color-on-surface-variant); font-size: .8rem; line-height: 1.7; }
+    </style>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta"><span>nos-lib / locale-text</span></div>
+      </header>
+      <section class="case-hero">
+        <div class="case-eyebrow">nos-lib</div>
+        <h1>多语言 locale-text</h1>
+        <p>在 HTML 和脚本里共享同一套语言判定。</p>
+      </section>
+      <main class="nlib-wrap">
+        <section class="case-panel">
+          <div class="case-copy">
+            <p>模板文案用 <code>&lt;locale-text&gt;</code>，脚本文案用 <code>getLocaleText()</code>。两者共享语言判定。</p>
+          </div>
+          <pre class="nlib-code">&lt;l-m src="/nos-lib/locale-text/locale-text.html"&gt;&lt;/l-m&gt;
+
+&lt;locale-text&gt;
+  &lt;span lang="cn"&gt;开始&lt;/span&gt;
+  &lt;span lang="en"&gt;Get Started&lt;/span&gt;
+&lt;/locale-text&gt;</pre>
+        </section>
+        <section class="nlib-demo">
+          <h2>实时示例</h2>
+          <locale-text id="demo-text">
+            <span lang="cn">开始</span>
+            <span lang="en">Get Started</span>
+          </locale-text>
+          <div class="nlib-actions">
+            <st-button data-lang="cn" variant="outlined">中文</st-button>
+            <st-button data-lang="en" variant="outlined">English</st-button>
+          </div>
+          <p class="nlib-note">当前脚本输出：<code id="demo-output"></code></p>
+        </section>
+        <section class="case-panel">
+          <h2>脚本用法</h2>
+          <pre class="nlib-code">import getLocaleText, { setLang }
+  from "/nos-lib/locale-text/get-locale-text.js";
+
+setLang("cn");
+getLocaleText({ cn: "保存失败", en: "Save failed" });
+getLocaleText(
+  { cn: "失败: {msg}", en: "Failed: {msg}" },
+  { msg: "timeout" },
+);</pre>
+        </section>
+        <l-m src="/nos-lib/locale-text/locale-text.html"></l-m>
+        <script type="module">
+          import getLocaleText, { setLang } from "/nos-lib/locale-text/get-locale-text.js";
+          const output = document.querySelector("#demo-output");
+          const render = () => {
+            output.textContent = getLocaleText({ cn: "保存失败", en: "Save failed" });
+          };
+          document.querySelectorAll("[data-lang]").forEach((button) => {
+            button.addEventListener("click", () => {
+              setLang(button.dataset.lang);
+              render();
+            });
+          });
+          render();
+        </script>
+      </main>
+    </div>
+  </body>
+</html>

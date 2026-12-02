@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>图标 n-icon | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <style>
+      .nlib-wrap { width: min(900px, calc(100% - 32px)); margin: 0 auto; padding: 26px 0 60px; }
+      .nlib-code { margin: 14px 0; padding: 14px; overflow: auto; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; background: var(--md-sys-color-surface-container-lowest); font: .78rem/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+      .nlib-demo { margin: 16px 0; padding: 18px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-low); }
+      .nlib-demo h2 { margin: 0 0 10px; font-size: 1rem; }
+      .nlib-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .nlib-note { color: var(--md-sys-color-on-surface-variant); font-size: .8rem; line-height: 1.7; }
+    </style>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta"><span>nos-lib / n-icon</span></div>
+      </header>
+      <section class="case-hero">
+        <div class="case-eyebrow">nos-lib</div>
+        <h1>图标 n-icon</h1>
+        <p>引入图标组件，然后用 icon 属性选择图标。</p>
+      </section>
+      <main class="nlib-wrap">
+        <section class="case-panel">
+          <div class="case-copy">
+            <p><code>&lt;n-icon&gt;</code> 按需加载图标，图标数据通过 <code>nos/storage</code> 缓存。</p>
+          </div>
+          <pre class="nlib-code">&lt;l-m src="/nos-lib/n-icon/n-icon.html"&gt;&lt;/l-m&gt;
+
+&lt;n-icon icon="mdi:home"&gt;&lt;/n-icon&gt;
+&lt;n-icon icon="mdi:account"&gt;&lt;/n-icon&gt;</pre>
+        </section>
+        <section class="nlib-demo">
+          <h2>实时示例</h2>
+          <div style="display:flex;gap:18px;align-items:center;font-size:1.6rem">
+            <n-icon icon="mdi:home"></n-icon>
+            <n-icon icon="mdi:account"></n-icon>
+            <n-icon icon="mdi:heart"></n-icon>
+          </div>
+        </section>
+        <l-m src="/nos-lib/n-icon/n-icon.html"></l-m>
+      </main>
+    </div>
+  </body>
+</html>

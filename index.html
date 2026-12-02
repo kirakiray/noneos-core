@@ -214,6 +214,115 @@
         color: var(--md-sys-color-primary);
       }
 
+      .lib-section {
+        margin-top: 34px;
+        padding-top: 24px;
+        border-top: 1px solid var(--md-sys-color-outline-variant);
+      }
+
+      .lib-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .lib-head h2 {
+        margin: 0;
+        font-size: 1.25rem;
+        letter-spacing: -0.02em;
+      }
+
+      .lib-head p {
+        margin: 0;
+        max-width: 560px;
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.75rem;
+        line-height: 1.6;
+      }
+
+      .lib-groups {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .lib-card {
+        display: block;
+        min-width: 0;
+        padding: 14px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 14px;
+        background: var(--md-sys-color-surface-container-lowest);
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .lib-card:hover {
+        border-color: var(--md-sys-color-primary);
+        background: var(--md-sys-color-surface-container-low);
+      }
+
+      .lib-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .lib-card-head > span {
+        color: var(--md-sys-color-primary);
+        font-size: 0.8rem;
+      }
+
+      .lib-card h3 {
+        margin: 0 0 5px;
+        font-size: 0.84rem;
+      }
+
+      .lib-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 10px;
+      }
+
+      .lib-tags span {
+        padding: 1px 6px;
+        border-radius: 999px;
+        color: var(--md-sys-color-on-surface-variant);
+        background: var(--md-sys-color-surface-container-high);
+        font-size: 0.62rem;
+      }
+
+      .lib-card p {
+        margin: 0;
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.72rem;
+        line-height: 1.55;
+      }
+
+      .lib-card pre {
+        margin: 10px 0 0;
+        padding: 10px;
+        overflow: auto;
+        border-radius: 10px;
+        background: var(--md-sys-color-surface-container);
+        color: var(--md-sys-color-on-surface);
+        font: 0.66rem/1.65 ui-monospace, SFMono-Regular, Menlo, monospace;
+        white-space: pre;
+      }
+
+      .lib-card code { font: inherit; }
+
+      @media (max-width: 900px) {
+        .lib-groups {
+          grid-template-columns: 1fr;
+        }
+      }
+
       .meta {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -324,7 +433,7 @@
         <div class="eyebrow">BROWSER-NATIVE RUNTIME</div>
         <h1>浏览器里的应用容器</h1>
         <p>
-          用 OPFS 存文件，用 ECDSA 建身份，用 PeerSession 连接用户。
+          用 OPFS 存文件，用 ECDSA 建身份，用 PeerUser 连接用户。
           没有后端安装，打开网页就能运行与互联。
         </p>
       </section>
@@ -409,6 +518,39 @@
           </div>
           <span class="case-arrow">↗</span>
         </a>
+      </section>
+
+      <section class="lib-section">
+        <div class="lib-head">
+          <h2>官方在线库 nos-lib</h2>
+          <p>不需要打包进应用，按需加载。按能力分组使用，不要把所有组件堆在同一个入口里。</p>
+        </div>
+        <div class="lib-groups">
+          <a class="lib-card" href="/showcase/cases/nos-version/index.html">
+            <div class="lib-card-head">
+              <h3>安装 / 升级</h3>
+              <span>↗</span>
+            </div>
+            <p><code>&lt;nos-version&gt;</code> 负责版本检测、安装和升级，支持自动安装与事件回调。</p>
+            <div class="lib-tags"><span>nos-version</span><span>CDN</span><span>auto-install</span></div>
+          </a>
+          <a class="lib-card" href="/showcase/cases/locale-text/index.html">
+            <div class="lib-card-head">
+              <h3>多语言</h3>
+              <span>↗</span>
+            </div>
+            <p><code>&lt;locale-text&gt;</code> 管模板文案，<code>getLocaleText()</code> 管脚本动态文案。</p>
+            <div class="lib-tags"><span>locale-text</span><span>i18n</span><span>setLang</span></div>
+          </a>
+          <a class="lib-card" href="/showcase/cases/n-icon/index.html">
+            <div class="lib-card-head">
+              <h3>图标</h3>
+              <span>↗</span>
+            </div>
+            <p><code>&lt;n-icon&gt;</code> 按需加载图标，并用 <code>nos/storage</code> 做持久化缓存。</p>
+            <div class="lib-tags"><span>n-icon</span><span>mdi</span><span>cache</span></div>
+          </a>
+        </div>
       </section>
 
       <section class="meta">
