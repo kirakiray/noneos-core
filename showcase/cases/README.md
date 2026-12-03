@@ -13,7 +13,7 @@
 | `peer-user/` | 一个 `PeerUser` 连接多条 Relay，服务跨连接声明、发现和读取 |
 | `peer-store-share/` | B 缓存并分享 A 的签名记录；A 离线后 C 通过 B 拉取 |
 | `signature/` | ECDSA 签名、原内容验证、篡改内容验证失败 |
-| `credential/` | PeerCredential 可验证凭证、自验证、subject / scope / 过期校验 |
+| `credential/` | PeerCredential 可验证凭证、自定义 data、自验证与篡改检测 |
 | `nos-version/` | `<nos-version>` 安装/升级入口的用法 |
 | `locale-text/` | `<locale-text>` 与 `getLocaleText()` 多语言示例 |
 | `n-icon/` | `<n-icon>` 图标加载示例 |

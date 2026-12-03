@@ -133,7 +133,7 @@
         PeerCredential: {
           desc: "可独立验证的凭证对象：权限、勋章、关注、设备配对。",
           meta: "PeerCredential.issue({...}) · PeerCredential.verify(credential, options)",
-          detail: "对象自带 issuerPublicKey 和 signature；可限制 subjectId、appId、scopes，并检查过期时间。适合做能力凭证、社区关系或设备配对。",
+          detail: "对象自带 issuerPublicKey 和 signature；data 由应用自定义，verify() 只检查签名和篡改。适合做能力凭证、社区关系或设备配对。",
         },
         UserStore: {
           desc: "PeerUser 上的 Store 命名空间。",

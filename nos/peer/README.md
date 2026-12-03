@@ -143,7 +143,7 @@ await node.updateCard({ name: "新的名字" });
 
 ## PeerCredential：可验证凭证
 
-`PeerCredential` 是自包含的凭证对象，适合给某个 `userId` 授予权限、勋章、关注关系或设备配对：
+`PeerCredential` 是自包含的凭证对象。业务字段全部放在自定义 `data` 里：
 
 ```js
 import { PeerCredential } from "/nos/peer/index.js";
@@ -151,22 +151,19 @@ import { PeerCredential } from "/nos/peer/index.js";
 const credential = await PeerCredential.issue({
   issuer: user.identity,
   subjectId: recipientId,
-  appId: "noneos-blog",
-  scopes: ["post:write", "badge:gold"],
-  claims: { level: 3 },
-  expiresAt: Date.now() + 7 * 24 * 3600 * 1000,
+  data: {
+    appId: "noneos-blog",
+    scopes: ["post:write", "badge:gold"],
+    views: 3,
+  },
 });
 
-await PeerCredential.verify(credential, {
-  subjectId: recipientId,
-  appId: "noneos-blog",
-  scopes: ["post:write"],
-});
+await PeerCredential.verify(credential); // true
 ```
 
-对象包含 `issuerId`、`issuerPublicKey`、`subjectId`、`appId`、`scopes`、`claims`、有效期和 `signature`。验证方直接用对象内的公钥验签，不需要先拿到发行者卡片。
+对象包含 `issuerId`、`issuerPublicKey`、`subjectId`、`data`、`issuedAt` 和 `signature`。验证方直接用对象内的公钥验签，不需要先拿到发行者卡片。
 
-`PeerCredential` 只证明“issuer 对 subjectId 作了这些声明”，不证明出示者就是 subjectId；需要持有者证明时，仍应校验当前用户或要求 challenge 签名。
+`verify()` 只检查公钥归属、签名和是否被篡改，不解释 `data` 中的权限、过期时间等业务字段；这些由应用层判断。
 
 ## PeerNode（应用推荐入口）
 

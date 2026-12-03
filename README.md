@@ -92,7 +92,7 @@ API structure and per-API docs: [`showcase/api/index.html`](showcase/api/index.h
 - [`peer-user/`](showcase/cases/peer-user/index.html) — one identity across multiple Relays with a shared `PeerUser`
 - [`peer-store-share/`](showcase/cases/peer-store-share/index.html) — B serves A's cached signed records to C after A goes offline
 - [`signature/`](showcase/cases/signature/index.html) — ECDSA sign, verify, and tamper detection
-- [`credential/`](showcase/cases/credential/index.html) — self-verifying PeerCredential for scopes, roles, and badges
+- [`credential/`](showcase/cases/credential/index.html) — self-verifying PeerCredential with arbitrary custom data
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)

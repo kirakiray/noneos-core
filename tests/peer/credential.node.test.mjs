@@ -3,38 +3,38 @@ import test from "node:test";
 import { createIdentity } from "../../nos/peer/identity.js";
 import { PeerCredential } from "../../nos/peer/credential.js";
 
-test("PeerCredential issues a self-verifiable credential", async () => {
+test("PeerCredential issues a self-contained credential", async () => {
   const issuer = await createIdentity();
   const subject = await createIdentity();
   const credential = await PeerCredential.issue({
     issuer,
-    subjectId: subject.userId ?? subject.id,
-    appId: "noneos-blog",
-    scopes: ["post:write", "badge:gold"],
-    claims: { level: 3, name: "贡献者" },
-    expiresAt: Date.now() + 60_000,
+    subjectId: subject.userId,
+    data: {
+      appId: "noneos-blog",
+      scopes: ["post:write", "badge:gold"],
+      level: 3,
+    },
   });
 
   assert.equal(credential.type, "PeerCredential");
-  assert.equal(credential.issuerId, issuer.userId ?? issuer.id);
+  assert.equal(credential.issuerId, issuer.userId);
   assert.equal(credential.issuerPublicKey, issuer.publicKey);
-  assert.equal(credential.subjectId, subject.userId ?? subject.id);
+  assert.equal(credential.subjectId, subject.userId);
+  assert.deepEqual(credential.data.scopes, ["post:write", "badge:gold"]);
   assert.ok(credential.signature);
   assert.equal(await PeerCredential.verify(credential), true);
-  assert.equal(PeerCredential.hasScope(credential, "badge:gold"), true);
 });
 
-test("PeerCredential verifies embedded public key and rejects tampering", async () => {
+test("PeerCredential detects tampering", async () => {
   const issuer = await createIdentity();
   const credential = await PeerCredential.issue({
     issuer,
     subjectId: "subject-id",
-    appId: "noneos-blog",
-    scopes: ["post:write"],
+    data: { appId: "noneos-blog", scopes: ["post:write"] },
   });
 
   const tampered = structuredClone(credential);
-  tampered.claims = { admin: true };
+  tampered.data.scopes.push("admin");
   assert.equal(await PeerCredential.verify(tampered), false);
 
   const wrongIssuer = structuredClone(credential);
@@ -42,24 +42,20 @@ test("PeerCredential verifies embedded public key and rejects tampering", async 
   assert.equal(await PeerCredential.verify(wrongIssuer), false);
 });
 
-test("PeerCredential checks subject, app, scopes and expiry", async () => {
+test("PeerCredential accepts arbitrary custom data", async () => {
   const issuer = await createIdentity();
-  const credential = await PeerCredential.issue({
-    issuer,
-    subjectId: "subject-id",
-    appId: "noneos-blog",
-    scopes: ["post:write"],
-    expiresAt: Date.now() + 60_000,
-  });
+  const data = {
+    kind: "device-pairing",
+    devicePublicKey: "device-key",
+    permissions: ["file:transfer"],
+    meta: { name: "我的平板", expiresAt: 123456 },
+  };
+  const credential = await PeerCredential.issue({ issuer, subjectId: "device", data });
 
-  assert.equal(await PeerCredential.verify(credential, { subjectId: "subject-id" }), true);
-  assert.equal(await PeerCredential.verify(credential, { subjectId: "other" }), false);
-  assert.equal(await PeerCredential.verify(credential, { appId: "noneos-blog" }), true);
-  assert.equal(await PeerCredential.verify(credential, { appId: "noneos-chat" }), false);
-  assert.equal(await PeerCredential.verify(credential, { scopes: ["post:write"] }), true);
-  assert.equal(await PeerCredential.verify(credential, { scopes: ["post:delete"] }), false);
-  assert.equal(
-    await PeerCredential.verify(credential, { now: credential.expiresAt + 1 }),
-    false,
-  );
+  assert.deepEqual(credential.data, data);
+  assert.equal(await PeerCredential.verify(credential), true);
+
+  const changed = structuredClone(credential);
+  changed.data.meta.name = "别人的平板";
+  assert.equal(await PeerCredential.verify(changed), false);
 });
