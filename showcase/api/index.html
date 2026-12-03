@@ -41,6 +41,7 @@
                 <a class="api-chip" href="/showcase/api/peer-identity.html">PeerIdentity</a>
                 <span class="api-arrow">→</span>
                 <a class="api-chip" href="/showcase/api/peer-card.html">PeerCard</a>
+                <a class="api-chip" href="/showcase/api/peer-credential.html">PeerCredential</a>
               </div>
 
               <div class="api-mind-row api-mind-row--stack">
@@ -96,6 +97,7 @@
             <a href="/showcase/api/peer-node.html">PeerNode</a>
             <a href="/showcase/api/peer-identity.html">PeerIdentity</a>
             <a href="/showcase/api/peer-card.html">PeerCard</a>
+            <a href="/showcase/api/peer-credential.html">PeerCredential</a>
             <a href="/showcase/api/peer-directory.html">PeerDirectory</a>
             <a href="/showcase/api/peer-service.html">PeerService / Store</a>
             <a href="/showcase/api/store-cache.html">StoreCache</a>
@@ -127,6 +129,11 @@
           desc: "可公开、可验证的用户资料卡片。",
           meta: "card.toJSON() · PeerCard.verify(card) · identity.updateCard()",
           detail: "包含 userId、publicKey、name、bio、avatar、updatedAt 和 signature。验证会同时检查签名和 userId === SHA-256(publicKey)。",
+        },
+        PeerCredential: {
+          desc: "可独立验证的凭证对象：权限、勋章、关注、设备配对。",
+          meta: "PeerCredential.issue({...}) · PeerCredential.verify(credential, options)",
+          detail: "对象自带 issuerPublicKey 和 signature；可限制 subjectId、appId、scopes，并检查过期时间。适合做能力凭证、社区关系或设备配对。",
         },
         UserStore: {
           desc: "PeerUser 上的 Store 命名空间。",

@@ -9,6 +9,7 @@
 | `emitter.js` | 轻量事件发射器（浏览器 / Node 共用） |
 | `accounts.js` | 账号名规范化（默认 `default`） |
 | `card.js` | `PeerCard`：随身份保存、连接时交换的公开资料卡片 |
+| `credential.js` | `PeerCredential`：自带公钥和签名、可独立验证的凭证对象（权限 / 勋章 / 关注 / 设备配对） |
 | `framing.js` | 16 字节二进制帧（version/type/flags/seq/ack/length） |
 | `reorder-buffer.js` | 接收端重排、去重、窗口控制 |
 | `outbox.js` | 发送端未确认队列（当前内存实现） |
@@ -139,6 +140,33 @@ bob.on("card", (card) => {   // 收到/更新时触发
 
 await node.updateCard({ name: "新的名字" });
 ```
+
+## PeerCredential：可验证凭证
+
+`PeerCredential` 是自包含的凭证对象，适合给某个 `userId` 授予权限、勋章、关注关系或设备配对：
+
+```js
+import { PeerCredential } from "/nos/peer/index.js";
+
+const credential = await PeerCredential.issue({
+  issuer: user.identity,
+  subjectId: recipientId,
+  appId: "noneos-blog",
+  scopes: ["post:write", "badge:gold"],
+  claims: { level: 3 },
+  expiresAt: Date.now() + 7 * 24 * 3600 * 1000,
+});
+
+await PeerCredential.verify(credential, {
+  subjectId: recipientId,
+  appId: "noneos-blog",
+  scopes: ["post:write"],
+});
+```
+
+对象包含 `issuerId`、`issuerPublicKey`、`subjectId`、`appId`、`scopes`、`claims`、有效期和 `signature`。验证方直接用对象内的公钥验签，不需要先拿到发行者卡片。
+
+`PeerCredential` 只证明“issuer 对 subjectId 作了这些声明”，不证明出示者就是 subjectId；需要持有者证明时，仍应校验当前用户或要求 challenge 签名。
 
 ## PeerNode（应用推荐入口）
 
