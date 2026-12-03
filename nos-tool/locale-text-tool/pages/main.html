@@ -1,5 +1,7 @@
 <template page>
   <l-m src="/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+  <l-m src="/gh/ofajs/senti-ui@latest/packages/card/card.html"></l-m>
+  <l-m src="/gh/ofajs/senti-ui@latest/packages/progress/progress.html"></l-m>
   <l-m src="/nos-lib/n-icon/n-icon.html"></l-m>
   <style>
     :host {
@@ -25,21 +27,225 @@
       font-size: 14px;
       line-height: 1.6;
     }
+    .page-head {
+      margin-bottom: 22px;
+    }
+    .workspace {
+      margin-bottom: 16px;
+      padding: 20px 22px;
+      font-size: 14px;
+    }
     .actions {
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
       align-items: center;
-      margin-bottom: 24px;
+      margin-top: 18px;
+    }
+
+    /* 未选择目录时的引导空状态 */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 10px 8px 4px;
+    }
+    .empty-icon {
+      display: grid;
+      place-items: center;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      font-size: 30px;
+      color: var(--md-sys-color-primary);
+      background: var(--md-sys-color-primary-container);
+    }
+    .empty-icon n-icon {
+      width: 30px;
+      height: 30px;
+    }
+    .empty-state h2 {
+      margin: 14px 0 6px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .empty-state p {
+      margin: 0 0 18px;
+      max-width: 560px;
+      font-size: 13px;
+      line-height: 1.65;
+      opacity: 0.72;
+    }
+    .steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+    }
+    .step {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--md-sys-color-on-surface-variant);
+      background: var(--md-sys-color-surface-container-high);
+    }
+    .step-index {
+      display: grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--md-sys-color-on-primary);
+      background: var(--md-sys-color-primary);
+    }
+    .step-arrow {
+      font-size: 12px;
+      opacity: 0.4;
+    }
+
+    /* 已选择目录 */
+    .folder-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .folder-icon {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      font-size: 26px;
+      color: var(--md-sys-color-on-primary-container);
+      background: var(--md-sys-color-primary-container);
+    }
+    .folder-icon n-icon {
+      width: 26px;
+      height: 26px;
+    }
+    .folder-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .folder-label {
+      margin-bottom: 3px;
+      font-size: 12px;
+      opacity: 0.6;
+    }
+    .folder-path {
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      word-break: break-all;
+    }
+    .ready-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--md-sys-color-on-success-container);
+      background: var(--md-sys-color-success-container);
+    }
+    .ready-chip n-icon {
+      width: 14px;
+      height: 14px;
+    }
+    .action-hint {
+      margin: 12px 0 0;
+      font-size: 12px;
+      line-height: 1.6;
+      opacity: 0.6;
+    }
+
+    /* 进行中 / 结果状态 */
+    .progress-card {
+      margin-bottom: 16px;
+      padding: 16px 18px;
+      font-size: 14px;
+    }
+    .progress-text {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.6;
+      opacity: 0.8;
+      word-break: break-all;
     }
     .status {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
       margin-bottom: 16px;
       padding: 12px 16px;
       border-radius: 8px;
-      background: var(--md-sys-color-surface-container);
-      font-size: 14px;
+      font-size: 13px;
+      line-height: 1.6;
       white-space: pre-wrap;
-      min-height: 20px;
+      word-break: break-word;
+    }
+    .status::before {
+      content: "";
+      flex-shrink: 0;
+      width: 8px;
+      height: 8px;
+      margin-top: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.8;
+    }
+    .status-info {
+      color: var(--md-sys-color-on-surface);
+      background: var(--md-sys-color-surface-container);
+    }
+    .status-success {
+      color: var(--md-sys-color-on-success-container);
+      background: var(--md-sys-color-success-container);
+    }
+    .status-error {
+      color: var(--md-sys-color-on-error-container);
+      background: var(--md-sys-color-error-container);
+    }
+    .result-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 8px 0 12px;
+    }
+    .result-head h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .result-hint {
+      font-size: 12px;
+      opacity: 0.55;
+    }
+    @media (max-width: 560px) {
+      .container {
+        padding: 24px 16px 48px;
+      }
+      .step-arrow {
+        display: none;
+      }
+      .actions {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .actions st-button {
+        width: 100%;
+      }
     }
     .stats {
       display: grid;
@@ -94,13 +300,6 @@
       font-size: 14px;
       line-height: 1.6;
     }
-    .breadcrumb {
-      font-size: 13px;
-      opacity: 0.75;
-      margin-bottom: 12px;
-      word-break: break-all;
-    }
-
     /* 列表视图 */
     .list-view {
       margin-top: 8px;
@@ -212,18 +411,20 @@
     }
   </style>
   <div class="container">
-    <h1>
-      <locale-text>
-        <span lang="cn">Locale Text 翻译提取工具</span>
-        <span lang="en">Locale Text Extractor</span>
-      </locale-text>
-    </h1>
-    <p class="subtitle">
-      <locale-text>
-        <span lang="cn">扫描项目内所有 HTML 文件中的 &lt;locale-text&gt; 组件，提取基准文本并生成 locale-text.json 翻译索引。后续只需在 JSON 中补充其他语种，运行时组件会自动回退读取。</span>
-        <span lang="en">Scan all HTML files for &lt;locale-text&gt; components, extract base text and generate locale-text.json. Add other languages in the JSON at any time; the runtime component falls back to it automatically.</span>
-      </locale-text>
-    </p>
+    <div class="page-head">
+      <h1>
+        <locale-text>
+          <span lang="cn">Locale Text 翻译提取工具</span>
+          <span lang="en">Locale Text Extractor</span>
+        </locale-text>
+      </h1>
+      <p class="subtitle">
+        <locale-text>
+          <span lang="cn">扫描项目内所有 HTML / JS 文件中的 &lt;locale-text&gt; 组件与 getLocaleText() 调用，提取基准文本并生成 locale-text.json 翻译索引。后续只需在 JSON 中补充其他语种，运行时组件会自动回退读取。</span>
+          <span lang="en">Scan &lt;locale-text&gt; components and getLocaleText() calls in all HTML / JS files, extract base text and generate locale-text.json. Add other languages in the JSON at any time; the runtime component falls back to it automatically.</span>
+        </locale-text>
+      </p>
+    </div>
 
     <o-if :value="!canUse">
       <div class="unsupported">
@@ -235,28 +436,148 @@
     </o-if>
 
     <o-if :value="activeView === 'main'">
-      <div class="actions">
-        <st-button variant="filled" on:click="handlePick" attr:disabled="busy || !canUse">
-          <n-icon icon="material-symbols:folder-open" slot="prefix"></n-icon>
-          <locale-text>
-            <span lang="cn">选择项目目录</span>
-            <span lang="en">Select Project Folder</span>
-          </locale-text>
-        </st-button>
-        <st-button variant="outlined" on:click="handleGenerate" attr:disabled="busy || !hasRoot">
-          <n-icon icon="material-symbols:build" slot="prefix"></n-icon>
-          <locale-text>
-            <span lang="cn">生成 locale-text.json</span>
-            <span lang="en">Generate locale-text.json</span>
-          </locale-text>
-        </st-button>
-      </div>
+      <st-card variant="filled" class="workspace">
+        <o-if :value="!hasRoot">
+          <div class="empty-state">
+            <div class="empty-icon">
+              <n-icon icon="material-symbols:folder-open"></n-icon>
+            </div>
+            <h2>
+              <locale-text>
+                <span lang="cn">还没有选择项目目录</span>
+                <span lang="en">No project folder selected yet</span>
+              </locale-text>
+            </h2>
+            <p>
+              <locale-text>
+                <span lang="cn">点击下方「选择项目目录」，选中项目根目录后即可生成翻译索引。目录只会在本地浏览器中读取，不会上传。</span>
+                <span lang="en">Click “Select Project Folder” below and choose your project root to generate the index. The folder is read locally in your browser and never uploaded.</span>
+              </locale-text>
+            </p>
+            <div class="steps">
+              <div class="step">
+                <span class="step-index">1</span>
+                <locale-text>
+                  <span lang="cn">选择目录</span>
+                  <span lang="en">Select Directory</span>
+                </locale-text>
+              </div>
+              <span class="step-arrow">→</span>
+              <div class="step">
+                <span class="step-index">2</span>
+                <locale-text>
+                  <span lang="cn">生成索引</span>
+                  <span lang="en">Generate index</span>
+                </locale-text>
+              </div>
+              <span class="step-arrow">→</span>
+              <div class="step">
+                <span class="step-index">3</span>
+                <locale-text>
+                  <span lang="cn">补充语种</span>
+                  <span lang="en">Add languages</span>
+                </locale-text>
+              </div>
+            </div>
+          </div>
+        </o-if>
 
-      <div class="breadcrumb">{{ rootPath }}</div>
+        <o-if :value="hasRoot">
+          <div class="folder-row">
+            <div class="folder-icon">
+              <n-icon icon="material-symbols:folder"></n-icon>
+            </div>
+            <div class="folder-info">
+              <div class="folder-label">
+                <locale-text>
+                  <span lang="cn">已选择目录</span>
+                  <span lang="en">Selected folder</span>
+                </locale-text>
+              </div>
+              <div class="folder-path">{{ rootPath }}</div>
+            </div>
+            <span class="ready-chip">
+              <n-icon icon="material-symbols:check-circle"></n-icon>
+              <locale-text>
+                <span lang="cn">已就绪</span>
+                <span lang="en">Ready</span>
+              </locale-text>
+            </span>
+          </div>
+        </o-if>
 
-      <div class="status">{{ statusText }}</div>
+        <div class="actions">
+          <o-if :value="hasRoot">
+            <st-button variant="outlined" on:click="handlePick" attr:disabled="busy || picking || !canUse" attr:loading="picking">
+              <n-icon icon="material-symbols:folder-open" slot="prefix"></n-icon>
+              <locale-text>
+                <span lang="cn">更换项目目录</span>
+                <span lang="en">Change Folder</span>
+              </locale-text>
+            </st-button>
+          </o-if>
+          <o-if :value="!hasRoot">
+            <st-button variant="filled" on:click="handlePick" attr:disabled="busy || picking || !canUse" attr:loading="picking">
+              <n-icon icon="material-symbols:folder-open" slot="prefix"></n-icon>
+              <locale-text>
+                <span lang="cn">选择项目目录</span>
+                <span lang="en">Select Project Folder</span>
+              </locale-text>
+            </st-button>
+          </o-if>
+          <st-button attr:variant="hasRoot ? 'filled' : 'outlined'" on:click="handleGenerate" attr:disabled="busy || picking || !hasRoot" attr:loading="busy">
+            <n-icon icon="material-symbols:build" slot="prefix"></n-icon>
+            <locale-text>
+              <span lang="cn">生成 locale-text.json</span>
+              <span lang="en">Generate locale-text.json</span>
+            </locale-text>
+          </st-button>
+        </div>
+
+        <p class="action-hint">
+          <o-if :value="!hasRoot">
+            <locale-text>
+              <span lang="cn">选择目录后，「生成」按钮才会启用。</span>
+              <span lang="en">The generate button is enabled after a folder is selected.</span>
+            </locale-text>
+          </o-if>
+          <o-if :value="hasRoot">
+            <locale-text>
+              <span lang="cn">生成时会增量合并该目录下已有的 locale-text.json：保留已有的其他语种，本次未命中的旧条目会标记为「冗余」。</span>
+              <span lang="en">Generation merges the existing locale-text.json in that folder: other languages are kept, and entries not found in this scan are marked as “orphaned”.</span>
+            </locale-text>
+          </o-if>
+        </p>
+      </st-card>
+
+      <o-if :value="picking || busy">
+        <st-card variant="outlined" class="progress-card">
+          <st-progress indeterminate></st-progress>
+          <div class="progress-text">{{ statusText }}</div>
+        </st-card>
+      </o-if>
+
+      <o-if :value="!picking && !busy && statusText">
+        <div attr:class="'status status-' + statusKind" aria-live="polite">
+          <span>{{ statusText }}</span>
+        </div>
+      </o-if>
 
       <o-if :value="hasResult">
+        <div class="result-head">
+          <h2>
+            <locale-text>
+              <span lang="cn">扫描结果</span>
+              <span lang="en">Scan Result</span>
+            </locale-text>
+          </h2>
+          <span class="result-hint">
+            <locale-text>
+              <span lang="cn">点击卡片查看明细</span>
+              <span lang="en">Click a card for details</span>
+            </locale-text>
+          </span>
+        </div>
         <div class="stats">
           <div class="stat-card" on:click="showList('scanned')">
             <div class="label">
@@ -578,9 +899,11 @@
         data: {
           canUse: !!window.showDirectoryPicker,
           busy: false,
+          picking: false,
           hasRoot: false,
           rootPath: "",
           statusText: "",
+          statusKind: "info", // info | success | error
           hasResult: false,
           stats: {
             scanned: 0,
@@ -599,28 +922,63 @@
           entryList: [],
         },
         proto: {
-          setStatus(msg) {
+          setStatus(msg, kind = "info") {
             this.statusText = msg;
+            this.statusKind = kind;
           },
 
           async handlePick() {
-            if (this.busy) return;
-            this.busy = true;
-            this.statusText = "";
-            this.hasResult = false;
-            this.previewText = "";
+            if (this.busy || this.picking) return;
+            this.picking = true;
             this.activeView = "main";
-            _lastDetail = null;
+            this.setStatus(
+              getLocaleText({
+                cn: "正在打开目录选择器…",
+                en: "Opening folder picker…",
+              }),
+            );
             try {
               const handle = await open({ mode: "readwrite" });
               _rootHandle = handle;
               this.hasRoot = true;
               this.rootPath = handle.name + "/";
-              this.statusText = "已选择: " + handle.name;
+              // 换了目录，旧结果不再对应当前目录
+              this.hasResult = false;
+              this.previewText = "";
+              _lastDetail = null;
+              this.setStatus(
+                getLocaleText(
+                  {
+                    cn: "已选择目录：{name}",
+                    en: "Folder selected: {name}",
+                  },
+                  { name: handle.name || "/" },
+                ),
+                "success",
+              );
             } catch (e) {
-              this.statusText = "选择目录失败: " + (e?.message || e);
+              if (e?.name === "AbortError") {
+                this.setStatus(
+                  getLocaleText({
+                    cn: "已取消选择目录",
+                    en: "Folder selection cancelled",
+                  }),
+                );
+              } else {
+                this.setStatus(
+                  getLocaleText(
+                    {
+                      cn: "选择目录失败：{msg}",
+                      en: "Failed to select folder: {msg}",
+                    },
+                    { msg: e?.message || String(e) },
+                  ),
+                  "error",
+                );
+                console.error(e);
+              }
             } finally {
-              this.busy = false;
+              this.picking = false;
             }
           },
 
@@ -660,14 +1018,20 @@
           },
 
           async handleGenerate() {
-            if (this.busy || !_rootHandle) return;
+            if (this.busy || this.picking || !_rootHandle) return;
             this.busy = true;
             this.hasResult = false;
             this.previewText = "";
             const root = _rootHandle;
 
             try {
-              this.statusText = "读取 .gitignore ...";
+              this.setStatus(
+                getLocaleText({
+                  cn: "读取 .gitignore …",
+                  en: "Reading .gitignore…",
+                }),
+                "busy",
+              );
               const gitignoreText = await this.readGitignore(root);
               const isIgnored = compileGitignore(gitignoreText);
 
@@ -677,11 +1041,23 @@
                 return isIgnored(path, isDir);
               };
 
-              this.statusText = "扫描源码文件 ...";
+              this.setStatus(
+                getLocaleText({
+                  cn: "扫描源码文件 …",
+                  en: "Scanning source files…",
+                }),
+                "busy",
+              );
               const files = [];
               await this.collectSourceFiles(root, "", baseIgnored, files);
 
-              this.statusText = "解析 <locale-text> 与 getLocaleText 调用 ...";
+              this.setStatus(
+                getLocaleText({
+                  cn: "解析 <locale-text> 与 getLocaleText 调用 …",
+                  en: "Parsing <locale-text> and getLocaleText calls…",
+                }),
+                "busy",
+              );
               const entries = []; // { langMap, baseText, baseLang, sourceFile }
               const scannedFiles = []; // { relPath, hit, count }
               let hitFiles = 0;
@@ -717,7 +1093,6 @@
                       sourceFile: relPath,
                     });
                   });
-                  if (count > 0) hitFiles++;
                 } else {
                   // HTML：DOMParser 解析，递归收集 locale-text（含 template 内嵌）
                   const doc = new DOMParser().parseFromString(
@@ -741,7 +1116,6 @@
                       count++;
                       entries.push({ ...extracted, sourceFile: relPath });
                     });
-                    hitFiles++;
                   }
 
                   // HTML 内联脚本（含 template 内嵌）同样跑 getLocaleText 提取
@@ -756,7 +1130,6 @@
                   };
                   collectScripts(doc);
                   const jsLangMaps = extractFromJs(scriptTexts.join("\n;\n"));
-                  if (jsLangMaps.length > 0) hitFiles++;
                   jsLangMaps.forEach((langMap) => {
                     const baseText =
                       langMap.cn ?? langMap.en ?? Object.values(langMap)[0];
@@ -770,10 +1143,18 @@
                   });
                 }
 
+                // 一个文件无论命中多少条，只计一次命中
+                if (count > 0) hitFiles++;
                 scannedFiles.push({ relPath, hit: count > 0, count });
               }
 
-              this.statusText = "计算 hash 与合并 ...";
+              this.setStatus(
+                getLocaleText({
+                  cn: "计算 hash 与合并 …",
+                  en: "Hashing and merging…",
+                }),
+                "busy",
+              );
               // 合并到 map：相同 hash 聚合
               const merged = {};
               for (const item of entries) {
@@ -872,7 +1253,13 @@
               const output = JSON.stringify(finalMap, null, 2);
               this.previewText = output;
 
-              this.statusText = "写入 locale-text.json ...";
+              this.setStatus(
+                getLocaleText({
+                  cn: "写入 locale-text.json …",
+                  en: "Writing locale-text.json…",
+                }),
+                "busy",
+              );
               const outFile = await root.get("locale-text.json", {
                 create: "file",
               });
@@ -896,9 +1283,27 @@
               };
               _lastFinalMap = finalMap;
 
-              this.statusText = "完成。已写入 " + root.name + "/locale-text.json";
+              this.setStatus(
+                getLocaleText(
+                  {
+                    cn: "完成。已写入 {path}/locale-text.json",
+                    en: "Done. Written to {path}/locale-text.json",
+                  },
+                  { path: root.name },
+                ),
+                "success",
+              );
             } catch (e) {
-              this.statusText = "生成失败: " + (e?.message || e);
+              this.setStatus(
+                getLocaleText(
+                  {
+                    cn: "生成失败：{msg}",
+                    en: "Generation failed: {msg}",
+                  },
+                  { msg: e?.message || String(e) },
+                ),
+                "error",
+              );
               console.error(e);
             } finally {
               this.busy = false;
@@ -909,25 +1314,34 @@
           showList(type) {
             if (!_lastDetail) return;
             const titles = {
-              scanned: "扫描的文件",
-              hits: "命中文件",
-              total: "全部条目",
-              added: "新增条目",
-              updated: "更新条目",
-              kept: "保留条目",
-              orphaned: "冗余条目",
+              scanned: getLocaleText({ cn: "扫描的文件", en: "Scanned files" }),
+              hits: getLocaleText({ cn: "命中文件", en: "Files with hits" }),
+              total: getLocaleText({ cn: "全部条目", en: "All entries" }),
+              added: getLocaleText({ cn: "新增条目", en: "Added entries" }),
+              updated: getLocaleText({ cn: "更新条目", en: "Updated entries" }),
+              kept: getLocaleText({ cn: "保留条目", en: "Kept entries" }),
+              orphaned: getLocaleText({
+                cn: "冗余条目",
+                en: "Orphaned entries",
+              }),
             };
             this.listTitle = titles[type] || type;
 
             if (type === "scanned") {
               this.fileList = _lastDetail.scannedFiles;
               this.entryList = [];
-              this.listCount = _lastDetail.scannedFiles.length + " 个文件";
+              this.listCount = getLocaleText(
+                { cn: "{count} 个文件", en: "{count} files" },
+                { count: _lastDetail.scannedFiles.length },
+              );
             } else if (type === "hits") {
               const hits = _lastDetail.scannedFiles.filter((f) => f.hit);
               this.fileList = hits;
               this.entryList = [];
-              this.listCount = hits.length + " 个文件";
+              this.listCount = getLocaleText(
+                { cn: "{count} 个文件", en: "{count} files" },
+                { count: hits.length },
+              );
             } else {
               let entries;
               if (type === "total") {
@@ -939,7 +1353,10 @@
               }
               this.entryList = entries;
               this.fileList = [];
-              this.listCount = entries.length + " 条";
+              this.listCount = getLocaleText(
+                { cn: "{count} 条", en: "{count} entries" },
+                { count: entries.length },
+              );
             }
             this.activeView = type;
           },
@@ -985,7 +1402,10 @@
               (e) => e.status !== "orphaned",
             );
             this.entryList = [];
-            this.listCount = "0 条";
+            this.listCount = getLocaleText(
+              { cn: "{count} 条", en: "{count} entries" },
+              { count: 0 },
+            );
 
             this.stats = {
               ...this.stats,
@@ -993,15 +1413,24 @@
               totalEntries: Object.keys(_lastFinalMap).length,
             };
 
-            this.statusText = getLocaleText({
-              cn: "已清理冗余条目",
-              en: "Orphaned entries cleaned",
-            });
+            this.setStatus(
+              getLocaleText({
+                cn: "已清理冗余条目",
+                en: "Orphaned entries cleaned",
+              }),
+              "success",
+            );
           },
         },
         attached() {
           if (!this.canUse) {
-            this.statusText = "浏览器不支持 showDirectoryPicker";
+            this.setStatus(
+              getLocaleText({
+                cn: "当前浏览器不支持 showDirectoryPicker，请使用 Chrome 等现代浏览器。",
+                en: "Your browser does not support showDirectoryPicker. Please use Chrome or other modern browsers.",
+              }),
+              "error",
+            );
           }
         },
       };

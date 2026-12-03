@@ -323,7 +323,22 @@
         white-space: pre;
       }
 
-      .lib-card code { font: inherit; }
+      .lib-card code {
+        display: inline;
+        padding: 0.1em 0.35em;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 5px;
+        background: var(--md-sys-color-surface-container-high);
+        color: var(--md-sys-color-on-surface);
+        font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+      }
+
+      .lib-card code.code-tag { color: var(--md-sys-color-primary); }
+      .lib-card code.code-fn { color: var(--md-sys-color-tertiary); }
+      .lib-card code.code-path { color: var(--md-sys-color-secondary); }
+      .lib-card code.code-file { color: var(--md-sys-color-on-surface-variant); }
 
       .lib-groups--two {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -667,6 +682,20 @@
       const load = lm(import.meta);
 
       await load("./nos-lib/nos-version/nos-version.html");
+
+      document.querySelectorAll(".lib-card code").forEach((node) => {
+        const text = node.textContent || "";
+        const kind = text.startsWith("<")
+          ? "code-tag"
+          : text.includes("(")
+            ? "code-fn"
+            : text.startsWith("/") || text.includes("/")
+              ? "code-path"
+              : /\.(json|js|html)$/.test(text)
+                ? "code-file"
+                : "";
+        if (kind) node.classList.add(kind);
+      });
 
       try {
         const { ensureIdentity } = await import("/nos/peer/identity-store.js");

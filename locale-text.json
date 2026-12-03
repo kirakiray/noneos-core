@@ -165,5 +165,171 @@
   "1f69f4c9acd0a55691e01b47a19cc71828fbb03a15b5868fd364c594f67e2248": {
     "cn": "清理所有冗余条目",
     "en": "Clean all orphaned entries"
+  },
+  "7ba2d6728fe2531bbf2ceb09a4f0f5a2adb4a592ac4528be3c7fd3ad278f41a7": {
+    "cn": "确认清理",
+    "en": "Confirm Clean"
+  },
+  "55493b40d094f444ebd4ebe93d3cc8023af0a42430bee472548a0f4ef9f1e424": {
+    "cn": "确认清理 {count} 条冗余条目吗？此操作不可撤销。",
+    "en": "Are you sure you want to clean {count} orphaned entries? This action cannot be undone."
+  },
+  "c8b13c4c325df4ecd94e00f41ecff3ab472b39600d28c30a6eeea260474defa6": {
+    "cn": "已清理冗余条目",
+    "en": "Orphaned entries cleaned"
+  },
+  "e513670f302646e8f36b034f1555d7da2c839709c7db2095a002c1769bc4a623": {
+    "cn": "网络失败: {msg}",
+    "en": "Network failed: {msg}"
+  },
+  "19e736dcccd058865b40ade41e247aa618775dab375fde430d8df19e38724a3a": {
+    "cn": "ID: {id} | 模型: {model}",
+    "en": "ID: {id} | Model: {model}"
+  },
+  "f4f15ff865b6ed57214e58c647e78073097824f7e8c402144ec412ce85792ae3": {
+    "cn": "值: {val}",
+    "en": "Value: {val}"
+  },
+  "2d40e5f55c471c4e600a2cedd6724799678b9e29d7a815920fcafaf9f08d6ec5": {
+    "cn": "{a} + {b}",
+    "en": "{a} + {b}"
+  },
+  "ebd32ecdc274a0b0ee97fcdfcbc38c476ffab3f5b7f1f5de8eab4ebdc3b4403a": {
+    "en": "JSON index test"
+  },
+  "463f88b89a3aa97be4c03aa228e88c4a35994c95a2cf51b10474f40ca519b7cb": {
+    "cn": "JSON无命中-中文",
+    "en": "JSON-no-hit-English"
+  },
+  "12b0460bc24d860b93c3a4e9d8f445ecc3534ee9417ce15c6d46684872e7fa5c": {
+    "en": "ID: {id}"
+  },
+  "6309a3bb5ba4c71474ed20228224f29ea2d56302a7e37c5eac9adb6113d66197": {
+    "cn": "保存失败",
+    "en": "Save failed"
+  },
+  "14dd5b34a2f75f56cb55ed9fcaf41bdc3220dab21d859d7818ae47a1b4c41157": {
+    "cn": "扫描项目内所有 HTML / JS 文件中的 &lt;locale-text&gt; 组件与 getLocaleText() 调用，提取基准文本并生成 locale-text.json 翻译索引。后续只需在 JSON 中补充其他语种，运行时组件会自动回退读取。",
+    "en": "Scan &lt;locale-text&gt; components and getLocaleText() calls in all HTML / JS files, extract base text and generate locale-text.json. Add other languages in the JSON at any time; the runtime component falls back to it automatically."
+  },
+  "04a2d6f2696603450bd350d3992a19b69bf65b4d5eb649fb8dfd58f7a6ef4a55": {
+    "cn": "还没有选择项目目录",
+    "en": "No project folder selected yet"
+  },
+  "7ab0110bb0786c06c1661c61b5f630d9ea8b6bae84f3362995f1ddd04c619f57": {
+    "cn": "点击下方「选择项目目录」，选中项目根目录后即可生成翻译索引。目录只会在本地浏览器中读取，不会上传。",
+    "en": "Click “Select Project Folder” below and choose your project root to generate the index. The folder is read locally in your browser and never uploaded."
+  },
+  "38918b433ecacb3b223783660a4e8085d4b0da20f86fa75c5afc9f85aa1178c1": {
+    "cn": "已选择目录",
+    "en": "Selected folder"
+  },
+  "ab27f80d046f3d7f3270a3bc833d04e4fca92739bb50bc165da037356c988093": {
+    "cn": "已就绪",
+    "en": "Ready"
+  },
+  "da8b5ebc9965d526b633832725b7d75f39d234d62a80a6afd00f6f608b1845f4": {
+    "cn": "更换项目目录",
+    "en": "Change Folder"
+  },
+  "0151f74b850a4da70ddbead76bcc8dc0d9dcb797e85b87107a5be9d8be6df986": {
+    "cn": "选择目录后，「生成」按钮才会启用。",
+    "en": "The generate button is enabled after a folder is selected."
+  },
+  "6c66352b615dc845a1713568d5083251497d2d667ca4041868ac5395ed79be9d": {
+    "cn": "生成时会增量合并该目录下已有的 locale-text.json：保留已有的其他语种，本次未命中的旧条目会标记为「冗余」。",
+    "en": "Generation merges the existing locale-text.json in that folder: other languages are kept, and entries not found in this scan are marked as “orphaned”."
+  },
+  "74c85fc3818bc33a7a27564f571caa1c4b5ed29e5839e9281701e9f47508e2bb": {
+    "cn": "扫描结果",
+    "en": "Scan Result"
+  },
+  "42a3e6d519248be2e6d3e66275349182f990ecaadf760d9c4049c4b931d83787": {
+    "cn": "点击卡片查看明细",
+    "en": "Click a card for details"
+  },
+  "ae5d9ec85abe0684a666113a32e7057c69bd9c99080f72a59f826ee2dc770950": {
+    "cn": "正在打开目录选择器…",
+    "en": "Opening folder picker…"
+  },
+  "fa8b1ab4046ee810a13fbd0f2ce085956f46773c933c19331fc353adadc90681": {
+    "cn": "已选择目录：{name}",
+    "en": "Folder selected: {name}"
+  },
+  "557f77650f9ba7ba5804b5e23cffdd94969f71204d0ab254cee1ef1388e08f80": {
+    "cn": "已取消选择目录",
+    "en": "Folder selection cancelled"
+  },
+  "0d32f0aa1d89424d70c077d7930f1e82b0236f5f6f4ace88e1028557dfd04362": {
+    "cn": "选择目录失败：{msg}",
+    "en": "Failed to select folder: {msg}"
+  },
+  "7e721154d742fa19db6483aefa4caf50885c394ced627ae287a9202a1878310c": {
+    "cn": "读取 .gitignore …",
+    "en": "Reading .gitignore…"
+  },
+  "b4bea531bd78cb9dfb5d68087671bc80095daf518f30c5dda1d464643017db09": {
+    "cn": "扫描源码文件 …",
+    "en": "Scanning source files…"
+  },
+  "a75b5861f6915bf974fe5ba56ad0a44229e5170b6688d3ade2696457f8ebc05e": {
+    "cn": "解析 <locale-text> 与 getLocaleText 调用 …",
+    "en": "Parsing <locale-text> and getLocaleText calls…"
+  },
+  "87a879e087960143c98c7cc545642378ad7f9ff661c039138241540a28594254": {
+    "cn": "计算 hash 与合并 …",
+    "en": "Hashing and merging…"
+  },
+  "85c65f9803a51998d453f46f4796c59cac54f7f4f5c5d71264ce1c2b4e329105": {
+    "cn": "写入 locale-text.json …",
+    "en": "Writing locale-text.json…"
+  },
+  "b519fefee68058e9711a050976bda497c6010ed6ab771531d1ec99f05c65cfe2": {
+    "cn": "完成。已写入 {path}/locale-text.json",
+    "en": "Done. Written to {path}/locale-text.json"
+  },
+  "c387aa0f7e03664abb52a11f371c149e6dc780e4e579ab9b051c567f10c22813": {
+    "cn": "生成失败：{msg}",
+    "en": "Generation failed: {msg}"
+  },
+  "0828d28e6c4dcf1828ec0e4ef5117156baec3dae5df1571083424a5f55efe07c": {
+    "cn": "扫描的文件",
+    "en": "Scanned files"
+  },
+  "80a851b1df45dc50b1e1ee151accdbe734a89e9cbb2f638a465c4f6da1086546": {
+    "cn": "全部条目",
+    "en": "All entries"
+  },
+  "22f794060f30e33bb44283d16ad80d674d1d1f3d07ddc7adbed22ba1dd5b873b": {
+    "cn": "新增条目",
+    "en": "Added entries"
+  },
+  "a35e71030350d7400ceb276b352118f19ab903dc3bbf7fa79d99c8596ed4575e": {
+    "cn": "更新条目",
+    "en": "Updated entries"
+  },
+  "b46cc62b45412529cc9ffa7aa188a30abdc51cd1698bfd19a91e89279c58f229": {
+    "cn": "保留条目",
+    "en": "Kept entries"
+  },
+  "10898a4c276ee2df39f5eecc4829563b8153de9e19e12175c8e8fdfb976cdff8": {
+    "cn": "冗余条目",
+    "en": "Orphaned entries"
+  },
+  "32c60afe0f08824727d5598753a473dae12ed2812e02b7b212d2cfcb02188a2d": {
+    "cn": "{count} 个文件",
+    "en": "{count} files"
+  },
+  "92559c8f277f30267ebe92acaef61330f51f4bf5d7c37f656c85287f7a3fb2c7": {
+    "cn": "{count} 条",
+    "en": "{count} entries"
+  },
+  "6c8d9c98520e0c24081acac585eb0dd06fe906b0e6bbe2c0d29c7bfa7744de79": {
+    "cn": "生成索引",
+    "en": "Generate index"
+  },
+  "71e78f648d12c0448de02fb0d22db36df19ef41b64b398d03de46761eaa25af3": {
+    "cn": "补充语种",
+    "en": "Add languages"
   }
 }

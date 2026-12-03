@@ -712,3 +712,10 @@ a {
   font-weight: 750;
   letter-spacing: 0.06em;
 }
+
+
+.nlib-code .tok-tag { color: var(--md-sys-color-primary); }
+.nlib-code .tok-str { color: var(--md-sys-color-secondary); }
+.nlib-code .tok-key { color: var(--md-sys-color-tertiary); }
+.nlib-code .tok-num { color: var(--md-sys-color-error); }
+.nlib-code .tok-comment { color: var(--md-sys-color-on-surface-variant); font-style: italic; }
