@@ -10,12 +10,18 @@
     <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
     <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
     <style>
-      .article-page { width: min(900px, calc(100% - 32px)); margin: 0 auto; padding: 26px 0 72px; }
+      .article-page { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 26px 0 72px; }
+      .article-layout { display: grid; grid-template-columns: minmax(0, 760px) 220px; gap: 34px; justify-content: center; align-items: start; }
+      .toc { position: sticky; top: 22px; display: grid; gap: 3px; padding: 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-low); }
+      .toc strong { padding: 2px 8px 8px; font-size: 0.7rem; color: var(--md-sys-color-on-surface-variant); letter-spacing: 0.08em; text-transform: uppercase; }
+      .toc a { padding: 6px 8px; border-radius: 8px; color: var(--md-sys-color-on-surface-variant); font-size: 0.72rem; line-height: 1.45; text-decoration: none; }
+      .toc a:hover, .toc a.active { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container-high); }
+      .toc .sub { padding-left: 18px; font-size: 0.68rem; }
       .article-hero { padding: 26px 0 22px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
       .article-eyebrow { color: var(--md-sys-color-primary); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
       .article-hero h1 { margin: 8px 0 10px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -0.03em; }
       .article-hero p { margin: 0; color: var(--md-sys-color-on-surface-variant); line-height: 1.8; font-size: 0.9rem; }
-      .article-body { max-width: 760px; padding: 12px 0; }
+      .article-body { min-width: 0; padding: 12px 0; }
       .article-body st-markdown {
         display: block;
         font-size: 0.9rem;
@@ -26,6 +32,10 @@
       }
       .article-body st-markdown h2 { margin-top: 2.2rem; padding-top: 1rem; border-top: 1px solid var(--md-sys-color-outline-variant); font-size: 1.25rem; }
       .article-body st-markdown pre { overflow: auto; padding: 14px; border-radius: 12px; border: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-lowest); }
+      @media (max-width: 1080px) {
+        .article-layout { grid-template-columns: minmax(0, 760px); }
+        .toc { display: none; }
+      }
     </style>
   </head>
   <body>
@@ -40,8 +50,9 @@
         <h1>Peer 网络连接与数据流</h1>
         <p>从 PeerUser、PeerNode、WebSocket、RTC，到 Store、缓存和各种“为什么”的完整解释。</p>
       </section>
-      <article class="article-body">
-        <st-markdown>
+      <div class="article-layout">
+        <article class="article-body">
+          <st-markdown>
 # 先看整体
 
 ```text
@@ -60,17 +71,6 @@ PeerUser
 - `PeerRuntime`：身份级多连接
 - `PeerNode`：一条 Relay 连接
 - `PeerService`：一个 appId 的应用服务句柄
-
-## 本文回答
-
-1. 用户之间怎么连上？
-2. 消息为什么能发？
-3. RTC 什么时候建立？
-4. RTC 信令走哪里？
-5. 一个用户连两个 Relay 会怎样？
-6. 多个 appId 会各建连接吗？
-7. Store、缓存和转发是什么关系？
-8. 签名和授权是一回事吗？
 
 ## 01 · 用户之间怎么连上
 
@@ -229,8 +229,72 @@ issuer → subject → appId → scopes → expiresAt → signature
 ### Q3 · 为什么同一个用户有两个 appId 却只有一条 WS
 
 因为 appId 是应用层命名空间，不是传输层连接。连接属于 PeerUser / PeerRuntime。
-        </st-markdown>
-      </article>
+          </st-markdown>
+        </article>
+        <aside class="toc">
+          <strong>本文导航</strong>
+          <a href="#sec-01" data-target="01">01 · 用户之间怎么连上</a>
+          <a href="#sec-02" data-target="02">02 · 消息为什么能发</a>
+          <a href="#sec-03" data-target="03">03 · RTC 什么时候建立</a>
+          <a href="#sec-04" data-target="04">04 · RTC 信令走哪里</a>
+          <a href="#sec-05" data-target="05">05 · 两条 Relay</a>
+          <a href="#sec-06" data-target="06">06 · 多个 appId</a>
+          <a href="#sec-07" data-target="07">07 · Store 与缓存</a>
+          <a href="#sec-08" data-target="08">08 · 签名与授权</a>
+          <a href="#sec-09" data-target="09">09 · 常见疑问</a>
+          <a class="sub" href="#q1" data-target="Q1">Q1 · 卡片为空</a>
+          <a class="sub" href="#q2" data-target="Q2">Q2 · close 后还能聊天</a>
+          <a class="sub" href="#q3" data-target="Q3">Q3 · 多 appId 一条连接</a>
+        </aside>
+      </div>
     </main>
+    <script>
+      (() => {
+        const links = [...document.querySelectorAll(".toc a[data-target]")];
+        let headings = [];
+
+        const setup = () => {
+          const markdown = document.querySelector("st-markdown");
+          const root = markdown?.shadowRoot;
+          if (!root) return false;
+          headings = [...root.querySelectorAll("h2, h3")].filter((heading) =>
+            /^(\d{2}|Q\d) ·/.test(heading.textContent.trim()),
+          );
+          return headings.length > 0;
+        };
+
+        const scrollToTarget = (target) => {
+          const heading = headings.find((item) => item.textContent.trim().startsWith(target + " ·"));
+          heading?.scrollIntoView({ behavior: "smooth", block: "start" });
+        };
+
+        links.forEach((link) => {
+          link.addEventListener("click", (event) => {
+            event.preventDefault();
+            scrollToTarget(link.dataset.target);
+          });
+        });
+
+        const updateActive = () => {
+          let active = null;
+          for (const heading of headings) {
+            if (heading.getBoundingClientRect().top <= 120) active = heading;
+          }
+          links.forEach((link) => link.classList.toggle("active", Boolean(active) && active.textContent.trim().startsWith(link.dataset.target + " ·")));
+        };
+
+        const boot = () => {
+          if (!setup()) {
+            requestAnimationFrame(boot);
+            return;
+          }
+          window.addEventListener("scroll", updateActive, { passive: true });
+          updateActive();
+        };
+
+        customElements.whenDefined("st-markdown").then(() => requestAnimationFrame(boot));
+        boot();
+      })();
+    </script>
   </body>
 </html>
