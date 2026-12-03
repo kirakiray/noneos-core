@@ -167,35 +167,42 @@ export function createCodeHistory(element) {
 }
 
 export function createStepResults(element, { emptyText = "" } = {}) {
-  const entries = new Map();
+  const root = element.ele || element;
+  const boxes = new Map();
 
-  function render() {
-    if (entries.size === 0) {
-      element.html = `<div class="case-result-empty">${emptyText}</div>`;
-      return;
-    }
-    element.html = [...entries.entries()]
-      .sort(([a], [b]) => a - b)
-      .map(([, entry]) => `
-        <div class="case-result-step">
-          <div class="case-result-step-title">${typeof entry.index === "number" ? `Step ${String(entry.index + 1).padStart(2, "0")} · ` : ""}${entry.title}</div>
-          ${entry.html}
-        </div>`)
-      .join("");
+  function empty() {
+    root.innerHTML = `<div class="case-result-empty">${emptyText}</div>`;
+  }
+
+  function createBox(index, title) {
+    const box = document.createElement("div");
+    box.className = "case-result-step";
+    box.dataset.step = String(index);
+    box.innerHTML = `
+      <div class="case-result-step-title"></div>
+      <div class="case-result-step-body"></div>`;
+    root.append(box);
+    boxes.set(index, box);
+    return box;
   }
 
   return {
     set(index, title, html) {
-      for (const key of [...entries.keys()]) {
-        if (key > index) entries.delete(key);
+      for (const [key, box] of [...boxes.entries()]) {
+        if (key > index) {
+          box.remove();
+          boxes.delete(key);
+        }
       }
-      entries.set(index, { index, title, html });
-      render();
+      root.querySelector(".case-result-empty")?.remove();
+      const box = boxes.get(index) || createBox(index, title);
+      box.querySelector(".case-result-step-title").textContent =
+        `${typeof index === "number" ? `Step ${String(index + 1).padStart(2, "0")} · ` : ""}${title}`;
+      box.querySelector(".case-result-step-body").innerHTML = html;
     },
     clear() {
-      entries.clear();
-      render();
+      boxes.clear();
+      empty();
     },
-    render,
   };
 }
