@@ -696,3 +696,19 @@ a {
     display: none;
   }
 }
+
+
+.case-result-step {
+  padding: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-lowest);
+}
+.case-result-step + .case-result-step { margin-top: 10px; }
+.case-result-step-title {
+  margin-bottom: 8px;
+  color: var(--md-sys-color-primary);
+  font-size: 0.66rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}

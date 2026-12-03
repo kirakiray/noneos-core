@@ -219,7 +219,7 @@
 
     <script type="module">
       import { PeerUser } from "/nos/peer/index.js";
-      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
 
       const RELAY_URL = "ws://localhost:8081";
       const SERVICE_ID = "noneos-case-blog-cache";
@@ -239,6 +239,7 @@
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");
       const result = $("#case-result");
+      const resultSteps = createStepResults(result, "第 3 步查询并缓存，第 4 步离线读取。");
       let userA;
       let userB;
       let blogA;
@@ -286,6 +287,7 @@
           throw error;
         }
         setStatus(status, "已连接", "ok");
+        resultSteps.set(0, "连接完成", `<div class="case-log" style="margin: 0"><div><strong>读者</strong> ${userA.card.name}</div><div><strong>作者</strong> ${userB.card.name}</div></div>`);
       }
 
       async function publish() {
@@ -300,7 +302,7 @@
           );
         }
         setStatus(status, "已发布 2 篇", "ok");
-        result.html = `<div class="case-log" style="margin: 0"><div><strong>作者记录</strong> ${samplePosts.length}</div></div>`;
+        resultSteps.set(1, "作者本地发布", `<div class="case-log" style="margin: 0"><div><strong>作者记录</strong> ${samplePosts.length}</div></div>`);
       }
 
       async function syncCache() {
@@ -316,13 +318,13 @@
         });
 
         setStatus(status, "缓存已同步", "ok");
-        result.html = `
+        resultSteps.set(2, "缓存同步结果", `
           <div class="case-log" style="margin: 0">
             <div><strong>fetch</strong> ${stats.fetched}</div>
             <div><strong>写入缓存</strong> ${stats.updated}</div>
             <div><strong>跳过</strong> ${stats.skipped}</div>
             <div><strong>pages</strong> ${stats.pages}</div>
-          </div>`;
+          </div>`);
       }
 
       async function readOffline() {
@@ -338,7 +340,7 @@
         });
 
         setStatus(status, "作者离线，缓存可读", "ok");
-        result.html = `
+        resultSteps.set(3, "离线缓存读取", `
           <div class="store-posts">
             ${page.records
               .map(
@@ -352,7 +354,7 @@
                   </article>`,
               )
               .join("")}
-          </div>`;
+          </div>`);
       }
 
       async function clearAndReadLocal() {
@@ -368,11 +370,11 @@
         });
 
         setStatus(status, "缓存已清理", "ok");
-        result.html = `
+        resultSteps.set(4, "清理后的缓存", `
           <div class="case-log" style="margin: 0">
             <div><strong>清理记录</strong> ${cleared}</div>
             <div><strong>剩余记录</strong> ${page.records.length}</div>
-          </div>`;
+          </div>`);
       }
 
       const steps = [
@@ -404,7 +406,9 @@ const userA = await PeerUser.ensure();
 const userB = await PeerUser.ensure("cache-author");
 
 await userA.connect(RELAY_URL);
-await userB.connect(RELAY_URL);`);
+await userB.connect(RELAY_URL);
+
+console.log(userA.nodes.length, userB.nodes.length);`);
               await connect();
               return;
             }
@@ -482,6 +486,7 @@ console.log(page.records.length);
             await clearAndReadLocal();
           } catch (error) {
             setStatus(status, "运行失败", "err");
+            resultSteps.clear();
             result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
           }
         },

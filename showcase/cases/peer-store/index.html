@@ -210,7 +210,7 @@
 
     <script type="module">
       import { PeerUser } from "/nos/peer/index.js";
-      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
 
       // 本地默认 Relay
       const RELAY_URL = "ws://localhost:8081";
@@ -232,6 +232,8 @@
       const status = $("#case-status");
       const discoveryResult = $("#discovery-result");
       const recordResult = $("#record-result");
+      const discoverySteps = createStepResults(discoveryResult, "连接后显示在线作者 userId。");
+      const recordSteps = createStepResults(recordResult, "第 4 步后显示该作者的博客记录。");
       const recordCount = $("#record-count");
       let userA;
       let userB;
@@ -250,8 +252,8 @@
       async function closeNodes() {
         authors = [];
         feed = [];
-        discoveryResult.html = `<div class="case-result-empty">连接后显示在线作者 userId。</div>`;
-        recordResult.html = `<div class="case-result-empty">第 4 步后显示该作者的博客记录。</div>`;
+        discoverySteps.clear();
+        recordSteps.clear();
         recordCount.text = "0";
         for (const node of [userA, userB]) {
           try {
@@ -284,12 +286,12 @@
         }
 
         setStatus(status, "已连接", "ok");
-        discoveryResult.html = `
+        discoverySteps.set(0, "连接完成", `
           <div class="case-log" style="margin: 0; max-height: 220px">
             <div><strong>读者 A</strong> ${userA.card.name}</div>
             <div><strong>作者 B</strong> ${userB.card.name}</div>
             <div><strong>作者 userId</strong> ${userB.id}</div>
-          </div>`;
+          </div>`);
       }
 
       async function publish() {
@@ -308,12 +310,12 @@
 
         const local = await posts.listLocal({ limit: 20 });
         setStatus(status, "本地已发布", "ok");
-        discoveryResult.html = `
+        discoverySteps.set(1, "作者本地发布", `
           <div class="case-log" style="margin: 0; max-height: 220px">
             <div><strong>作者本地记录</strong> ${local.length}</div>
             <div><strong>作者 userId</strong> ${userB.id}</div>
             <div><strong>服务</strong> ${SERVICE_ID}</div>
-          </div>`;
+          </div>`);
       }
 
       async function findAuthors() {
@@ -324,18 +326,18 @@
         if (authors.length === 0) throw new Error("没有找到在线作者");
 
         feed = [];
-        recordResult.html = `<div class="case-result-empty">第 4 步后显示该作者的博客记录。</div>`;
+        recordSteps.clear();
         recordCount.text = "0";
 
         const userIds = authors.map((author) => author.id);
         setStatus(status, "已找到作者", "ok");
-        discoveryResult.html = `
+        discoverySteps.set(2, "服务发现结果", `
           <div class="case-log" style="margin: 0; max-height: 240px">
             <div><strong>appId</strong> ${SERVICE_ID}</div>
             <div><strong>在线作者</strong> ${authors.length}</div>
             <div><strong>userIds</strong></div>
             <pre class="case-response" style="max-height: none">${escapeHtml(JSON.stringify(userIds, null, 2))}</pre>
-          </div>`;
+          </div>`);
       }
 
       async function pullPosts() {
@@ -352,7 +354,7 @@
 
         setStatus(status, "记录已拉取", "ok");
         recordCount.text = `${feed.length} 篇`;
-        recordResult.html = `
+        recordSteps.set(3, "拉取到的博客记录", `
           <div class="store-posts">
             ${feed
               .map(
@@ -366,7 +368,7 @@
                   </article>`,
               )
               .join("")}
-          </div>`;
+          </div>`);
       }
 
       const steps = [
@@ -397,7 +399,9 @@ const userA = await PeerUser.ensure();
 const userB = await PeerUser.ensure("store-author");
 
 await userA.connect(RELAY_URL);
-await userB.connect(RELAY_URL);`);
+await userB.connect(RELAY_URL);
+
+console.log(userA.nodes.length, userB.nodes.length);`);
               await connect();
               return;
             }
@@ -414,7 +418,9 @@ const posts = blogB.store.collection("posts");
 await posts.put(
   { title: "为什么把博客放进浏览器", body: "……" },
   { id: "browser-blog" },
-);`);
+);
+
+console.log(await posts.listLocal({ limit: 20 }));`);
               await publish();
               return;
             }
@@ -459,6 +465,7 @@ console.log(feed);
             await pullPosts();
           } catch (error) {
             setStatus(status, "运行失败", "err");
+            discoverySteps.clear();
             discoveryResult.html = `
               <div class="case-result-empty" style="color: var(--md-sys-color-error)">
                 ${escapeHtml(error?.message || error)}

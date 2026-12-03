@@ -147,7 +147,7 @@
 
     <script type="module">
       import { PeerUser } from "/nos/peer/index.js";
-      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
 
       const RELAY_URL = "ws://localhost:8081";
       const SERVICE_ID = "noneos-case-blog-page";
@@ -160,6 +160,7 @@
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");
       const result = $("#case-result");
+      const resultSteps = createStepResults(result, "运行后显示连接、发布、发现和翻页结果。");
       let userA;
       let userB;
       let blogA;
@@ -205,6 +206,7 @@
           throw error;
         }
         setStatus(status, "已连接", "ok");
+        resultSteps.set(0, "连接完成", `<div class="case-log" style="margin: 0"><div><strong>读者</strong> ${userA.card.name}</div><div><strong>作者</strong> ${userB.card.name}</div><div><strong>作者 userId</strong> ${userB.id}</div></div>`);
       }
 
       async function publish() {
@@ -219,11 +221,11 @@
           );
         }
         setStatus(status, "已发布 5 篇", "ok");
-        result.html = `
+        resultSteps.set(1, "作者本地发布", `
           <div class="case-log" style="margin: 0">
             <div><strong>作者记录</strong> ${samplePosts.length}</div>
             <div><strong>排序</strong> updatedAt DESC, id DESC</div>
-          </div>`;
+          </div>`);
       }
 
       async function findAuthors() {
@@ -232,12 +234,12 @@
         authors = await blogA.find();
         if (authors.length === 0) throw new Error("没有找到作者");
         setStatus(status, "已找到作者", "ok");
-        result.html = `
+        resultSteps.set(2, "服务发现结果", `
           <div class="case-log" style="margin: 0">
             <div><strong>发现作者</strong> ${authors.length}</div>
             <div><strong>userIds</strong></div>
             <pre class="case-response" style="max-height: none">${escapeHtml(JSON.stringify(authors.map((a) => a.id), null, 2))}</pre>
-          </div>`;
+          </div>`);
       }
 
       async function paginate() {
@@ -267,7 +269,7 @@
         });
 
         setStatus(status, "翻页完成", "ok");
-        result.html = `
+        resultSteps.set(3, "queryPage 翻页结果", `
           <div class="case-log" style="margin: 0">
             <div><strong>Page 1</strong></div>
             <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page1), null, 2))}</pre>
@@ -275,7 +277,7 @@
             <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page2), null, 2))}</pre>
             <div><strong>Page 3</strong></div>
             <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page3), null, 2))}</pre>
-          </div>`;
+          </div>`);
       }
 
       const steps = [
@@ -322,7 +324,9 @@ for (const post of samplePosts) {
     { title: post.title, body: post.body },
     { id: post.id },
   );
-}`);
+}
+
+console.log(await posts.listLocal({ limit: 20 }));`);
               await publish();
               return;
             }
@@ -381,6 +385,7 @@ console.log(page3.nextCursor);
             await paginate();
           } catch (error) {
             setStatus(status, "运行失败", "err");
+            resultSteps.clear();
             result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
           }
         },

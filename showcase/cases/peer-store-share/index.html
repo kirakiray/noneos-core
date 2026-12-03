@@ -155,7 +155,7 @@
 
     <script type="module">
       import { PeerUser } from "/nos/peer/index.js";
-      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
 
       const RELAY_URL = "ws://localhost:8081";
       const SERVICE_ID = "noneos-case-blog-share";
@@ -167,6 +167,7 @@
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");
       const result = $("#case-result");
+      const resultSteps = createStepResults(result, "连接后显示 A、B、C 的转发与读取结果。");
       let userA;
       let userB;
       let userC;
@@ -217,12 +218,12 @@
           throw error;
         }
         setStatus(status, "已连接", "ok");
-        result.html = `
+        resultSteps.set(0, "连接完成", `
           <div class="case-log" style="margin: 0">
             <div><strong>A</strong> ${userA.id}</div>
             <div><strong>B</strong> ${userB.id}</div>
             <div><strong>C</strong> ${userC.id}</div>
-          </div>`;
+          </div>`);
       }
 
       async function publishA() {
@@ -237,7 +238,7 @@
           );
         }
         setStatus(status, "A 已发布", "ok");
-        result.html = `<div class="case-log" style="margin: 0"><div><strong>A 的文章</strong> ${POSTS.length}</div></div>`;
+        resultSteps.set(1, "A 本地发布", `<div class="case-log" style="margin: 0"><div><strong>A 的文章</strong> ${POSTS.length}</div></div>`);
       }
 
       async function cacheB() {
@@ -259,11 +260,11 @@
         });
 
         setStatus(status, "B 已缓存并分享", "ok");
-        result.html = `
+        resultSteps.set(2, "B 缓存并分享", `
           <div class="case-log" style="margin: 0">
             <div><strong>B 缓存 A 记录</strong> ${stats.updated}</div>
             <div><strong>已 share</strong> ${author.id.slice(0, 12)}…</div>
-          </div>`;
+          </div>`);
       }
 
       async function readViaB() {
@@ -284,7 +285,7 @@
         });
 
         setStatus(status, "C 已从 B 读取", "ok");
-        result.html = `
+        resultSteps.set(3, "C 从 B 读取", `
           <div class="case-log" style="margin: 0; margin-bottom: 10px">
             <div><strong>服务提供者</strong> B</div>
             <div><strong>记录</strong> ${page.records.length}</div>
@@ -301,7 +302,7 @@
                   </article>`,
               )
               .join("")}
-          </div>`;
+          </div>`);
       }
 
       const steps = [
@@ -331,7 +332,9 @@ await Promise.all([
   userA.connect("ws://localhost:8081"),
   userB.connect("ws://localhost:8081"),
   userC.connect("ws://localhost:8081"),
-]);`);
+]);
+
+console.log(userA.nodes.length, userB.nodes.length, userC.nodes.length);`);
               await connect();
               return;
             }
@@ -344,7 +347,9 @@ const posts = blogA.store.collection("posts");
 await posts.put(
   { title: "A 的第一篇", body: "……" },
   { id: "share-post-1" },
-);`);
+);
+
+console.log(await posts.listLocal({ limit: 20 }));`);
               await publishA();
               return;
             }
@@ -365,7 +370,9 @@ await blogB.store.cache.share({
   from: [author.id],
   collection: "posts",
   ttl: 60 * 60 * 1000,
-});`);
+});
+
+console.log("shared from:", author.id);`);
               await cacheB();
               return;
             }
@@ -391,6 +398,7 @@ console.log(page.records.map((record) => ({
             await readViaB();
           } catch (error) {
             setStatus(status, "运行失败", "err");
+            resultSteps.clear();
             result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
           }
         },

@@ -165,3 +165,37 @@ export function createCodeHistory(element) {
     render,
   };
 }
+
+export function createStepResults(element, { emptyText = "" } = {}) {
+  const entries = new Map();
+
+  function render() {
+    if (entries.size === 0) {
+      element.html = `<div class="case-result-empty">${emptyText}</div>`;
+      return;
+    }
+    element.html = [...entries.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([, entry]) => `
+        <div class="case-result-step">
+          <div class="case-result-step-title">${typeof entry.index === "number" ? `Step ${String(entry.index + 1).padStart(2, "0")} · ` : ""}${entry.title}</div>
+          ${entry.html}
+        </div>`)
+      .join("");
+  }
+
+  return {
+    set(index, title, html) {
+      for (const key of [...entries.keys()]) {
+        if (key > index) entries.delete(key);
+      }
+      entries.set(index, { index, title, html });
+      render();
+    },
+    clear() {
+      entries.clear();
+      render();
+    },
+    render,
+  };
+}

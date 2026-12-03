@@ -170,7 +170,7 @@
 
     <script type="module">
       import { init } from "/nos/fs/main.js";
-      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
 
       const ROOT = "cases-demo";
       const PATH = `${ROOT}/hello.html`;
@@ -193,6 +193,7 @@
       const codeHistory = createCodeHistory(codeBox);
       const status = $("#case-status");
       const result = $("#case-result");
+      const resultSteps = createStepResults(result, "运行这一步后，这里会显示文件与 GET 的结果。");
       const openButtons = [...document.querySelectorAll(".case-open")].map((el) => $(el));
       let root;
       let file;
@@ -201,17 +202,14 @@
         codeHistory.set(wizard.current, title, code);
       }
 
-      function emptyResult(text) {
-        result.html = `<div class="case-result-empty">${text}</div>`;
-      }
-
       function showError(error) {
         setStatus(status, "运行失败", "err");
+        resultSteps.clear();
         result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${String(error?.message || error)}</div>`;
       }
 
-      function showFile(text) {
-        result.html = `<pre class="case-response">${text.replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</pre>`;
+      function showFile(text, index, title = "文件内容") {
+        resultSteps.set(index, title, `<pre class="case-response">${text.replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</pre>`);
       }
 
       async function ensureFile() {
@@ -249,7 +247,7 @@ const file = await root.get("hello.html", { create: "file" });
 
 console.log("文件已就绪:", file);`, "准备 OPFS 空间");
               setStatus(status, "存储空间已就绪", "ok");
-              emptyResult("OPFS 根目录已创建。点击下一步写入内容。");
+              resultSteps.set(0, "OPFS 根目录", `<div class="case-result-empty">已创建 cases-demo/hello.html，点击下一步写入内容。</div>`);
               return;
             }
 
@@ -261,7 +259,7 @@ console.log("文件已就绪:", file);`, "准备 OPFS 空间");
 await file.write(${JSON.stringify(V1)});
 
 console.log(await file.text());`, "写入文件");
-              showFile(await file.text());
+              showFile(await file.text(), 1, "写入后的文件内容");
               setStatus(status, "文件已写入", "ok");
               return;
             }
@@ -275,9 +273,9 @@ console.log(await file.text());`, "写入文件");
 const html = await response.text();
 
 console.log(response.status, response.headers.get("content-type"));`, "通过 URL 读取");
-              result.html = `
+              resultSteps.set(2, "浏览器 GET", `
                 <iframe class="case-preview-frame" title="OPFS 文件预览" src="${URL}?t=${Date.now()}"></iframe>
-                <pre class="case-response">HTTP ${response.status} · ${response.headers.get("content-type") || "text/html"}\n\n${text.replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</pre>`;
+                <pre class="case-response">HTTP ${response.status} · ${response.headers.get("content-type") || "text/html"}\n\n${text.replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</pre>`);
               openButtons.forEach((button) => button.attr("disabled", null));
               setStatus(status, "GET 成功", "ok");
               return;
@@ -295,9 +293,9 @@ const response = await fetch("${URL}");
 const html = await response.text();
 
 // URL 不变，内容已经更新`, "更新文件");
-            result.html = `
+            resultSteps.set(3, "更新后的文件", `
               <iframe class="case-preview-frame" title="更新后的 OPFS 文件" src="${URL}?t=${Date.now()}"></iframe>
-              <pre class="case-response">HTTP ${response.status} · 已读取 ${text.length} 个字符</pre>`;
+              <pre class="case-response">HTTP ${response.status} · 已读取 ${text.length} 个字符</pre>`);
             openButtons.forEach((button) => button.attr("disabled", null));
             setStatus(status, "文件已更新", "ok");
           } catch (error) {

@@ -183,7 +183,7 @@
 
     <script type="module">
       import { PeerUser } from "/nos/peer/index.js";
-      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
 
       const RELAY_A = "ws://localhost:8081";
       const RELAY_B = "ws://localhost:8082";
@@ -196,6 +196,7 @@
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");
       const result = $("#case-result");
+      const resultSteps = createStepResults(result, "连接两条 Relay 后显示运行时状态。");
       let userA;
       let userB;
       let blogA;
@@ -243,12 +244,12 @@
           throw error;
         }
         setStatus(status, "已连接", "ok");
-        result.html = `
+        resultSteps.set(0, "连接结果", `
           <div class="case-log" style="margin: 0">
             <div><strong>userA 连接数</strong> ${userA.nodes.length}</div>
             <div><strong>userB 连接数</strong> ${userB.nodes.length}</div>
             <div><strong>作者 userId</strong> ${userB.id}</div>
-          </div>`;
+          </div>`);
       }
 
       async function publish() {
@@ -263,12 +264,12 @@
           );
         }
         setStatus(status, "已发布并声明", "ok");
-        result.html = `
+        resultSteps.set(1, "发布并声明服务", `
           <div class="case-log" style="margin: 0">
             <div><strong>blogB 绑定</strong> userB</div>
             <div><strong>serve 连接数</strong> ${userB.nodes.length}</div>
             <div><strong>文章</strong> ${samplePosts.length}</div>
-          </div>`;
+          </div>`);
       }
 
       async function discover() {
@@ -278,12 +279,12 @@
         if (authors.length === 0) throw new Error("没有找到作者");
 
         setStatus(status, "已发现作者", "ok");
-        result.html = `
+        resultSteps.set(2, "跨 Relay 发现", `
           <div class="case-log" style="margin: 0">
             <div><strong>userA 连接数</strong> ${userA.nodes.length}</div>
             <div><strong>发现作者</strong> ${authors.length}</div>
             <div><strong>作者 userId</strong> ${authors[0].id}</div>
-          </div>`;
+          </div>`);
       }
 
       async function failover() {
@@ -299,7 +300,7 @@
           limit: 20,
         });
         setStatus(status, "已重新拉取", "ok");
-        result.html = `
+        resultSteps.set(3, "再次拉取", `
           <div class="case-log" style="margin: 0; margin-bottom: 10px">
             <div><strong>userB 连接</strong> ${userB.nodes.filter((node) => node.state === "open").length}</div>
             <div><strong>重新发现作者</strong> ${authors.length}</div>
@@ -315,7 +316,7 @@
                   </article>`,
               )
               .join("")}
-          </div>`;
+          </div>`);
       }
 
       async function showScores() {
@@ -327,7 +328,7 @@
           return rows;
         };
         setStatus(status, "探测完成", "ok");
-        result.html = `<div class="case-log" style="margin: 0">${format(userA, "A")}${format(userB, "B")}</div>`;
+        resultSteps.set(4, "Relay RTT 与失败率", `<div class="case-log" style="margin: 0">${format(userA, "A")}${format(userB, "B")}</div>`);
       }
 
       const steps = [
@@ -358,7 +359,9 @@ await Promise.all([
   userA.connect("ws://localhost:8082"),
   userB.connect("ws://localhost:8081"),
   userB.connect("ws://localhost:8082"),
-]);`);
+]);
+
+console.log(userA.nodes.length, userB.nodes.length);`);
               await connect();
               return;
             }
@@ -369,7 +372,9 @@ const blogB = await userB.store.open("noneos-case-blog-runtime");
 await blogB.serve();
 
 const posts = blogB.store.collection("posts");
-await posts.put({ title: "服务跟着身份走", body: "……" });`);
+await posts.put({ title: "服务跟着身份走", body: "……" });
+
+console.log(await posts.listLocal({ limit: 20 }));`);
               await publish();
               return;
             }
@@ -409,6 +414,7 @@ console.log(userA.relayStats.map((item) => ({
             await showScores();
           } catch (error) {
             setStatus(status, "运行失败", "err");
+            resultSteps.clear();
             result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
           }
         },

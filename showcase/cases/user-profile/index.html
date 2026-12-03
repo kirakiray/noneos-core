@@ -198,12 +198,13 @@
 
     <script type="module">
       import { PeerCard, PeerUser } from "/nos/peer/index.js";
-      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
 
       const codeBox = $("#case-code");
       const codeHistory = createCodeHistory(codeBox);
       const status = $("#case-status");
       const profileBox = $("#case-profile");
+      const resultSteps = createStepResults(profileBox, "创建身份后显示用户档案。");
       const name1 = $("#name-1");
       const bio1 = $("#bio-1");
       const name2 = $("#name-2");
@@ -220,34 +221,38 @@
 
       const initial = (name) => (name ? name.trim().slice(0, 1).toUpperCase() : "?");
 
-      function renderProfile() {
-        if (!user) return;
-        const name = profile?.name || "未命名用户";
-        const bio = profile?.bio || "还没有简介。";
-        const updated = profile?.updatedAt
-          ? new Date(profile.updatedAt).toLocaleString()
+      function profileHtml(data = profile) {
+        const name = data?.name || "未命名用户";
+        const bio = data?.bio || "还没有简介。";
+        const updated = data?.updatedAt
+          ? new Date(data.updatedAt).toLocaleString()
           : "尚未保存";
-        profileBox.html = `
+        return `
           <div class="case-profile">
             <div class="case-profile-row">
               <div class="case-profile-avatar">${escapeHtml(initial(name))}</div>
               <div style="min-width: 0">
                 <div class="case-profile-name">${escapeHtml(name)}</div>
-                <div class="case-profile-id">${escapeHtml(user.id)}</div>
+                <div class="case-profile-id">${escapeHtml(user?.id)}</div>
               </div>
             </div>
             <div class="case-copy" style="font-size: 0.82rem; color: var(--md-sys-color-on-surface-variant)">
               ${escapeHtml(bio)}
             </div>
             <div class="case-code-inline">updatedAt · ${escapeHtml(updated)}</div>
-            <div class="case-code-inline">publicKey · ${escapeHtml(user.identity.publicKey.slice(0, 28))}…</div>
+            <div class="case-code-inline">publicKey · ${escapeHtml(user?.identity.publicKey.slice(0, 28))}…</div>
           </div>`;
       }
 
-      async function saveProfile(values) {
+      function renderProfile(index, title, data = profile) {
+        if (!user) return;
+        resultSteps.set(index, title, profileHtml(data));
+      }
+
+      async function saveProfile(values, index = 2) {
         await user.updateCard(values);
         profile = user.card;
-        renderProfile();
+        renderProfile(index, "更新后的资料");
       }
 
       function readForm(name, bio) {
@@ -283,7 +288,8 @@
             if (index === 0) {
               user = await PeerUser.ensure();
               profile = user.card;
-              renderProfile();
+              resultSteps.clear();
+              renderProfile(0, "身份卡片");
               setStatus(status, "身份已就绪", "ok");
               codeHistory.set(index, "创建/加载用户", `import { PeerUser } from "/nos/peer/index.js";
 
@@ -296,6 +302,7 @@ console.log("publicKey:", user.identity.publicKey);`);
 
             if (index === 1) {
               fillForm(name1, bio1, profile);
+              renderProfile(1, "填写中的资料", { ...profile, name: "林墨", bio: "正在用 NoneOS Core 做一个去中心化应用。" });
               codeHistory.set(index, "写入用户资料", `// 卡片挂在 user 上
 await user.updateCard({
   name: "林墨",
@@ -309,6 +316,7 @@ console.log(user.card);`);
 
             if (index === 2) {
               fillForm(name2, bio2, profile);
+              renderProfile(2, "准备更新的资料", { ...profile, name: "林墨 · 更新版", bio: "资料已经更新，但 userId 不变。" });
               codeHistory.set(index, "更新用户资料", `// 同一个 user.card，直接更新
 await user.updateCard({
   name: "林墨 · 更新版",
@@ -336,7 +344,7 @@ console.log(card);
 
 // 验证签名，以及 userId === SHA-256(publicKey)
 console.log(await PeerCard.verify(card)); // true`);
-            profileBox.html = `
+            resultSteps.set(3, "读取并验证", `
               <div class="case-profile">
                 <div class="case-profile-row">
                   <div class="case-profile-avatar">${escapeHtml(initial(saved?.name))}</div>
@@ -349,10 +357,11 @@ console.log(await PeerCard.verify(card)); // true`);
                 <div class="case-code-inline" style="color: var(--md-sys-color-${cardValid ? "success" : "error"})">
                   签名验证 · ${cardValid ? "有效" : "无效"}
                 </div>
-              </div>`;
+              </div>`);
             setStatus(status, cardValid ? "卡片签名有效" : "卡片签名无效", cardValid ? "ok" : "err");
           } catch (error) {
             setStatus(status, "运行失败", "err");
+            resultSteps.clear();
             profileBox.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
           }
         },

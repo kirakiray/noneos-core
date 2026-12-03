@@ -145,7 +145,7 @@
 
     <script type="module">
       import { PeerUser } from "/nos/peer/index.js";
-      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
 
       const RELAY_URL = "ws://localhost:8081";
       const SERVICE_ID = "noneos-case-blog-delete";
@@ -157,6 +157,7 @@
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");
       const result = $("#case-result");
+      const resultSteps = createStepResults(result, "第 3 步后显示 tombstone，第 4 步对比查询结果。");
       let userA;
       let userB;
       let blogA;
@@ -202,6 +203,7 @@
           throw error;
         }
         setStatus(status, "已连接", "ok");
+        resultSteps.set(0, "连接完成", `<div class="case-log" style="margin: 0"><div><strong>读者</strong> ${userA.card.name}</div><div><strong>作者</strong> ${userB.card.name}</div></div>`);
       }
 
       async function publish() {
@@ -216,10 +218,10 @@
           );
         }
         setStatus(status, "已发布 2 篇", "ok");
-        result.html = `
+        resultSteps.set(1, "作者本地发布", `
           <div class="case-log" style="margin: 0">
             <div><strong>已发布</strong> post-1 / post-2</div>
-          </div>`;
+          </div>`);
       }
 
       async function removePost() {
@@ -227,12 +229,12 @@
         const posts = blogB.store.collection("posts");
         const tombstone = await posts.delete("post-1");
         setStatus(status, "已删除 post-1", "ok");
-        result.html = `
+        resultSteps.set(2, "删除后的 tombstone", `
           <div class="case-log" style="margin: 0">
             <div><strong>tombstone id</strong> ${tombstone.id}</div>
             <div><strong>deleted</strong> ${tombstone.deleted}</div>
             <div><strong>payload</strong> ${String(tombstone.payload)}</div>
-          </div>`;
+          </div>`);
       }
 
       async function compare() {
@@ -261,13 +263,13 @@
         });
 
         setStatus(status, "对比完成", "ok");
-        result.html = `
+        resultSteps.set(3, "查询结果对比", `
           <div class="case-log" style="margin: 0">
             <div><strong>普通 queryPage</strong></div>
             <pre class="case-response" style="max-height: 150px">${escapeHtml(JSON.stringify(visible.records.map(shape), null, 2))}</pre>
             <div><strong>includeDeleted: true</strong></div>
             <pre class="case-response" style="max-height: 220px">${escapeHtml(JSON.stringify(all.records.map(shape), null, 2))}</pre>
-          </div>`;
+          </div>`);
       }
 
       const steps = [
@@ -298,7 +300,9 @@ const userA = await PeerUser.ensure();
 const userB = await PeerUser.ensure("delete-author");
 
 await userA.connect(RELAY_URL);
-await userB.connect(RELAY_URL);`);
+await userB.connect(RELAY_URL);
+
+console.log(userA.nodes.length, userB.nodes.length);`);
               await connect();
               return;
             }
@@ -316,7 +320,9 @@ await posts.put(
 await posts.put(
   { title: "这篇会保留", body: "……" },
   { id: "post-2" },
-);`);
+);
+
+console.log(await posts.listLocal({ limit: 20 }));`);
               await publish();
               return;
             }
@@ -362,6 +368,7 @@ console.log(all.records.map((r) => r.id));
             await compare();
           } catch (error) {
             setStatus(status, "运行失败", "err");
+            resultSteps.clear();
             result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
           }
         },

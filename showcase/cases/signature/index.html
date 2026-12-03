@@ -151,11 +151,12 @@
 
     <script type="module">
       import { PeerUser, verifySignature } from "/nos/peer/index.js";
-      import { createCaseWizard, createCodeHistory, setStatus } from "/showcase/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
 
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");
       const result = $("#case-result");
+      const resultSteps = createStepResults(result, "加载用户后开始签名。");
       const ORIGINAL = JSON.stringify({
         appId: "noneos-blog",
         action: "publish",
@@ -171,8 +172,8 @@
           .replaceAll(">", "&gt;")
           .replaceAll('"', "&quot;");
 
-      function renderSignature() {
-        result.html = `
+      function renderSignature(index, title) {
+        resultSteps.set(index, title, `
           <div class="sig-block">
             <div>
               <div class="sig-label">message</div>
@@ -184,38 +185,38 @@
             </div>
             <div class="sig-label">publicKey</div>
             <div class="sig-value">${escapeHtml(user?.identity?.publicKey?.slice(0, 58) ?? "")}…</div>
-          </div>`;
+          </div>`);
       }
 
       async function load() {
         user = await PeerUser.ensure();
         signature = "";
         setStatus(status, "用户已加载", "ok");
-        result.html = `
+        resultSteps.set(0, "用户身份", `
           <div class="sig-block">
             <div><strong>userId</strong></div>
             <div class="sig-value">${escapeHtml(user.id)}</div>
             <div class="sig-label">hasPrivateKey · ${user.identity.hasPrivateKey}</div>
-          </div>`;
+          </div>`);
       }
 
       async function sign() {
         if (!user) throw new Error("请先加载用户");
         signature = await user.identity.sign(ORIGINAL);
         setStatus(status, "已签名", "ok");
-        renderSignature();
+        renderSignature(1, "签名结果");
       }
 
       async function verifyOriginal() {
         if (!signature) throw new Error("请先签名");
         const valid = await verifySignature(user.identity.publicKey, ORIGINAL, signature);
         setStatus(status, valid ? "原内容验证通过" : "验证失败", valid ? "ok" : "err");
-        result.html = `
+        resultSteps.set(2, "验证原内容", `
           <div class="sig-block">
             <div><strong>原始 message</strong></div>
             <div class="sig-value">${escapeHtml(ORIGINAL)}</div>
             <div class="${valid ? "sig-ok" : "sig-bad"}">verifySignature → ${valid}</div>
-          </div>`;
+          </div>`);
       }
 
       async function verifyTampered() {
@@ -223,13 +224,13 @@
         const tampered = ORIGINAL.replace("publish", "delete");
         const valid = await verifySignature(user.identity.publicKey, tampered, signature);
         setStatus(status, valid ? "意外通过" : "篡改被拒绝", valid ? "err" : "ok");
-        result.html = `
+        resultSteps.set(3, "篡改后验证", `
           <div class="sig-block">
             <div><strong>被修改的 message</strong></div>
             <div class="sig-value">${escapeHtml(tampered)}</div>
             <div class="${valid ? "sig-ok" : "sig-bad"}">verifySignature → ${valid}</div>
             <div class="sig-label">签名仍是原来的签名，但内容已经不匹配。</div>
-          </div>`;
+          </div>`);
       }
 
       const steps = [
@@ -301,6 +302,7 @@ console.log(valid); // false`);
             await verifyTampered();
           } catch (error) {
             setStatus(status, "运行失败", "err");
+            resultSteps.clear();
             result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
           }
         },
