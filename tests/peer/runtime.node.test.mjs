@@ -135,3 +135,70 @@ test("PeerRuntime records RTT scores for each relay", async () => {
   assert.ok(b.failureRate === 0);
   assert.ok(b.rtt > 0);
 });
+
+test("PeerRuntime disconnects and reconnects a relay without losing others", async () => {
+  const runtime = await newRuntime();
+  const hubA = new FakeHub();
+  const hubB = new FakeHub();
+  await runtime.connect({ relay: "ws://relay-a.test", hub: hubA });
+  await runtime.connect({ relay: "ws://relay-b.test", hub: hubB });
+
+  assert.equal(await runtime.disconnect("ws://relay-a.test"), true);
+  assert.equal(runtime.nodes.length, 1);
+  assert.equal(runtime.nodes[0].relay, "ws://relay-b.test");
+  assert.equal(runtime.state, "open");
+
+  const freshHubA = new FakeHub();
+  const node = await runtime.reconnect("ws://relay-a.test", { hub: freshHubA });
+  assert.equal(node.state, "open");
+  assert.equal(runtime.nodes.length, 2);
+  assert.equal(freshHubA.closed, false);
+});
+
+test("PeerRuntime automatically reconnects a closed relay with backoff", async () => {
+  const runtime = await newRuntime();
+  const created = [];
+
+  const factory = async ({ relay }) => {
+    const node = {
+      relay,
+      state: "open",
+      peers: [],
+      registered: [],
+      handlers: new Set(),
+      on(type, handler) {
+        if (type === "close") this.handlers.add(handler);
+        return () => this.handlers.delete(handler);
+      },
+      async probe() {
+        return 1;
+      },
+      async registerServices(appIds) {
+        this.registered.push(...appIds);
+      },
+      async close() {
+        this.state = "closed";
+        for (const handler of this.handlers) handler();
+      },
+    };
+    created.push(node);
+    return node;
+  };
+
+  const nodeA = await runtime.connect({
+    relay: "ws://relay-auto.test",
+    factory,
+  });
+  await runtime.services.serve("blog");
+  assert.deepEqual(nodeA.registered, ["blog"]);
+  assert.equal(runtime.state, "open");
+  await nodeA.close();
+  assert.equal(runtime.state, "reconnecting");
+
+  await new Promise((resolve) => setTimeout(resolve, 650));
+  assert.equal(runtime.nodes.length, 1);
+  assert.equal(runtime.nodes[0].state, "open");
+  assert.notEqual(runtime.nodes[0], nodeA);
+  assert.equal(created.length, 2);
+  assert.deepEqual(created[1].registered, ["blog"]);
+});

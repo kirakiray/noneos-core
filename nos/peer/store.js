@@ -582,7 +582,19 @@ export class ServiceStore {
     return peers;
   }
 
-  #requestFrom(peer, payload, timeout = 3000) {
+  async #requestFrom(peer, payload, timeout = 3000) {
+    try {
+      return await this.#requestOnce(peer, payload, timeout);
+    } catch (error) {
+      const candidates = typeof this.#node.peers === "function"
+        ? this.#node.peers(peer.id).filter((item) => item !== peer && item.state !== "closed")
+        : [];
+      if (candidates.length === 0) throw error;
+      return this.#requestOnce(candidates[0], payload, timeout);
+    }
+  }
+
+  #requestOnce(peer, payload, timeout = 3000) {
     const requestId = `store_${Date.now().toString(36)}_${this.#requestSeq++}`;
     const request = {
       [PROTOCOL]: 1,

@@ -126,11 +126,36 @@ export class PeerHub {
     }
   }
 
+  async ping(peerId, options = {}) {
+    if (this.#closed) throw new Error("PeerHub is closed");
+    const session = this.#ensureSession(peerId);
+    const rtt = await session.ping(options);
+    return {
+      rtt,
+      transport: this.#rtcLinks.has(peerId) ? "rtc" : "relay",
+    };
+  }
+
   async send(peerId, data, { reliable = true } = {}) {
     if (this.#closed) throw new Error("PeerHub is closed");
     const session = this.#ensureSession(peerId);
     const payload = await this.#encode(peerId, this.#wrapApp(data));
     return session.send(payload, { reliable });
+  }
+
+  notifyTransportClose(reason = "transport closed") {
+    for (const [peerId, session] of this.#sessions) {
+      this.#broadcast({ type: "peer-close", peerId, reason });
+      session.close(reason);
+    }
+    this.#sessions.clear();
+    for (const port of this.#ports) {
+      try {
+        port.postMessage({ type: "hub-close", reason });
+      } catch {
+        // port may already be gone
+      }
+    }
   }
 
   close(reason = "hub closed") {
@@ -369,6 +394,21 @@ export class PeerHub {
             error: err?.message || String(err),
           }),
         );
+      return;
+    }
+
+    if (message.type === "ping") {
+      this.ping(message.peerId, { timeout: message.timeout })
+        .then((result) => {
+          port.postMessage({ type: "response", id: message.id, result });
+        })
+        .catch((err) => {
+          port.postMessage({
+            type: "response",
+            id: message.id,
+            error: err?.message || String(err),
+          });
+        });
       return;
     }
 

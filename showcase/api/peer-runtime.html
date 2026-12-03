@@ -71,6 +71,16 @@ rtt * (1 + failureRate * 4)
 
 `peer()` 会优先选择评分更好的连接。
 
+## Relay 生命周期
+
+```js
+await runtime.disconnect("ws://localhost:8081");
+await runtime.reconnect("ws://localhost:8081");
+
+runtime.state;             // open / reconnecting / closed
+runtime.peers(remoteId);   // 所有可用 Relay 上的 Peer
+```
+
 ## 关闭
 
 ```js

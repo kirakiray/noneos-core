@@ -89,6 +89,14 @@ export class PeerUser {
     return this.#runtime.connect(options);
   }
 
+  disconnect(relay) {
+    return this.#runtime.disconnect(relay);
+  }
+
+  reconnect(relay, overrides = {}) {
+    return this.#runtime.reconnect(relay, overrides);
+  }
+
   get relayStats() {
     return this.#runtime.relayStats;
   }

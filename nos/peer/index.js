@@ -14,7 +14,7 @@ export { PeerRuntime } from "./runtime.js";
 export { PeerUser } from "./user.js";
 export { Peer, PeerMessage, MessageReceipt } from "./peer.js";
 export { PeerIdentity } from "./peer-identity.js";
-export { PeerCard } from "./card.js";
+export { PeerCard, PEER_PROFILE_APP_ID, PEER_PROFILE_COLLECTION } from "./card.js";
 export { PeerCredential } from "./credential.js";
 export { PeerDirectory } from "./directory.js";
 export { PeerService, ServiceStore, StoreCollection, StoreCache, verifyRecord } from "./store.js";

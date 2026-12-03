@@ -69,6 +69,14 @@ await node.services.serve("chat-v1");
 const peers = await node.services.find("chat-v1");
 ```
 
+## ping
+
+```js
+const { rtt, transport } = await node.ping(remoteId);
+```
+
+测量该 Peer 当前链路 RTT，并返回 `relay` / `rtc`。
+
           </st-markdown>
         </article>
       </div>

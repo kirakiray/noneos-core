@@ -169,3 +169,16 @@ test("replaceLink resends unacked messages with the same seq", async () => {
   assert.equal(result.seq, 1);
   assert.deepEqual(received, [1]);
 });
+
+test("PeerSession ping measures RTT over the current link", async () => {
+  const [linkA, linkB] = createFakeLinkPair();
+  const sessionA = new PeerSession({ link: linkA, ackTimeout: 100 }).start();
+  const sessionB = new PeerSession({ link: linkB, ackTimeout: 100 }).start();
+
+  const rtt = await sessionA.ping({ timeout: 500 });
+  assert.ok(rtt >= 0);
+  assert.equal(sessionA.rtt, rtt);
+
+  sessionA.close();
+  sessionB.close();
+});

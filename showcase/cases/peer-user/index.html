@@ -161,6 +161,40 @@
             </div>
           </article>
 
+          <article class="case-step" data-step="5">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 06</div>
+              <h2>断开一条 Relay 再恢复</h2>
+              <div class="case-copy">
+                <p>
+                  关闭其中一条连接，Runtime 仍可用另一条；手动重连后恢复两条。
+                  意外断线时则由 Runtime 自动退避重连。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新测试</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="6">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 07</div>
+              <h2>模拟意外断线</h2>
+              <div class="case-copy">
+                <p>
+                  直接关闭当前 PeerNode，模拟 Relay 意外断开；Runtime 应在退避后创建新节点，
+                  并把已经 serve 的服务重新声明。
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">重新测试</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
           <div class="case-actions" style="margin-top: 14px">
             <st-button id="case-prev" variant="text">上一步</st-button>
             <st-button id="case-next">下一步</st-button>
@@ -331,12 +365,61 @@
         resultSteps.set(4, "Relay RTT 与失败率", `<div class="case-log" style="margin: 0">${format(userA, "A")}${format(userB, "B")}</div>`);
       }
 
+      async function reconnectRelay() {
+        const relay = "ws://localhost:8081";
+        const before = userA.nodes.length;
+        await userA.disconnect(relay);
+        const during = userA.nodes.length;
+        const stateDuring = userA.state;
+        const page = await blogA.store.queryPage({
+          from: [userB.id],
+          collection: "posts",
+          limit: 20,
+        });
+        await userA.reconnect(relay);
+        const after = userA.nodes.length;
+        setStatus(status, "已重连", "ok");
+        resultSteps.set(5, "断开与重连", `
+          <div class="case-log" style="margin: 0">
+            <div><strong>断开前连接</strong> ${before}</div>
+            <div><strong>断开后连接</strong> ${during}（${stateDuring}）</div>
+            <div><strong>断开后拉取</strong> ${page.records.length} 条（走另一条 Relay）</div>
+            <div><strong>重连后连接</strong> ${after}</div>
+          </div>`);
+      }
+
+      async function autoReconnect() {
+        const before = userA.nodes.length;
+        const target = userA.nodes.find((node) => node.relay?.includes("8081"));
+        if (!target) throw new Error("没有找到 relay1 节点");
+        await target.close();
+        const started = Date.now();
+        while (Date.now() - started < 5000) {
+          if (userA.nodes.length === before && userA.nodes.every((node) => node.state === "open")) {
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        const after = userA.nodes.length;
+        const allOpen = userA.nodes.every((node) => node.state === "open");
+        setStatus(status, allOpen ? "自动重连成功" : "自动重连超时", allOpen ? "ok" : "err");
+        resultSteps.set(6, "自动重连", `
+          <div class="case-log" style="margin: 0">
+            <div><strong>断开前</strong> ${before} 条</div>
+            <div><strong>当前</strong> ${after} 条</div>
+            <div><strong>全部 open</strong> ${allOpen}</div>
+            <div><strong>耗时</strong> ${Date.now() - started}ms</div>
+          </div>`);
+      }
+
       const steps = [
         { title: "连接两个 Relay", description: "PeerUser" },
         { title: "发布并 serve", description: "一次服务，多条连接" },
         { title: "跨 Relay 发现", description: "find 去重" },
         { title: "再次拉取", description: "同一服务，多条连接" },
         { title: "Relay 评分", description: "RTT + 失败率" },
+        { title: "断开与重连", description: "保留另一条连接" },
+        { title: "自动重连", description: "意外断线恢复" },
       ];
 
       const wizard = createCaseWizard({
@@ -411,7 +494,31 @@ console.log(userA.relayStats.map((item) => ({
   rtt: Math.round(item.rtt),
   failureRate: item.failureRate,
 })));`);
-            await showScores();
+            if (index === 4) {
+              await showScores();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "重连中", "busy");
+            codeHistory.set(index, "断开与重连", `const before = userA.nodes.length;
+
+await userA.disconnect("ws://localhost:8081");
+console.log("after disconnect:", userA.nodes.length, userA.state);
+
+await userA.reconnect("ws://localhost:8081");
+console.log("after reconnect:", userA.nodes.length, userA.state);`);
+            if (index === 5) {
+              await reconnectRelay();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "等待自动重连", "busy");
+            codeHistory.set(index, "意外断线", `const before = userA.nodes.length;
+
+// 模拟底层连接意外关闭
+await userA.nodes[0].close();
+
+// Runtime 会在后台退避重连
+console.log(userA.state);`);
+            await autoReconnect();
           } catch (error) {
             setStatus(status, "运行失败", "err");
             resultSteps.clear();

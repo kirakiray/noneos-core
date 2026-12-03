@@ -47,6 +47,14 @@ const ensureHub = ({ url, identity, account }) => {
   hubPromise = (async () => {
     const wsUrl = new URL(url, self.location?.href ?? "http://localhost");
     const transport = new WebSocketTransport(wsUrl.toString());
+    transport.onClose(() => {
+      hub?.notifyTransportClose("relay closed");
+      hub = null;
+      hubPromise = null;
+      localId = null;
+      identityPublicKey = null;
+      localAccount = null;
+    });
     await transport.connect();
     const identityObject = identity
       ? await identityFromKeys(identity)

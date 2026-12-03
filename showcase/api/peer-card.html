@@ -49,6 +49,35 @@ card.toJSON();
 await identity.updateCard({ name: "林墨" });
 ```
 
+## Profile Store
+
+```js
+import {
+  PEER_PROFILE_APP_ID,
+  PEER_PROFILE_COLLECTION,
+} from "/nos/peer/index.js";
+
+const profile = await user.store.open(PEER_PROFILE_APP_ID);
+await profile.serve();
+
+await profile.store.collection(PEER_PROFILE_COLLECTION).put(
+  user.card.toJSON(),
+  { id: user.id },
+);
+```
+
+读取：
+
+```js
+const record = await profile.store.get(
+  authorId,
+  PEER_PROFILE_COLLECTION,
+  authorId,
+);
+
+await PeerCard.verify(record?.payload);
+```
+
 ## 验证
 
 ```js

@@ -107,6 +107,17 @@ for (const item of user.relayStats) {
 
 Relay 会定期做轻量 RTT 探测；`peer()` 会优先选择评分更好的连接。当前评分基于 Relay 查询 RTT 的 EWMA 和失败率，不代表 RTC 的实际往返延迟。
 
+## 重连
+
+```js
+await user.disconnect("ws://localhost:8081");
+const node = await user.reconnect("ws://localhost:8081");
+
+user.state; // open / connecting / reconnecting / closed
+```
+
+Relay 意外关闭时，Runtime 会自动按指数退避重连，并重新声明已经 `serve()` 的 appId。
+
 ## 消息
 
 ```js

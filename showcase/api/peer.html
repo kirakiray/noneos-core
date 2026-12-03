@@ -50,6 +50,15 @@ await peer.sendText("hello");
 await peer.sendJson({ type: "ping" });
 ```
 
+## 健康度
+
+```js
+const rtt = await peer.ping();
+
+peer.rtt;        // 最近一次端到端 RTT
+peer.transport;  // "relay" | "rtc"
+```
+
 ## 消息
 
 ```js

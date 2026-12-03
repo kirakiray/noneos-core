@@ -43,6 +43,9 @@ export class PeerSession {
   #unbindClose = null;
   #nextSeq = 1;
   #state = "new";
+  #pingSeq = 1;
+  #pings = new Map();
+  #rtt = null;
   #closedReason = null;
   #onError;
 
@@ -76,6 +79,40 @@ export class PeerSession {
 
   get receivedThrough() {
     return this.#reorder.receivedThrough;
+  }
+
+  get rtt() {
+    return this.#rtt;
+  }
+
+  /** 发送一次端到端 ping，返回 RTT（毫秒）。 */
+  ping({ timeout = 3000 } = {}) {
+    if (this.#state !== "open") {
+      return Promise.reject(new Error("cannot ping a closed PeerSession"));
+    }
+    const nonce = String(this.#pingSeq++);
+    const payload = new TextEncoder().encode(nonce);
+    return new Promise((resolve, reject) => {
+      const timer = this.#timers.setTimeout(() => {
+        this.#pings.delete(nonce);
+        reject(new Error("peer ping timeout"));
+      }, timeout);
+      this.#pings.set(nonce, {
+        resolve,
+        reject,
+        timer,
+        startedAt: this.#timers.now(),
+      });
+      Promise.resolve(
+        this.#link.send(encodeFrame({ type: FrameType.PING, payload })),
+      ).catch((err) => {
+        const pending = this.#pings.get(nonce);
+        if (!pending) return;
+        this.#pings.delete(nonce);
+        this.#timers.clearTimeout(pending.timer);
+        pending.reject(err);
+      });
+    });
   }
 
   get pendingCount() {
@@ -177,6 +214,11 @@ export class PeerSession {
 
   close(reason = "closed") {
     if (this.#state === "closed") return;
+    for (const pending of this.#pings.values()) {
+      this.#timers.clearTimeout(pending.timer);
+      pending.reject(new Error("PeerSession closed"));
+    }
+    this.#pings.clear();
     this.#state = "closed";
     this.#closedReason = reason;
 
@@ -264,7 +306,24 @@ export class PeerSession {
     }
 
     if (decoded.type === FrameType.PING) {
+      Promise.resolve(
+        this.#link.send(
+          encodeFrame({ type: FrameType.PONG, payload: decoded.payload }),
+        ),
+      ).catch((err) => this.#onError(err));
       this.#sendAck();
+      return;
+    }
+
+    if (decoded.type === FrameType.PONG) {
+      const nonce = new TextDecoder().decode(decoded.payload);
+      const pending = this.#pings.get(nonce);
+      if (pending) {
+        this.#pings.delete(nonce);
+        this.#timers.clearTimeout(pending.timer);
+        this.#rtt = this.#timers.now() - pending.startedAt;
+        pending.resolve(this.#rtt);
+      }
       return;
     }
 

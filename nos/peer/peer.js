@@ -58,6 +58,8 @@ export class Peer {
   #id;
   #state = "idle";
   #card = null;
+  #rtt = null;
+  #transport = "relay";
   #emitter = new Emitter();
 
   constructor(node, id) {
@@ -83,6 +85,22 @@ export class Peer {
 
   get card() {
     return this.#card;
+  }
+
+  get rtt() {
+    return this.#rtt;
+  }
+
+  get transport() {
+    return this.#transport;
+  }
+
+  async ping(options = {}) {
+    const result = await this.#node.ping(this.#id, options);
+    this.#rtt = result?.rtt ?? null;
+    this.#transport = result?.transport ?? this.#transport;
+    if (this.#state === "idle") this.#setState("open");
+    return this.#rtt;
   }
 
   on(type, handler) {

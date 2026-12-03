@@ -57,6 +57,10 @@ console.log(identity.card.toJSON());
 
 - `identity.card`：`PeerCard`，序列化后包含 `userId` / `publicKey` / `name` / `bio` / `avatar` / `updatedAt` / `signature`；`userId` 必须等于 `SHA-256(publicKey)`
 - `identity.card.toJSON()`：自包含卡片对象，可直接 `PeerCard.verify(card)` 或 `identity.card.verify()`；验证签名以及 `userId === SHA-256(publicKey)`；`await PeerCard.userId(card)` 用于重新推导 userId
+- `PEER_PROFILE_APP_ID` / `PEER_PROFILE_COLLECTION`：标准 Profile Store，用现有 `store.put/get/cache` 持久化并读取 `PeerCard`
+- `user.disconnect(relay)` / `user.reconnect(relay)`：单条 Relay 生命周期；意外断线由 Runtime 指数退避自动重连
+- `peer.ping()`：PeerSession 端到端 RTT；`peer.rtt` / `peer.transport` 暴露当前链路指标
+- Store 请求失败会在另一条 Relay 的 Peer 上重试一次
 - `PeerCredential.issue({ issuer, subjectId, data })`：签发自带 `issuerPublicKey` / `signature` 的凭证对象；`PeerCredential.verify(credential)` 只验证公钥归属、签名和篡改，业务字段由应用解释
 - `identity.updateCard(patch)`：更新、签名并持久化
 - 卡片是公开资料，不包含私钥；PeerSession 建立后（通常首次发送消息时）自动交换；Hub 会拒绝 `userId` 与连接身份不一致或签名无效的卡片

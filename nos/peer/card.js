@@ -10,6 +10,9 @@
 import { getHash } from "../util/hash/get-hash.js";
 import { verifySignature } from "./identity.js";
 
+export const PEER_PROFILE_APP_ID = "noneos-profile";
+export const PEER_PROFILE_COLLECTION = "cards";
+
 const MAX_NAME = 80;
 const MAX_BIO = 500;
 const MAX_AVATAR = 200_000;

@@ -51,6 +51,8 @@ await sender.send(new TextEncoder().encode("hello"));
 ```
 
 `send(data, { reliable })`：可靠消息返回的 Promise 在对端 ACK 后 resolve；`reliable:false` 只保证交给链路。
+
+`ping({ timeout })`：发送 PING/PONG，返回当前链路 RTT；`session.rtt` 保存最近一次结果。
 `replaceLink(link)`：切换底层链路，并按原 seq 重发所有未确认消息；接收端按 seq 去重。
 
 ## PeerUser（推荐入口）
@@ -77,7 +79,10 @@ await blog.collection("posts").put(payload, { id });
 - Relay 会定期做轻量 RTT 探测；`user.relayStats` 查看延迟/失败率，`user.probeNow()` 立即探测
 - `peer()` 在多个连接间优先选择评分更好的路径；评分是 Relay RTT 的 EWMA，不是 RTC 往返延迟
 - 多个 `appId` 的 `user.store.open(appId)` 只创建应用服务，不会各建连接；底层共用同一个 `PeerNode` / `PeerSession`，消息按 appId 分流
-- `blog.close()` 只关闭该 appId 的服务监听；`user.close()` 才关闭所有连接
+- `user.disconnect(relay)` 关闭单条 Relay；`user.reconnect(relay)` 手动重连（返回新的 `PeerNode`）
+- Relay 意外关闭时，Runtime 按指数退避自动重连（500ms 起，最大 30s），重连后重新声明 `serve()` 过的 appId
+- `peer.ping()` 通过当前 PeerSession 测端到端 RTT；`peer.rtt` / `peer.transport`（relay / rtc）
+- Store 请求失败会在另一条可用 Relay 的 Peer 上重试一次
 
 `PeerIdentity` 只负责加密身份；`PeerNode` 是单连接底层；`PeerRuntime` 是高级运行时。普通业务优先用 `PeerUser`。
 
@@ -140,6 +145,43 @@ bob.on("card", (card) => {   // 收到/更新时触发
 
 await node.updateCard({ name: "新的名字" });
 ```
+
+## Profile Store：持久化卡片
+
+会话交换的 `peer.card` 是实时来源；需要离线、可转发、可查询时，用现有 Store API 发布卡片：
+
+```js
+import {
+  PEER_PROFILE_APP_ID,
+  PEER_PROFILE_COLLECTION,
+} from "/nos/peer/index.js";
+
+const profile = await user.store.open(PEER_PROFILE_APP_ID);
+await profile.serve();
+
+await profile.store.collection(PEER_PROFILE_COLLECTION).put(
+  user.card.toJSON(),
+  { id: user.id },
+);
+```
+
+读取某个作者：
+
+```js
+const record = await profile.store.get(
+  authorId,
+  PEER_PROFILE_COLLECTION,
+  authorId,
+);
+
+const card = record?.payload;
+await PeerCard.verify(card); // true
+```
+
+- 卡片本身就是自签名对象，Store 记录再提供作者签名、版本与缓存
+- `profile.store.cache.sync()` / `cache.share()` 可用于离线读取和转发
+- `peer.card` 仍然保留，作为会话建立后的快速来源
+- 应用自己决定是否 `serve()` Profile；核心不强制所有用户声明这个服务
 
 ## PeerCredential：可验证凭证
 

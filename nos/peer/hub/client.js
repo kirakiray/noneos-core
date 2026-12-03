@@ -22,6 +22,7 @@ export class PeerHubClient {
   #account = null;
   #card = null;
   #cardHandler = null;
+  #closeHandler = null;
   #leader = null;
 
   constructor({ url = "/nos/peer/hub/shared-worker.js", name = "noneos-peer" } = {}) {
@@ -53,6 +54,13 @@ export class PeerHubClient {
   }
 
   /** 订阅远端用户卡片。 */
+  onClose(handler) {
+    this.#closeHandler = handler;
+    return () => {
+      if (this.#closeHandler === handler) this.#closeHandler = null;
+    };
+  }
+
   onCard(handler) {
     this.#cardHandler = handler;
     return () => {
@@ -120,6 +128,10 @@ export class PeerHubClient {
     return this.request("send", { peerId, data: toBytes(data), reliable });
   }
 
+  ping(peerId, { timeout = 3000 } = {}) {
+    return this.request("ping", { peerId, timeout });
+  }
+
   setCard(card) {
     return this.request("set-card", { card }).then((result) => {
       this.#card = PeerCard.from(result ?? card);
@@ -151,6 +163,17 @@ export class PeerHubClient {
 
   #handle(message) {
     if (!message || typeof message !== "object") return;
+
+    if (message.type === "hub-close") {
+      this.#closed = true;
+      for (const { reject } of this.#pending.values()) {
+        reject(new Error(message.reason || "hub closed"));
+      }
+      this.#pending.clear();
+      this.#closeHandler?.(message);
+      this.#port.close?.();
+      return;
+    }
 
     if (message.type === "leader") {
       if (!this.#leader && this.#userId && typeof globalThis.RTCPeerConnection === "function") {

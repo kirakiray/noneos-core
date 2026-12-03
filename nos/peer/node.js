@@ -32,18 +32,20 @@ export class PeerNode {
   #identity = null;
   #account;
   #id;
+  #relay = null;
   #state = "idle";
   #peers = new Map();
   #emitter = new Emitter();
   #directory;
 
-  constructor({ hub, identity, account } = {}) {
+  constructor({ hub, identity, account, relay = null } = {}) {
     if (!hub || typeof hub.send !== "function") {
       throw new TypeError("PeerNode requires a Hub-like client");
     }
     this.#hub = hub;
     this.#identity = identity || null;
     this.#account = normalizeAccount(account);
+    this.#relay = relay;
     this.#id = identity?.userId ?? hub.userId ?? null;
 
     this.#hub.onMessage?.((payload, meta = {}) => {
@@ -54,6 +56,9 @@ export class PeerNode {
     });
     this.#hub.onCard?.((event = {}) => {
       this.#handleCard(event);
+    });
+    this.#hub.onClose?.(() => {
+      if (this.#state !== "closed") this.close("relay closed");
     });
   }
 
@@ -94,6 +99,7 @@ export class PeerNode {
       hub: client,
       identity: peerIdentity,
       account: accountName,
+      relay: target ?? null,
     });
     await node.#open(target);
     return node;
@@ -117,6 +123,10 @@ export class PeerNode {
 
   get account() {
     return this.#account;
+  }
+
+  get relay() {
+    return this.#relay;
   }
 
   get state() {
@@ -163,6 +173,13 @@ export class PeerNode {
    * 向远端发送数据。
    * @returns {Promise<MessageReceipt>}
    */
+  ping(peerId, options = {}) {
+    if (this.#state !== "open") {
+      return Promise.reject(new Error(`cannot ping while PeerNode is "${this.#state}"`));
+    }
+    return this.#hub.ping(peerId, options);
+  }
+
   async send(peerId, data, { reliable = true } = {}) {
     if (this.#state !== "open") {
       throw new Error(`cannot send while PeerNode is "${this.#state}"`);

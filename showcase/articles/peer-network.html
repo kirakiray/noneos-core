@@ -220,7 +220,7 @@ issuer → subject → appId → scopes → expiresAt → signature
 
 ### Q1 · `find()` 之后为什么 `peer.card` 是空的
 
-因为 `find()` 只返回 Peer，卡片通常要等 PeerSession 建立后交换。更明确的 API 应该是 `peer.ensureCard()`。
+因为 `find()` 只返回 Peer，`peer.card` 通常要等 PeerSession 建立后才交换。需要持久卡片时，应用可以把 `user.card.toJSON()` 写进标准 Profile Store（例如 appId `noneos-profile`、collection `cards`），再通过 `store.get()` 和缓存读取；卡片本身带签名，收到后仍要用 `PeerCard.verify()` 验证。
 
 ### Q2 · 为什么 `blog.close()` 后还能聊天
 

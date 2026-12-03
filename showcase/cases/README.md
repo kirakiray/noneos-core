@@ -52,7 +52,7 @@ API 结构图与各 API 文档：[`/showcase/api/index.html`](/showcase/api/inde
 - 案例 03.1 演示 `queryPage()` 的 cursor 分页和稳定排序。
 - 案例 03.2 演示 `delete()` 生成的 tombstone，以及 `includeDeleted` 同步语义。
 - 案例 03.3 演示 `cache.sync()`、`cache.queryPage()` 和清理缓存。
-- 案例 04 演示 identity 级 `PeerUser` 和双 Relay；需要同时启动 8081 / 8082。
+- 案例 04 演示 identity 级 `PeerUser` 和双 Relay、手动断开/重连与意外断线自动重连；需要同时启动 8081 / 8082。
 - 案例 05 演示 `cache.share()` 转发：A 离线后 C 通过 B 读取 A 的签名记录。
 - 案例 06 演示 `identity.sign()` 与 `verifySignature()`，包括篡改失败。
 - 案例 07 演示 `PeerCredential.issue()` / `verify()`：对象自带公钥，可授予 subject 权限或勋章。

@@ -43,6 +43,16 @@ session.onMessage((payload, { seq }) => {});
 
 `replaceLink(link)` 会按原 seq 重发未确认消息，接收端按 seq 去重。
 
+## ping
+
+```js
+const rtt = await session.ping({ timeout: 3000 });
+
+session.rtt; // 最近一次 RTT
+```
+
+发送 PING，等待对端 PONG；返回毫秒数。链路切换后仍可继续测量。
+
           </st-markdown>
         </article>
       </div>

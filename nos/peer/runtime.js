@@ -30,6 +30,10 @@ export class PeerRuntime {
   #probeInterval;
   #probeTimer;
   #stats = new Map();
+  #specs = new Map();
+  #reconnectTimers = new Map();
+  #reconnectAttempts = new Map();
+  #closed = false;
 
   constructor(identity, { probeInterval = 15000 } = {}) {
     if (!identity) throw new TypeError("PeerRuntime requires an identity");
@@ -63,6 +67,7 @@ export class PeerRuntime {
   }
 
   get state() {
+    if (this.#reconnectTimers.size > 0) return "reconnecting";
     if (this.#nodes.some((node) => node.state === "open")) return "open";
     if (this.#nodes.some((node) => node.state === "connecting")) return "connecting";
     if (this.#nodes.length > 0) return "closed";
@@ -85,7 +90,8 @@ export class PeerRuntime {
   async connect(options = {}) {
     const config = typeof options === "string" ? { relay: options } : options;
     const index = this.#nextConnection++;
-    const node = await PeerNode.connect({
+    const factory = config.factory ?? PeerNode.connect;
+    const node = await factory({
       ...config,
       identity: this.#identity,
       account: this.#account,
@@ -93,6 +99,8 @@ export class PeerRuntime {
     });
     this.#attach(node);
     this.#nodes.push(node);
+    this.#specs.set(node, config);
+    node.on("close", () => this.#handleNodeClose(node));
     this.#probeNode(node);
     this.#startProbeLoop();
     return node;
@@ -122,6 +130,35 @@ export class PeerRuntime {
     if (node) return node.peer(peerId);
     if (nodes[0]) return nodes[0].peer(peerId);
     throw new Error("PeerRuntime has no open connection");
+  }
+
+  async disconnect(relay) {
+    const node = this.#nodes.find((item) => item.relay === relay);
+    if (!node) return false;
+    this.#cancelReconnect(node);
+    this.#specs.delete(node);
+    this.#nodes = this.#nodes.filter((item) => item !== node);
+    await node.close("disconnected");
+    return true;
+  }
+
+  async reconnect(relay, overrides = {}) {
+    const node = this.#nodes.find((item) => item.relay === relay);
+    const config = { ...(this.#specs.get(node) || { relay }), ...overrides };
+    if (node) {
+      this.#cancelReconnect(node);
+      this.#specs.delete(node);
+      this.#nodes = this.#nodes.filter((item) => item !== node);
+      await node.close("reconnecting");
+    }
+    return this.connect(config);
+  }
+
+  peers(peerId) {
+    return this.#nodes
+      .filter((node) => node.state === "open")
+      .flatMap((node) => node.peers)
+      .filter((peer) => peer.id === peerId && peer.state !== "closed");
   }
 
   get relayStats() {
@@ -177,10 +214,65 @@ export class PeerRuntime {
   }
 
   async close(reason = "closed") {
+    this.#closed = true;
     clearInterval(this.#probeTimer);
     this.#probeTimer = null;
+    for (const node of this.#nodes) this.#cancelReconnect(node);
     await Promise.all(this.#nodes.map((node) => node.close(reason)));
     this.#nodes = [];
+    this.#specs.clear();
+  }
+
+  #cancelReconnect(node) {
+    const timer = this.#reconnectTimers.get(node);
+    if (timer) clearTimeout(timer);
+    this.#reconnectTimers.delete(node);
+    this.#reconnectAttempts.delete(node);
+  }
+
+  #handleNodeClose(node) {
+    if (this.#closed) return;
+    const spec = this.#specs.get(node);
+    if (!spec || spec.autoReconnect === false || spec.hub) return;
+    if (this.#reconnectTimers.has(node)) return;
+    const attempts = this.#reconnectAttempts.get(node) || 0;
+    const delay = Math.min(500 * 2 ** attempts, 30000);
+    this.#reconnectAttempts.set(node, attempts + 1);
+    this.#emitter.emit("state", {
+      state: "reconnecting",
+      relay: node.relay,
+      attempt: attempts + 1,
+      delay,
+    });
+    const timer = setTimeout(() => {
+      this.#reconnectTimers.delete(node);
+      if (this.#closed || this.#specs.get(node) !== spec) return;
+      this.#replaceNode(node, spec).catch(() => this.#handleNodeClose(node));
+    }, delay);
+    timer.unref?.();
+    this.#reconnectTimers.set(node, timer);
+  }
+
+  async #replaceNode(oldNode, spec) {
+    const index = this.#nodes.indexOf(oldNode);
+    if (index < 0) return;
+    const factory = spec.factory ?? PeerNode.connect;
+    const next = await factory({
+      ...spec,
+      identity: this.#identity,
+      account: this.#account,
+      name: `${spec.name ?? `noneos-peer-${this.#account}`}-r${this.#reconnectAttempts.get(oldNode) || 1}`,
+    });
+    this.#attach(next);
+    this.#nodes[index] = next;
+    this.#specs.delete(oldNode);
+    this.#specs.set(next, spec);
+    next.on("close", () => this.#handleNodeClose(next));
+    this.#reconnectAttempts.delete(oldNode);
+    this.#probeNode(next);
+    const serving = [...this.services.serving];
+    if (serving.length) await next.registerServices(serving);
+    this.#emitter.emit("state", { state: "open", relay: next.relay });
   }
 
   #score(node) {
