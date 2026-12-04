@@ -497,42 +497,12 @@
           <span class="case-arrow">↗</span>
         </a>
 
-        <a class="case-row" href="/showcase/cases/peer-store/index.html">
+        <a class="case-row" href="/showcase/cases/space/index.html">
           <span class="case-num">03</span>
           <div>
-            <h2>博客存本地，按需拉取</h2>
-            <p>作者写入本地 Store，读者用 find 拿到作者 userId，再按 userId 拉取博客记录。</p>
-            <div class="case-tags"><span>PeerNode</span><span>Store</span><span>services.find</span></div>
-          </div>
-          <span class="case-arrow">↗</span>
-        </a>
-
-        <a class="case-row" href="/showcase/cases/peer-store-page/index.html">
-          <span class="case-num">03.1</span>
-          <div>
-            <h2>Store 分页与 cursor</h2>
-            <p>用 queryPage 按 updatedAt + id 稳定排序，通过 nextCursor 继续翻页。</p>
-            <div class="case-tags"><span>Store</span><span>queryPage</span><span>cursor</span></div>
-          </div>
-          <span class="case-arrow">↗</span>
-        </a>
-
-        <a class="case-row" href="/showcase/cases/peer-store-delete/index.html">
-          <span class="case-num">03.2</span>
-          <div>
-            <h2>Store 删除与 tombstone</h2>
-            <p>删除记录时保留带签名的 tombstone，用 includeDeleted 对比同步结果。</p>
-            <div class="case-tags"><span>Store</span><span>delete</span><span>tombstone</span></div>
-          </div>
-          <span class="case-arrow">↗</span>
-        </a>
-
-        <a class="case-row" href="/showcase/cases/peer-store-cache/index.html">
-          <span class="case-num">03.3</span>
-          <div>
-            <h2>读者缓存与离线读取</h2>
-            <p>读者先 cache.sync，再按需 cache.queryPage；作者离线仍可读取。</p>
-            <div class="case-tags"><span>Store</span><span>cache.sync</span><span>cache.queryPage</span></div>
+            <h2>Space：个人空间与关注</h2>
+            <p>完整应用案例：卡片、微博、关注凭证、自动缓存与离线读取，全部基于 Store 和 PeerCredential。</p>
+            <div class="case-tags"><span>Space</span><span>PeerCredential</span><span>cache</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>
@@ -547,18 +517,8 @@
           <span class="case-arrow">↗</span>
         </a>
 
-        <a class="case-row" href="/showcase/cases/peer-store-share/index.html">
-          <span class="case-num">05</span>
-          <div>
-            <h2>通过 B 获取 A 的缓存</h2>
-            <p>A 离线后，B 转发缓存的 A 签名记录，C 从 B 拉取并继续验证作者。</p>
-            <div class="case-tags"><span>Store</span><span>cache.share</span><span>replication</span></div>
-          </div>
-          <span class="case-arrow">↗</span>
-        </a>
-
         <a class="case-row" href="/showcase/cases/signature/index.html">
-          <span class="case-num">06</span>
+          <span class="case-num">05</span>
           <div>
             <h2>签名与验签</h2>
             <p>用 PeerUser 的 ECDSA 私钥签名，再用公钥验证；篡改内容后验签失败。</p>
@@ -568,7 +528,7 @@
         </a>
 
         <a class="case-row" href="/showcase/cases/credential/index.html">
-          <span class="case-num">07</span>
+          <span class="case-num">06</span>
           <div>
             <h2>可验证凭证</h2>
             <p>签发自带公钥和签名的 PeerCredential，data 可承载权限、勋章、关注或设备配对，并验证对象是否被篡改。</p>

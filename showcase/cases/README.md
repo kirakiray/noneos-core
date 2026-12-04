@@ -5,18 +5,13 @@
 | 案例 | 演示内容 |
 |---|---|
 | `fs-browser-open/` | 写入 OPFS 文件，再通过 `/$cases-demo/hello.html` GET 打开、更新 |
-| `user-profile/` | 用 `PeerUser` 创建/加载用户，查看 `userId`；更新并读取 `user.card` |
-| `peer-store/` | 作者写入本地 Store，读者用 `find()` 拿到作者 userId，再按 userId 拉取博客记录 |
-| `peer-store-page/` | `queryPage` 分页：稳定排序、`nextCursor`、多页读取 |
-| `peer-store-delete/` | `delete` tombstone 与 `includeDeleted` 对比 |
-| `peer-store-cache/` | 读者先 `cache.sync`，再按需 `cache.queryPage`，作者离线仍可读取 |
-| `peer-user/` | 一个 `PeerUser` 连接多条 Relay，服务跨连接声明、发现和读取 |
-| `peer-store-share/` | B 缓存并分享 A 的签名记录；A 离线后 C 通过 B 拉取 |
+| `user-profile/` | 创建/加载用户，更新 `user.card`，发布到 `noneos-space / profile` |
+| `space/` | Space 的 Store 数据模型、关注凭证、缓存与离线读取；可跳转完整应用 |
+| `peer-user/` | 一个 `PeerUser` 连接多条 Relay，RTT 评分、手动重连与意外断线自动重连 |
 | `signature/` | ECDSA 签名、原内容验证、篡改内容验证失败 |
 | `credential/` | PeerCredential 可验证凭证、自定义 data、自验证与篡改检测 |
-| `nos-version/` | `<nos-version>` 安装/升级入口的用法 |
-| `locale-text/` | `<locale-text>` 与 `getLocaleText()` 多语言示例 |
-| `n-icon/` | `<n-icon>` 图标加载示例 |
+
+更细的 Store 分页、删除、缓存、转发案例保留作参考，不再在首页推荐。
 
 ## 本地运行
 

@@ -84,15 +84,13 @@ scripts/              # Build, signing, packing utilities
 
 API structure and per-API docs: [`showcase/api/index.html`](showcase/api/index.html).
 - [`fs-browser-open/`](showcase/cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
-- [`user-profile/`](showcase/cases/user-profile/index.html) — load a named user and update its signed public card (`user.card`)
-- [`peer-store/`](showcase/cases/peer-store/index.html) — publish to a local Store, find the author userId, then pull that author's signed posts
-- [`peer-store-page/`](showcase/cases/peer-store-page/index.html) — paginate with `queryPage()` and `nextCursor`
-- [`peer-store-delete/`](showcase/cases/peer-store-delete/index.html) — tombstone deletes with `includeDeleted`
-- [`peer-store-cache/`](showcase/cases/peer-store-cache/index.html) — sync signed records to a reader cache and read while the author is offline
-- [`peer-user/`](showcase/cases/peer-user/index.html) — one identity across multiple Relays with a shared `PeerUser`
-- [`peer-store-share/`](showcase/cases/peer-store-share/index.html) — B serves A's cached signed records to C after A goes offline
+- [`user-profile/`](showcase/cases/user-profile/index.html) — update a signed public card and publish it to `noneos-space`
+- [`space/`](showcase/cases/space/index.html) — Store-backed profile, blog, follow credentials and offline cache; opens the full Space app
+- [`peer-user/`](showcase/cases/peer-user/index.html) — one identity across multiple Relays, RTT scoring and reconnect
 - [`signature/`](showcase/cases/signature/index.html) — ECDSA sign, verify, and tamper detection
 - [`credential/`](showcase/cases/credential/index.html) — self-verifying PeerCredential with arbitrary custom data
+
+Older granular Store demos remain in `showcase/cases/` as references, but are no longer featured.
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)

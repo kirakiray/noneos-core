@@ -84,15 +84,13 @@ scripts/              # 构建、签名、打包工具
 
 API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.html)。
 - [`fs-browser-open/`](showcase/cases/fs-browser-open/index.html) — 写入 OPFS 文件，再通过浏览器 GET 打开
-- [`user-profile/`](showcase/cases/user-profile/index.html) — 加载命名用户，更新带签名的公开卡片 `user.card`
-- [`peer-store/`](showcase/cases/peer-store/index.html) — 作者发布到本地 Store，读者用 find 拿到作者 userId，再按 userId 拉取签名记录
-- [`peer-store-page/`](showcase/cases/peer-store-page/index.html) — 用 `queryPage()` 和 `nextCursor` 分页
-- [`peer-store-delete/`](showcase/cases/peer-store-delete/index.html) — tombstone 删除与 `includeDeleted`
-- [`peer-store-cache/`](showcase/cases/peer-store-cache/index.html) — 同步记录到读者缓存，作者离线仍可读取
-- [`peer-user/`](showcase/cases/peer-user/index.html) — 一个身份连接多条 Relay，服务共享 `PeerUser`
-- [`peer-store-share/`](showcase/cases/peer-store-share/index.html) — A 离线后 B 把 A 的缓存签名记录转发给 C
+- [`user-profile/`](showcase/cases/user-profile/index.html) — 更新签名公开卡片，并发布到 `noneos-space`
+- [`space/`](showcase/cases/space/index.html) — 用 Store 构建卡片、微博、关注凭证与离线缓存；页面内可打开完整 Space 应用
+- [`peer-user/`](showcase/cases/peer-user/index.html) — 一个身份连接多条 Relay，RTT 评分与自动重连
 - [`signature/`](showcase/cases/signature/index.html) — ECDSA 签名、验签与篡改检测
 - [`credential/`](showcase/cases/credential/index.html) — 自带公钥的 PeerCredential 可验证凭证
+
+更细的 Store 分页、删除、缓存、转发案例仍保留在 `showcase/cases/`，但不再作为首页推荐教程。
 
 ### 虚拟文件系统(`nos/fs/`)
 - 基于 **OPFS** 的沙箱化文件系统(`navigator.storage.getDirectory()`)
