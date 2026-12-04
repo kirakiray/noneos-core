@@ -1,0 +1,88 @@
+<template page>
+  <style>
+    @import "/nos-tool/space/space.css";
+    :host { display: block; min-height: 100%; }
+    .plaza-wrap { width: min(760px, 100%); margin: 0 auto; padding: 22px 20px 60px; }
+    @media (max-width: 760px) { .plaza-wrap { padding: 16px 12px 50px; } }
+  </style>
+  <div class="page-root plaza-wrap">
+    <div class="card">
+      <div class="row">
+        <div>
+          <h2 style="margin:0 0 6px;font-size:.95rem">广场</h2>
+          <p class="muted" style="margin:0">发现正在线的 Space 用户。关注后会自动缓存对方公开内容。</p>
+        </div>
+        <span class="spacer"></span>
+        <st-button variant="outlined" data-action="refresh">刷新</st-button>
+      </div>
+    </div>
+    <div id="plaza-list"></div>
+  </div>
+  <script>
+    export const parent = "./layout.html";
+
+    export default ({ load }) => {
+      let session;
+      let root = document;
+      const $ = (selector) => root.querySelector(selector);
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+      const shortId = (id) => (id ? `${id.slice(0, 8)}…${id.slice(-4)}` : "—");
+
+      function render() {
+        if (!session) {
+          $("#plaza-list").innerHTML = `<div class="empty">加载中…</div>`;
+          return;
+        }
+        const users = session.state.plaza;
+        const followed = new Set(session.state.follows.map((item) => item.id));
+        $("#plaza-list").innerHTML = users.length
+          ? `<div class="plaza-grid">${users.map((item) => `
+              <article class="plaza-card">
+                <div class="plaza-card-top">
+                  <div class="avatar">${escapeHtml((item.name || item.id).slice(0, 1).toUpperCase())}</div>
+                  <div style="min-width:0">
+                    <div class="post-name">${escapeHtml(item.name || shortId(item.id))}</div>
+                    <div class="plaza-card-id">${escapeHtml(item.id)}</div>
+                  </div>
+                </div>
+                ${item.bio ? `<div class="plaza-card-bio">${escapeHtml(item.bio)}</div>` : ""}
+                <div class="plaza-card-foot">
+                  <span class="tag">${item.online ? "在线" : "缓存"}</span>
+                  <span class="spacer"></span>
+                  ${followed.has(item.id) ? `<span class="tag">已关注</span>` : `<st-button variant="outlined" data-follow="${escapeHtml(item.id)}">关注</st-button>`}
+                </div>
+              </article>`).join("")}</div>`
+          : `<div class="empty">暂时没有发现 Space 用户。确认对方也连接了同一个 Relay，并刷新。</div>`;
+      }
+
+      async function refresh() {
+        if (!session) return;
+        await session.loadState();
+        render();
+      }
+
+      async function init() {
+        const { getSpaceSession } = await load("/nos-tool/space/space-session.js");
+        session = await getSpaceSession(load);
+        render();
+        await refresh();
+      }
+
+      return {
+        attached() {
+          root = this.shadow.$(".page-root").ele;
+          root.addEventListener("click", (event) => {
+            if (event.target.closest("[data-action='refresh']")) refresh();
+            const button = event.target.closest("[data-follow]");
+            if (button) session.follow(button.dataset.follow).then(render).catch(() => {});
+          });
+          render();
+          init().catch(() => {
+            $("#plaza-list").innerHTML = `<div class="empty">加载失败，请刷新。</div>`;
+          });
+        },
+      };
+    };
+  </script>
+</template>

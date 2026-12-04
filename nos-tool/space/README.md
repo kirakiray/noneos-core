@@ -71,6 +71,19 @@ await space.store.cache.share({
 });
 ```
 
+## 路由
+
+每个左侧入口都是独立的子页面，统一挂载到 `layout.html`：
+
+```text
+#/nos-tool/space/pages/feed.html
+#/nos-tool/space/pages/plaza.html
+#/nos-tool/space/pages/following.html
+#/nos-tool/space/pages/mine.html
+```
+
+`layout.html` 是父页面，切换子页时侧栏和顶部不销毁。
+
 ## 广场
 
 广场通过 `space.find()` 发现当前在线的 Space 提供者，并读取公开的 `profile` / `blog`。可以从广场直接关注对方。
