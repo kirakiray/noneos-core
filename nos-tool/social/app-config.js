@@ -1,4 +1,4 @@
-export const home = "./pages/me.html";
+export const home = "./pages/home.html";
 
 export const pageAnime = {
   current: { opacity: 1, transform: "translate(0, 0)" },

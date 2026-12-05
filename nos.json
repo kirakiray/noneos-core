@@ -1,7 +1,7 @@
 {
   "version": "5.0.0",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1796456189237,
+  "signTime": 1796486801135,
   "hashes": [
     {
       "path": "crypto/crypto-aes.js",
@@ -260,8 +260,8 @@
     },
     {
       "path": "social/social.js",
-      "hash": "6b523f39c6c65eef738f81134df096f722f7748db235a3623912903f26737155",
-      "size": 11642
+      "hash": "6a1db311a0962de8e1fff6e29ab99a250a12510f2f12c3283124780abc5b72a2",
+      "size": 12155
     },
     {
       "path": "storage/main.js",
@@ -309,5 +309,5 @@
       "size": 6211
     }
   ],
-  "signature": "VvEU7mQ3LvcGVPI18+3znXZMb9Q1uahzZEdhMIdXLPBsc2gpWOZioUxvdFvzEDr3cQafFJrELdBlUElMoDeCqQ=="
+  "signature": "xo3rxAKrBh+0piCdbcOjRx3+iZlTaRuBWjQuHXGsZhWpDIaAZ2mRYEMw/d1WFU+ZkuM+U7LP6frir5QsRn6mqQ=="
 }

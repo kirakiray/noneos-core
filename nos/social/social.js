@@ -210,9 +210,13 @@ export class Social {
     const payload = typeof content === "string"
       ? { text: content, createdAt: new Date().toISOString() }
       : { createdAt: new Date().toISOString(), ...content };
-    await this.#space.store.collection(this.collections.blog).put(payload, { id });
-    await this.refresh();
-    return id;
+    const record = await this.#space.store.collection(this.collections.blog).put(payload, { id });
+
+    // 先让 UI 用本地记录立即渲染，远端同步放到后台
+    this.#state.localPosts = [record, ...this.#state.localPosts.filter((item) => item.id !== id)];
+    this.#state.posts = [record, ...this.#state.posts.filter((item) => item.id !== id)];
+    Promise.resolve(this.refresh()).catch(() => {});
+    return record;
   }
 
   async follow(targetId, {
@@ -267,6 +271,13 @@ export class Social {
     await this.#space.store.collection(this.collections.follows).delete(targetId);
     this.#state.follows = this.#state.follows.filter((item) => item.id !== targetId);
     return this.refresh();
+  }
+
+  async deletePost(id) {
+    if (!id) throw new Error("deletePost requires an id");
+    await this.#space.store.collection(this.collections.blog).delete(id);
+    await this.refresh();
+    return true;
   }
 
   async userPosts(authorId, { limit = 50 } = {}) {

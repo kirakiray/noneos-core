@@ -74,6 +74,9 @@
               <article class="post" style="margin-top:14px">
                 <div class="post-meta">${escapeHtml(formatTime(record.updatedAt || record.payload?.createdAt))}</div>
                 <div class="post-text">${escapeHtml(record.payload?.text || record.payload?.body || "")}</div>
+                <div class="row" style="margin-top:6px">
+                  <button class="btn outline" data-delete="${escapeHtml(record.id)}">删除</button>
+                </div>
               </article>`).join("")
           : `<div class="empty">还没有发布内容。</div>`;
       }
@@ -133,6 +136,13 @@
             if (event.target.closest("#save-btn")) save().catch(() => {});
             if (event.target.closest("#publish-btn")) publish().catch(() => {});
             if (event.target.closest("#refresh-btn")) refresh().catch(() => {});
+            const remove = event.target.closest("[data-delete]");
+            if (remove && window.confirm("确定删除这条内容吗？")) {
+              social.deletePost(remove.dataset.delete).then(() => {
+                renderPosts();
+                $("#save-status").textContent = "已删除";
+              }).catch(() => {});
+            }
           });
           $("#post-text").addEventListener("input", (event) => {
             $("#post-count").textContent = `${event.target.value.length} / 1000`;

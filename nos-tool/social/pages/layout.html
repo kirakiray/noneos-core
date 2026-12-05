@@ -8,7 +8,7 @@
       <div class="brand"><span class="brand-mark">S</span><span>Social</span></div>
       <div class="side-label">社交</div>
       <nav class="nav">
-        <button data-route="me" class:active="active === 'me'" on:click="go('me')"><n-icon icon="mdi:account-circle-outline"></n-icon>我的</button>
+        <button data-route="home" class:active="active === 'home'" on:click="go('home')"><n-icon icon="mdi:account-circle-outline"></n-icon>我的</button>
         <button data-route="plaza" class:active="active === 'plaza'" on:click="go('plaza')"><n-icon icon="mdi:compass-outline"></n-icon>广场</button>
       </nav>
       <div class="user-mini">
@@ -27,19 +27,19 @@
   </div>
   <script>
     export default ({ load }) => {
-      const titles = { me: "我的", plaza: "广场", user: "用户", "profile-user": "用户" };
+      const titles = { home: "我的", plaza: "广场", user: "用户" };
       let social;
 
       const sync = function (current) {
         const src = (current || this.app?.current)?.src || "";
         const file = src.split("/").pop().split("?")[0];
-        const route = file.replace(/\.html$/, "") || "me";
-        this.active = (route === "user" || route === "profile-user") ? "plaza" : route;
+        const route = file.replace(/\.html$/, "") || "home";
+        this.active = route === "user" ? "plaza" : route;
         this.title = titles[route] || "Social";
       };
 
       return {
-        data: { active: "me", title: "我的", userName: "加载中…", userId: "—" },
+        data: { active: "home", title: "我的", userName: "加载中…", userId: "—" },
         proto: {
           go(route) { this.goto(`./${route}.html`); },
           async loadSocial() {
