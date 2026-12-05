@@ -85,7 +85,7 @@ scripts/              # 构建、签名、打包工具
 API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.html)。
 - [`fs-browser-open/`](showcase/cases/fs-browser-open/index.html) — 写入 OPFS 文件，再通过浏览器 GET 打开
 - [`user-profile/`](showcase/cases/user-profile/index.html) — 更新签名公开卡片，并发布到 `noneos-space`
-- [`space/`](showcase/cases/space/index.html) — 用 Store 构建卡片、微博、关注凭证与离线缓存；页面内可打开完整 Space 应用
+- [`social/`](nos-tool/social/index.html) — 我的资料、发布 blog、历史内容、在线广场与用户内容
 - [`peer-user/`](showcase/cases/peer-user/index.html) — 一个身份连接多条 Relay，RTT 评分与自动重连
 - [`signature/`](showcase/cases/signature/index.html) — ECDSA 签名、验签与篡改检测
 - [`credential/`](showcase/cases/credential/index.html) — 自带公钥的 PeerCredential 可验证凭证

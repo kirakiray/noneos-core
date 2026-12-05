@@ -6,7 +6,7 @@
 |---|---|
 | `fs-browser-open/` | 写入 OPFS 文件，再通过 `/$cases-demo/hello.html` GET 打开、更新 |
 | `user-profile/` | 创建/加载用户，更新 `user.card`，发布到 `noneos-space / profile` |
-| `space/` | Space 的 Store 数据模型、关注凭证、缓存与离线读取；可跳转完整应用 |
+| [`social/`](/nos-tool/social/) | Social 应用：资料、blog、历史、广场与用户内容 |
 | `peer-user/` | 一个 `PeerUser` 连接多条 Relay，RTT 评分、手动重连与意外断线自动重连 |
 | `signature/` | ECDSA 签名、原内容验证、篡改内容验证失败 |
 | `credential/` | PeerCredential 可验证凭证、自定义 data、自验证与篡改检测 |

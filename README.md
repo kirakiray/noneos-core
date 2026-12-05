@@ -85,7 +85,7 @@ scripts/              # Build, signing, packing utilities
 API structure and per-API docs: [`showcase/api/index.html`](showcase/api/index.html).
 - [`fs-browser-open/`](showcase/cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
 - [`user-profile/`](showcase/cases/user-profile/index.html) — update a signed public card and publish it to `noneos-space`
-- [`space/`](showcase/cases/space/index.html) — Store-backed profile, blog, follow credentials and offline cache; opens the full Space app
+- [`social/`](nos-tool/social/index.html) — profile, blog history, online plaza and user content
 - [`peer-user/`](showcase/cases/peer-user/index.html) — one identity across multiple Relays, RTT scoring and reconnect
 - [`signature/`](showcase/cases/signature/index.html) — ECDSA sign, verify, and tamper detection
 - [`credential/`](showcase/cases/credential/index.html) — self-verifying PeerCredential with arbitrary custom data
