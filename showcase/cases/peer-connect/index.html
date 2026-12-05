@@ -41,7 +41,7 @@
 
       <main class="case-layout">
         <aside class="case-rail">
-          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 4</span></div>
+          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 3</span></div>
           <div class="case-progress"><i id="case-progress"></i></div>
           <ol class="case-steps" id="case-rail"></ol>
         </aside>
@@ -88,30 +88,23 @@
           <article class="case-step" data-step="2">
             <div class="case-panel">
               <div class="case-step-kicker">Step 03</div>
-              <h2>查看链路状态</h2>
+              <h2>测量用户之间的延迟</h2>
               <div class="case-copy">
                 <p>
-                  每条连接都有独立的 <code>PeerSession</code>；<code>transport</code>
-                  表示当前走 Relay 还是 RTC，<code>relay</code> 表示这条连接来自哪条 Relay。
+                  <code>peer.ping({ timeout })</code> 会通过当前 PeerSession 发送 PING/PONG，
+                  返回 A → B → A 的端到端 RTT。这个值和 Relay 自己的 RTT 不是同一个指标。
                 </p>
+                <pre class="case-response" style="margin-top: 10px">const rtt = await peer.ping({ timeout: 3000 });
+
+console.log(rtt);              // 端到端 RTT（毫秒）
+console.log(peer.rtt);         // 最近一次 RTT
+console.log(peer.transport);   // relay / rtc</pre>
                 <div class="case-callout">
-                  RTC 是优化，不是前置条件；失败时保留 WebSocket 连接。
+                  <code>user.relayStats</code> 测的是本机到 Relay；<code>peer.ping()</code>
+                  测的是两个用户之间的链路。
                 </div>
               </div>
               <div class="case-actions"><st-button variant="outlined" class="case-run">刷新链路状态</st-button></div>
-            </div>
-          </article>
-
-          <article class="case-step" data-step="3">
-            <div class="case-panel">
-              <div class="case-step-kicker">Step 04</div>
-              <h2>这一层只做传输</h2>
-              <div class="case-copy">
-                <p>
-                  Relay 不知道文章、关注或资料。它只看到 userId、appId、路由消息和 RTC 信令。
-                  业务语义从下一层才开始。
-                </p>
-              </div>
             </div>
           </article>
 
@@ -205,12 +198,16 @@
           </div>`);
       }
 
-      function renderTransport() {
+      async function renderTransport() {
         if (!userA || !userB) return;
         const peer = userA.peer(userB.id);
-        resultSteps.set(2, "链路状态", `
+        let rtt = null;
+        try { rtt = await peer.ping({ timeout: 3000 }); } catch { /* 对端可能刚断开 */ }
+        resultSteps.set(2, "延迟与链路", `
           <div class="case-profile">
             <div class="case-profile-name">A → B</div>
+            <div class="case-code-inline">peer.ping() · ${rtt == null ? "超时" : `${Math.round(rtt)} ms`}</div>
+            <div class="case-code-inline">peer.rtt · ${peer.rtt == null ? "—" : `${Math.round(peer.rtt)} ms`}</div>
             <div class="case-code-inline">transport · ${escapeHtml(peer.transport)}</div>
             <div class="case-code-inline">relay · ${escapeHtml(peer.relay || RELAY)}</div>
             <div class="case-code-inline">A.nodes · ${userA.nodes.length}</div>
@@ -221,8 +218,7 @@
         steps: [
           { title: "连接 Relay", description: "两个 PeerUser" },
           { title: "直接发送", description: "sendJson" },
-          { title: "链路状态", description: "relay / rtc" },
-          { title: "边界", description: "只做传输" },
+          { title: "延迟与链路", description: "peer.ping()" },
         ],
         railElement: $("#case-rail"),
         stepElements: document.querySelectorAll(".case-step"),
@@ -264,17 +260,17 @@ await userA.peer(userB.id).sendJson({
               return;
             }
             if (index === 2) {
-              renderTransport();
-              codeHistory.set(index, "查看链路", `const peer = userA.peer(userB.id);
+              await renderTransport();
+              codeHistory.set(index, "测量延迟", `const peer = userA.peer(userB.id);
 
-console.log(peer.transport);
-console.log(peer.relay);`);
+const rtt = await peer.ping({ timeout: 3000 });
+
+console.log("peer RTT:", rtt);
+console.log("transport:", peer.transport);
+console.log("relay:", peer.relay);`);
               setStatus(status, "链路正常", "ok");
               return;
             }
-            codeHistory.set(index, "边界", `// Relay 只知道路由和信令
-// 不知道 blog / follow / profile`);
-            setStatus(status, "第一层完成", "ok");
           } catch (error) {
             setStatus(status, error?.message || String(error), "err");
             resultSteps.set(index, "运行失败", `<div class="case-result-empty">${escapeHtml(error?.message || error)}</div>`);
