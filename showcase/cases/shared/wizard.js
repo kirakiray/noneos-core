@@ -49,6 +49,10 @@ export function createCaseWizard({
           if (nextStep === index) {
             current = nextStep;
             render();
+          } else {
+            // 中间步骤不切换界面，但要让 onEnter 看到正确的当前步骤，
+            // 否则依赖 wizard.current 记录代码/状态的案例会全部写到上一步。
+            current = nextStep;
           }
           if (onEnter) await onEnter(nextStep, previous);
           nextStep++;

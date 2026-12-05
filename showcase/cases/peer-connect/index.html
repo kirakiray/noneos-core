@@ -74,9 +74,12 @@
               <div class="case-copy">
                 <p>
                   <code>userA.peer(userB.id)</code> 选中一条可用连接，
-                  <code>sendJson()</code> 把对象可靠发送给 B。B 只需监听
-                  <code>message</code> 事件即可接收。
+                  <code>sendJson()</code> 把对象可靠发送给 B。B 必须先注册
+                  <code>message</code> 监听，否则数据到达传输层也没有应用层处理器。
                 </p>
+                <pre class="case-response" style="margin-top: 10px">receiver.on("message", (message) => {
+  console.log(message.json());
+});</pre>
               </div>
               <div class="case-actions"><st-button class="case-run">发送一条消息</st-button></div>
             </div>
@@ -148,10 +151,6 @@
         userB = await PeerUser.ensure("layer-b");
         await Promise.all([userA.updateCard({ name: "连接 A" }), userB.updateCard({ name: "连接 B" })]);
         await Promise.all([userA.connect(RELAY), userB.connect(RELAY)]);
-        userB.peer(userA.id).on("message", (message) => {
-          messages.push({ at: new Date().toLocaleTimeString(), text: message.json?.() ?? message.text });
-          renderLinks();
-        });
         setStatus(status, "已连接", "ok");
       }
 
@@ -169,17 +168,39 @@
           </div>`);
       }
 
+      let receiverListening = false;
+
+      function attachReceiver() {
+        if (receiverListening) return;
+        const receiver = userB.peer(userA.id);
+        receiver.on("message", (message) => {
+          messages.push({
+            at: new Date().toLocaleTimeString(),
+            from: "A",
+            text: message.json?.() ?? message.text,
+          });
+          if (wizard.current === 1) renderReceived();
+        });
+        receiverListening = true;
+      }
+
       async function send() {
         if (!userA || !userB) await connect();
+        // 接收端必须先注册监听，否则消息到达时应用层看不到
+        attachReceiver();
         const peer = userA.peer(userB.id);
         await peer.sendJson({ type: "hello", text: "来自第一层的消息" });
-        renderLinks("消息已发送");
-        resultSteps.set(1, "直接发送", `
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        renderReceived(peer);
+      }
+
+      function renderReceived(peer = userA.peer(userB.id)) {
+        resultSteps.set(1, "B 收到消息", `
           <div class="case-profile">
-            <div class="case-profile-name">hello</div>
+            <div class="case-profile-name">接收端事件</div>
+            <div class="case-code-inline">A → B · hello</div>
             <div class="case-code-inline">transport · ${escapeHtml(peer.transport)}</div>
             <div class="case-code-inline">relay · ${escapeHtml(peer.relay || RELAY)}</div>
-            <div class="case-code-inline">seq · 由 PeerSession 管理</div>
             <pre class="case-response">${escapeHtml(JSON.stringify(messages, null, 2))}</pre>
           </div>`);
       }
@@ -227,9 +248,15 @@ await userB.connect("ws://localhost:8081");`);
             }
             if (index === 1) {
               await send();
-              codeHistory.set(index, "直接发送", `const peer = userA.peer(userB.id);
+              codeHistory.set(index, "直接发送", `// 接收端：先注册监听
+const receiver = userB.peer(userA.id);
 
-await peer.sendJson({
+receiver.on("message", (message) => {
+  console.log("B received:", message.json());
+});
+
+// 发送端
+await userA.peer(userB.id).sendJson({
   type: "hello",
   text: "来自第一层的消息",
 });`);
