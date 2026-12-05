@@ -44,9 +44,17 @@ export class PeerCard {
     return new PeerCard(value || {});
   }
 
-  static createDefault(account = "default") {
+  static displayName(account = "default", userId = "") {
+    const base = account === "default" ? "探索者" : account;
+    const suffix = userId ? ` ${userId.slice(0, 4).toUpperCase()}` : "";
+    return `${base}${suffix}`;
+  }
+
+  static createDefault(account = "default", userId = "") {
     return new PeerCard({
-      name: account === "default" ? "未命名用户" : account,
+      name: userId
+        ? PeerCard.displayName(account, userId)
+        : account === "default" ? "未命名用户" : account,
       updatedAt: null,
     });
   }

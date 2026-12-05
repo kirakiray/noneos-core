@@ -3,6 +3,11 @@
     @import "/nos-tool/space/space.css";
     :host { display: block; min-height: 100%; }
     .plaza-wrap { width: min(760px, 100%); margin: 0 auto; padding: 22px 20px 60px; }
+    .relay-panel { display: grid; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--md-sys-color-outline-variant); }
+    .relay-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: .7rem; }
+    .relay-row .dot { flex: none; }
+    .relay-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--md-sys-color-on-surface-variant); font: .66rem ui-monospace, monospace; }
+    .relay-meta { margin-left: auto; color: var(--md-sys-color-on-surface-variant); font-size: .62rem; white-space: nowrap; }
     @media (max-width: 760px) { .plaza-wrap { padding: 16px 12px 50px; } }
   </style>
   <div class="page-root plaza-wrap">
@@ -13,13 +18,14 @@
           <p class="muted" style="margin:0">发现正在线的 Space 用户。关注后会自动缓存对方公开内容。</p>
         </div>
         <span class="spacer"></span>
-        <st-button variant="outlined" data-action="refresh">刷新</st-button>
+        <button class="native-btn outline" data-action="refresh">刷新</button>
       </div>
+      <div class="relay-panel" id="relay-panel"></div>
     </div>
     <div id="plaza-list"></div>
   </div>
   <script>
-    export const parent = "./layout.html";
+    export const parent = "./layout6.html";
 
     export default ({ load }) => {
       let session;
@@ -29,11 +35,30 @@
         .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
       const shortId = (id) => (id ? `${id.slice(0, 8)}…${id.slice(-4)}` : "—");
 
+      function renderRelays() {
+        if (!session) return;
+        const expected = ["ws://localhost:8081", "ws://localhost:8082"];
+        const actual = new Map((session.state.relays || []).map((item) => [item.relay, item]));
+        const relays = expected.map((relay) => actual.get(relay) || {
+          relay,
+          state: "offline",
+          rtt: null,
+          failureRate: 0,
+        });
+        $("#relay-panel").innerHTML = relays.map((item) => `
+          <div class="relay-row">
+            <i class="dot ${item.state === "open" ? "ok" : "err"}"></i>
+            <span class="relay-url">${escapeHtml(item.relay)}</span>
+            <span class="relay-meta">${escapeHtml(item.state)}${Number.isFinite(item.rtt) ? ` · ${Math.round(item.rtt)}ms` : ""}${item.failureRate ? ` · 失败率 ${Math.round(item.failureRate * 100)}%` : ""}</span>
+          </div>`).join("");
+      }
+
       function render() {
         if (!session) {
           $("#plaza-list").innerHTML = `<div class="empty">加载中…</div>`;
           return;
         }
+        renderRelays();
         const users = session.state.plaza;
         const followed = new Set(session.state.follows.map((item) => item.id));
         $("#plaza-list").innerHTML = users.length
@@ -50,7 +75,7 @@
                 <div class="plaza-card-foot">
                   <span class="tag">${item.online ? "在线" : "缓存"}</span>
                   <span class="spacer"></span>
-                  ${followed.has(item.id) ? `<span class="tag">已关注</span>` : `<st-button variant="outlined" data-follow="${escapeHtml(item.id)}">关注</st-button>`}
+                  ${followed.has(item.id) ? `<span class="tag">已关注</span>` : `<button class="native-btn outline" data-follow="${escapeHtml(item.id)}">关注</button>`}
                 </div>
               </article>`).join("")}</div>`
           : `<div class="empty">暂时没有发现 Space 用户。确认对方也连接了同一个 Relay，并刷新。</div>`;

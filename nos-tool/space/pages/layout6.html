@@ -1,0 +1,142 @@
+<template page>
+  <style>
+    @import "/nos-tool/space/space.css";
+    :host { display: block; height: 100%; }
+    .shell { height: 100%; }
+    .workspace { min-height: 0; }
+  </style>
+  <div class="page-root shell">
+    <aside class="side">
+      <div class="brand"><span class="brand-mark">S</span><span>Space</span></div>
+      <div class="side-label">空间</div>
+      <nav class="nav">
+        <button data-route="feed" class:active="active === 'feed'" on:click="go('feed')"><n-icon icon="mdi:home"></n-icon>动态</button>
+        <button data-route="plaza" class:active="active === 'plaza'" on:click="go('plaza')"><n-icon icon="mdi:compass-outline"></n-icon>广场</button>
+        <button data-route="following" class:active="active === 'following'" on:click="go('following')"><n-icon icon="mdi:account-multiple-outline"></n-icon>关注</button>
+        <button data-route="social-profile2" class:active="active === 'social-profile2'" on:click="go('social-profile2')"><n-icon icon="mdi:account-circle-outline"></n-icon>我的空间</button>
+      </nav>
+      <div class="side-label">说明</div>
+      <p class="muted" style="padding: 0 8px; font-size:.68rem">关注后自动缓存对方公开内容，并作为缓存节点参与转发。</p>
+      <div class="user-mini">
+        <strong>{{userName}}</strong>
+        <small>{{userId}}</small>
+      </div>
+    </aside>
+    <section class="workspace">
+      <header class="topbar">
+        <h1>{{title}}</h1>
+        <span class="spacer"></span>
+        <span class="status"><i class="dot ok"></i><span>Space</span></span>
+      </header>
+      <div class="slot-wrap"><slot></slot></div>
+    </section>
+  </div>
+  <script>
+    export default ({ load }) => {
+      const titles = { feed: "动态", plaza: "广场", following: "关注", "social-profile2": "我的空间" };
+      let session;
+      let toast = async () => {};
+
+      const syncRoute = function (current) {
+        const src = (current || this.app?.current)?.src || "";
+        const file = src.split("/").pop().split("?")[0];
+        const route = file.replace(/\.html$/, "") || "feed";
+        this.active = titles[route] ? route : "feed";
+        this.title = titles[this.active];
+      };
+
+      return {
+        data: {
+          active: "feed",
+          title: "动态",
+          userName: "加载中…",
+          userId: "—",
+        },
+        proto: {
+          go(route) {
+            this.goto(`./${route}.html`);
+          },
+          async loadSession() {
+            try {
+              const { getSpaceSession } = await load("/nos-tool/space/space-session.js");
+              session = await getSpaceSession(load);
+              this.userName = session.state.user.card?.name || "未命名用户";
+              this.userId = session.state.user.id;
+              return session;
+            } catch {
+              this.userName = "离线";
+              this.userId = "无法连接";
+            }
+          },
+        },
+        attached() {
+          syncRoute.call(this);
+          this.loadSession();
+          this.actionHandler = async (event) => {
+            const action = event.composedPath().find((node) => node?.dataset?.action)?.dataset.action;
+            if (action === "save") {
+              try {
+                await this.loadSession();
+                const page = this.app?.current;
+                const root = page?.shadow?.$(".page-root")?.ele;
+                if (!session || !root) return;
+                await session.saveCard({
+                  name: root.querySelector("#name-input")?.value.trim() || "",
+                  bio: root.querySelector("#bio-input")?.value.trim() || "",
+                });
+                if (globalThis.__spaceToast) {
+                  await globalThis.__spaceToast({ message: "资料已保存", color: "success", duration: 4000 });
+                }
+              } catch (error) {
+                console.warn("[Space] save failed", error);
+              }
+            }
+          };
+          let lastSaveAt = 0;
+          window.__spaceSave = async () => {
+            const now = Date.now();
+            if (now - lastSaveAt < 300) return;
+            lastSaveAt = now;
+            const page = this.app?.current;
+            const root = page?.shadow?.$(".page-root")?.ele;
+            const button = root?.querySelector("[data-save-button]");
+            if (!root) return;
+            const originalText = button?.textContent;
+            if (button) {
+              button.disabled = true;
+              button.textContent = "保存中…";
+            }
+            try {
+              await this.loadSession();
+              if (!session) return;
+              await session.saveCard({
+                name: root.querySelector("#name-input")?.value.trim() || "",
+                bio: root.querySelector("#bio-input")?.value.trim() || "",
+              });
+              if (globalThis.__spaceToast) {
+                await globalThis.__spaceToast({ message: "资料已保存", color: "success", duration: 4000 });
+              }
+            } catch (error) {
+              console.warn("[Space] save failed", error);
+            } finally {
+              if (button) {
+                button.disabled = false;
+                button.textContent = originalText;
+              }
+            }
+          };
+          document.addEventListener("click", this.actionHandler);
+          load("/gh/ofajs/senti-ui@latest/packages/snackbar/toast.js")
+            .then((module) => { toast = module.default; })
+            .catch(() => {});
+        },
+        detached() {
+          document.removeEventListener("click", this.actionHandler);
+        },
+        routerChange({ current }) {
+          syncRoute.call(this, current);
+        },
+      };
+    };
+  </script>
+</template>

@@ -1,0 +1,57 @@
+:host { display: block; height: 100%; color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface); font-family: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+* { box-sizing: border-box; }
+.page-root { height: 100%; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); }
+.shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); height: 100%; min-height: 0; }
+.side { display: flex; flex-direction: column; gap: 5px; padding: 20px 12px; border-right: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-low); }
+.brand { display: flex; align-items: center; gap: 9px; padding: 0 8px 16px; font-weight: 800; font-size: .95rem; }
+.brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); font-size: .8rem; }
+.side-label { padding: 10px 8px 5px; color: var(--md-sys-color-on-surface-variant); font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.nav { display: grid; gap: 3px; }
+.nav button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--md-sys-color-on-surface-variant); font: inherit; font-size: .8rem; text-align: left; cursor: pointer; }
+.nav button:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
+.nav button.active { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+.user-mini { margin-top: auto; padding: 10px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; background: var(--md-sys-color-surface-container-lowest); }
+.user-mini strong, .user-mini small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-mini small { margin-top: 3px; color: var(--md-sys-color-on-surface-variant); font: .62rem ui-monospace, monospace; }
+.workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.topbar { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-lowest); }
+.topbar h1 { margin: 0; font-size: 1rem; }
+.topbar .spacer { flex: 1; }
+.status { padding: 4px 9px; border-radius: 999px; background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface-variant); font-size: .66rem; }
+.slot-wrap { flex: 1; min-height: 0; overflow: auto; }
+::slotted(*) { display: block; min-height: 100%; }
+.content { width: min(760px, 100%); margin: 0 auto; padding: 22px 20px 60px; }
+.card { padding: 16px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 16px; background: var(--md-sys-color-surface-container-lowest); }
+.card + .card { margin-top: 12px; }
+.muted { color: var(--md-sys-color-on-surface-variant); font-size: .76rem; line-height: 1.7; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.row .spacer { flex: 1; }
+.input { flex: 1; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 9px; outline: 0; background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); font: inherit; font-size: .8rem; }
+.input:focus { border-color: var(--md-sys-color-primary); }
+textarea.input { height: 100px; padding-top: 10px; resize: vertical; }
+.btn { height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); font: inherit; font-size: .78rem; cursor: pointer; }
+.btn.outline { background: transparent; color: var(--md-sys-color-primary); border: 1px solid var(--md-sys-color-outline-variant); }
+.btn:disabled { opacity: .55; cursor: default; }
+.post { display: grid; gap: 8px; }
+.post-head { display: flex; align-items: center; gap: 9px; }
+.avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); font-weight: 800; font-size: .8rem; }
+.post-name { font-size: .82rem; font-weight: 700; }
+.post-meta { color: var(--md-sys-color-on-surface-variant); font-size: .65rem; }
+.post-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .86rem; line-height: 1.75; }
+.empty { padding: 40px 10px; text-align: center; color: var(--md-sys-color-on-surface-variant); font-size: .8rem; }
+.relay-panel { display: grid; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--md-sys-color-outline-variant); }
+.relay-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: .7rem; }
+.dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--md-sys-color-outline); }
+.dot.ok { background: var(--md-sys-color-primary); }
+.dot.err { background: var(--md-sys-color-error); }
+.relay-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--md-sys-color-on-surface-variant); font: .66rem ui-monospace, monospace; }
+.relay-meta { margin-left: auto; color: var(--md-sys-color-on-surface-variant); font-size: .62rem; white-space: nowrap; }
+.user-list { display: grid; gap: 10px; margin-top: 12px; }
+.user-row { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 13px; background: var(--md-sys-color-surface-container-lowest); cursor: pointer; }
+.user-row:hover { background: var(--md-sys-color-surface-container-low); }
+.user-main { min-width: 0; flex: 1; }
+.user-name { font-size: .84rem; font-weight: 700; }
+.user-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--md-sys-color-on-surface-variant); font: .62rem ui-monospace, monospace; }
+.user-bio { margin-top: 2px; color: var(--md-sys-color-on-surface-variant); font-size: .7rem; }
+.user-relay { margin-left: auto; color: var(--md-sys-color-on-surface-variant); font: .6rem ui-monospace, monospace; white-space: nowrap; }
+@media (max-width: 760px) { .shell { grid-template-columns: 1fr; } .side { display: none; } .content { padding: 16px 12px 50px; } }

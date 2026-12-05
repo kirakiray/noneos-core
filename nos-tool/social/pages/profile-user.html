@@ -1,0 +1,78 @@
+<template page>
+  <style>
+    @import "/nos-tool/social/social.css";
+  </style>
+  <div class="page-root content">
+    <div class="card">
+      <div class="row">
+        <button class="btn outline" id="back-btn">← 广场</button>
+        <span class="spacer"></span>
+        <span class="muted" id="user-relay"></span>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <div class="avatar" id="user-avatar">?</div>
+        <div style="min-width:0">
+          <div class="post-name" id="user-name">加载中…</div>
+          <div class="user-id" id="user-id"></div>
+        </div>
+      </div>
+      <div class="muted" id="user-bio" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <div class="post-name">发布内容</div>
+      <div id="user-posts"></div>
+    </div>
+  </div>
+  <script>
+    export const parent = "./layout.html";
+
+    export default async ({ load, query }) => {
+      const targetId = query.id || "";
+      const { getSocial } = await load("/nos-tool/social/session.js");
+      const social = await getSocial(load);
+      let root = document;
+      const $ = (selector) => root.querySelector(selector);
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+      const formatTime = (value) => {
+        const date = value ? new Date(value) : new Date();
+        return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
+      };
+
+      async function render() {
+        if (!targetId) {
+          $("#user-name").textContent = "未指定用户";
+          return;
+        }
+        const [card, posts] = await Promise.all([
+          social.readProfile(targetId).catch(() => null),
+          social.userPosts(targetId).catch(() => []),
+        ]);
+        const meta = social.state.plaza.find((item) => item.id === targetId);
+        $("#user-relay").textContent = meta?.relay ? `via ${meta.relay}` : "";
+        $("#user-avatar").textContent = (card?.name || targetId).slice(0, 1).toUpperCase();
+        $("#user-name").textContent = card?.name || "未命名用户";
+        $("#user-id").textContent = targetId;
+        $("#user-bio").textContent = card?.bio || "还没有简介";
+        $("#user-posts").innerHTML = posts.length
+          ? posts.map((record) => `
+              <article class="post" style="margin-top:14px">
+                <div class="post-meta">${escapeHtml(formatTime(record.updatedAt || record.payload?.createdAt))}</div>
+                <div class="post-text">${escapeHtml(record.payload?.text || record.payload?.body || "")}</div>
+              </article>`).join("")
+          : `<div class="empty">该用户还没有发布内容。</div>`;
+      }
+
+      return {
+        attached() {
+          root = this.shadow.$(".page-root").ele;
+          $("#back-btn").addEventListener("click", () => this.goto("./plaza.html"));
+          render().catch((error) => {
+            $("#user-name").textContent = "加载失败";
+            $("#user-bio").textContent = error?.message || String(error);
+          });
+        },
+      };
+    };
+  </script>
+</template>

@@ -79,7 +79,7 @@ await space.store.cache.share({
 #/nos-tool/space/pages/feed.html
 #/nos-tool/space/pages/plaza.html
 #/nos-tool/space/pages/following.html
-#/nos-tool/space/pages/mine.html
+#/nos-tool/space/pages/my-space.html
 ```
 
 `layout.html` 是父页面，切换子页时侧栏和顶部不销毁。

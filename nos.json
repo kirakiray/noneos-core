@@ -1,7 +1,7 @@
 {
   "version": "5.0.0",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1796312416524,
+  "signTime": 1796456189237,
   "hashes": [
     {
       "path": "crypto/crypto-aes.js",
@@ -105,8 +105,8 @@
     },
     {
       "path": "peer/card.js",
-      "hash": "2599a4e1a9e3e6ed608eebfeba29894478394af44a52bf83eb8cec59662b1918",
-      "size": 3884
+      "hash": "86054f90d4a265998cfa585d44376a1745c6b6d9046aa3e9bc81592d2cc65c04",
+      "size": 4192
     },
     {
       "path": "peer/credential.js",
@@ -155,8 +155,8 @@
     },
     {
       "path": "peer/identity-store.js",
-      "hash": "91b51fbfcc708194acbd72b3a01e779041d21b21d04637328528df7386c4a16a",
-      "size": 2831
+      "hash": "380acba84743c7874e0e72ba7014e54558b7fc7126937074aefbe0730cc35b23",
+      "size": 3092
     },
     {
       "path": "peer/identity.js",
@@ -185,13 +185,13 @@
     },
     {
       "path": "peer/peer-identity.js",
-      "hash": "f9a4bfcafcf6e572f0dd43c3fd6cfb2d64b4129f363494f3159df9841bb60cbb",
-      "size": 3828
+      "hash": "994418216d3ec221d3cd11724c8bb6b72ade25db92e193a64d35433ec3798e32",
+      "size": 3845
     },
     {
       "path": "peer/peer.js",
-      "hash": "3c09613d289dc5c8f121a9f64a6a61e8a533ac79c722cdbd8ce1d15d585d2abd",
-      "size": 4089
+      "hash": "3f64dc40191fa4b4d23d72299ef73e69ea7a67cb899c1f4cb9860339a2c82300",
+      "size": 4148
     },
     {
       "path": "peer/public-keys.js",
@@ -240,8 +240,8 @@
     },
     {
       "path": "peer/store.js",
-      "hash": "17672d1ab2e75aefec3a32f73f863d9f4278b5b432462966922fbe31959a0c5c",
-      "size": 20007
+      "hash": "a7fc947bb7856006eb2879e0da116e89b9db30d7e1ab78abf59f1639d8c7cc6d",
+      "size": 20039
     },
     {
       "path": "peer/user.js",
@@ -252,6 +252,16 @@
       "path": "root-cert.json",
       "hash": "60a75d32a682bacac7c428598231dbd7d2bde3e4c8e274bdee8f57c8e4c6a963",
       "size": 565
+    },
+    {
+      "path": "social/index.js",
+      "hash": "7e0f2ea07e0efca71a3aafd1152f3fb7a7ea850a208e006ab39d046eac712377",
+      "size": 73
+    },
+    {
+      "path": "social/social.js",
+      "hash": "6b523f39c6c65eef738f81134df096f722f7748db235a3623912903f26737155",
+      "size": 11642
     },
     {
       "path": "storage/main.js",
@@ -299,5 +309,5 @@
       "size": 6211
     }
   ],
-  "signature": "CnIKhNVEM66zTP/YC1FUH2RqfM0j3M+6490hYceYhF530W46HcTz1gw40BWgWaWoV/JUYmFYcCkrzHZuZRhHQA=="
+  "signature": "VvEU7mQ3LvcGVPI18+3znXZMb9Q1uahzZEdhMIdXLPBsc2gpWOZioUxvdFvzEDr3cQafFJrELdBlUElMoDeCqQ=="
 }

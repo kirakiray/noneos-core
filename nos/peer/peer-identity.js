@@ -25,7 +25,7 @@ export class PeerIdentity {
     assertIdentity(identity);
     this.#account = normalizeAccount(account);
     identity.card = PeerCard.from(
-      identity.card || PeerCard.createDefault(this.#account),
+      identity.card || PeerCard.createDefault(this.#account, identity.userId),
     ).bindIdentity(identity);
     this.#identity = identity;
   }

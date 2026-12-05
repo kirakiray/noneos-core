@@ -55,6 +55,7 @@ await identity.updateCard({
 console.log(identity.card.toJSON());
 ```
 
+- 默认账号首次创建时卡片名形如 `探索者 88DB`（userId 前 4 位）；旧的“未命名用户”会在加载时迁移
 - `identity.card`：`PeerCard`，序列化后包含 `userId` / `publicKey` / `name` / `bio` / `avatar` / `updatedAt` / `signature`；`userId` 必须等于 `SHA-256(publicKey)`
 - `identity.card.toJSON()`：自包含卡片对象，可直接 `PeerCard.verify(card)` 或 `identity.card.verify()`；验证签名以及 `userId === SHA-256(publicKey)`；`await PeerCard.userId(card)` 用于重新推导 userId
 - `PEER_PROFILE_APP_ID` / `PEER_PROFILE_COLLECTION`：标准 Profile Store，用现有 `store.put/get/cache` 持久化并读取 `PeerCard`
@@ -240,3 +241,25 @@ Hub 配置了身份和 `resolvePublicKey` 时会自动加密 app/控制 payload�
 - 真实 RTC/SharedWorker 需要浏览器环境；Node 测试使用 FakeLink/fake RTCPeerConnection。
 - 没有 TURN；RTC 失败回退 WS。
 - 没有应用层 profile（用户名/头像）；组件层只显示 userId。
+
+## 通用社交模块
+
+`nos/social` 在上层封装 `noneos-space`：
+
+```js
+import { Social } from "/nos/social/index.js";
+
+const social = await Social.open();
+await social.connect(relay);
+await social.serve();
+
+await social.updateProfile({ name, bio }); // 同步更新身份卡片和 Store
+await social.publish(text);
+await social.follow(targetId);
+await social.refresh();
+
+social.state.posts;
+social.state.plaza;
+```
+
+`updateProfile()` 会同时更新 `PeerIdentity.card` 并写入 `noneos-space / profile`，应用不需要重复签名/发布。

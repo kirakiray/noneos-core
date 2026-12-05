@@ -57,6 +57,11 @@ export const loadIdentity = async (account = DEFAULT_ACCOUNT) => {
   const identity = await identityFromKeys(saved);
   identity.card = PeerCard.from(saved.card);
   await ensureSignedCard(identity);
+  if (identity.card.name === "未命名用户" || !identity.card.name) {
+    identity.card.name = PeerCard.displayName(name, identity.userId);
+    await ensureSignedCard(identity);
+    await store.setItem(key, serializeIdentity(identity));
+  }
   return identity;
 };
 
@@ -66,7 +71,7 @@ export const ensureIdentity = async (account = DEFAULT_ACCOUNT) => {
   if (existing) return existing;
 
   const identity = await createIdentity();
-  identity.card = PeerCard.createDefault(name);
+  identity.card = PeerCard.createDefault(name, identity.userId);
   await ensureSignedCard(identity);
   await store.setItem(keyFor(name), serializeIdentity(identity));
   return identity;

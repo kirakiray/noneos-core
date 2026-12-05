@@ -95,6 +95,10 @@ export class Peer {
     return this.#transport;
   }
 
+  get relay() {
+    return this.#node?.relay ?? null;
+  }
+
   async ping(options = {}) {
     const result = await this.#node.ping(this.#id, options);
     this.#rtt = result?.rtt ?? null;

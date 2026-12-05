@@ -1,0 +1,146 @@
+<template page>
+  <style>
+    @import "/nos-tool/social/social.css";
+  </style>
+  <div class="page-root content">
+    <div class="card">
+      <div class="row">
+        <div class="avatar" id="me-avatar">?</div>
+        <div style="min-width:0">
+          <div class="post-name" id="me-name">加载中…</div>
+          <div class="user-id" id="me-id">—</div>
+        </div>
+      </div>
+      <div class="muted" id="me-bio" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:12px">
+        <input class="input" id="name-input" placeholder="名字" maxlength="80" />
+        <button class="btn" id="save-btn">保存资料</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input class="input" id="bio-input" placeholder="简介" maxlength="500" />
+      </div>
+      <div class="muted" id="save-status" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="post-name" style="margin-bottom:8px">发布 blog</div>
+      <textarea class="input" id="post-text" placeholder="写点什么…" maxlength="1000"></textarea>
+      <div class="row" style="margin-top:8px">
+        <span class="muted" id="post-count">0 / 1000</span>
+        <span class="spacer"></span>
+        <button class="btn" id="publish-btn">发布</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div class="post-name">我的历史</div>
+        <span class="spacer"></span>
+        <button class="btn outline" id="refresh-btn">刷新</button>
+      </div>
+      <div id="my-posts"></div>
+    </div>
+  </div>
+  <script>
+    export const parent = "./layout.html";
+
+    export default ({ load }) => {
+      let social;
+      let root = document;
+      const $ = (selector) => root.querySelector(selector);
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+      const formatTime = (value) => {
+        const date = value ? new Date(value) : new Date();
+        return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
+      };
+
+      function renderProfile() {
+        if (!social) return;
+        const card = social.state.user.card;
+        $("#me-avatar").textContent = (card?.name || "?").slice(0, 1).toUpperCase();
+        $("#me-name").textContent = card?.name || "未命名用户";
+        $("#me-id").textContent = social.state.user.id;
+        $("#me-bio").textContent = card?.bio || "还没有简介";
+        $("#name-input").value = card?.name || "";
+        $("#bio-input").value = card?.bio || "";
+      }
+
+      function renderPosts() {
+        if (!social) return;
+        const posts = social.state.localPosts;
+        $("#my-posts").innerHTML = posts.length
+          ? posts.map((record) => `
+              <article class="post" style="margin-top:14px">
+                <div class="post-meta">${escapeHtml(formatTime(record.updatedAt || record.payload?.createdAt))}</div>
+                <div class="post-text">${escapeHtml(record.payload?.text || record.payload?.body || "")}</div>
+              </article>`).join("")
+          : `<div class="empty">还没有发布内容。</div>`;
+      }
+
+      function render() {
+        renderProfile();
+        renderPosts();
+      }
+
+      async function init() {
+        const { getSocial } = await load("/nos-tool/social/session.js");
+        social = await getSocial(load);
+        render();
+        await social.refresh();
+        render();
+      }
+
+      async function save() {
+        if (!social) return;
+        const button = $("#save-btn");
+        button.disabled = true;
+        button.textContent = "保存中…";
+        try {
+          await social.updateProfile({
+            name: $("#name-input").value.trim(),
+            bio: $("#bio-input").value.trim(),
+          });
+          $("#save-status").textContent = "资料已更新";
+          renderProfile();
+        } finally {
+          button.disabled = false;
+          button.textContent = "保存资料";
+        }
+      }
+
+      async function publish() {
+        if (!social) return;
+        const text = $("#post-text").value.trim();
+        if (!text) return;
+        await social.publish(text);
+        $("#post-text").value = "";
+        $("#post-count").textContent = "0 / 1000";
+        renderPosts();
+      }
+
+      async function refresh() {
+        if (!social) return;
+        await social.refresh();
+        render();
+        $("#save-status").textContent = "已刷新";
+      }
+
+      return {
+        attached() {
+          root = this.shadow.$(".page-root").ele;
+          root.addEventListener("click", (event) => {
+            if (event.target.closest("#save-btn")) save().catch(() => {});
+            if (event.target.closest("#publish-btn")) publish().catch(() => {});
+            if (event.target.closest("#refresh-btn")) refresh().catch(() => {});
+          });
+          $("#post-text").addEventListener("input", (event) => {
+            $("#post-count").textContent = `${event.target.value.length} / 1000`;
+          });
+          render();
+          init().catch(() => {});
+        },
+      };
+    };
+  </script>
+</template>

@@ -207,7 +207,7 @@ test("PeerNode can use an identity managed by the SharedWorker", async () => {
   assert.equal(node.identity.hasPrivateKey, false);
   assert.equal(node.identity.userId, "worker-user");
   assert.equal(node.identity.publicKey, "worker-public-key");
-  assert.equal(node.identity.card.name, "未命名用户");
+  assert.match(node.identity.card.name, /^探索者 /);
   await assert.rejects(node.identity.sign("challenge"), /no private key/);
 });
 
@@ -268,7 +268,7 @@ test("PeerIdentity is a domain wrapper around the identity primitives", async ()
   assert.equal(restored.userId, identity.userId);
   assert.equal(restored.toPublicJSON().userId, identity.userId);
   assert.equal(restored.toPublicJSON().publicKey, identity.publicKey);
-  assert.equal(identity.card.name, "未命名用户");
+  assert.match(identity.card.name, /^探索者 /);
   identity.card.update({ name: "Alice", bio: "hello" });
   assert.equal(identity.card.name, "Alice");
   assert.ok(identity.card.updatedAt);

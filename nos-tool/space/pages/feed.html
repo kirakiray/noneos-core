@@ -11,14 +11,14 @@
       <div class="row" style="margin-top:10px">
         <span class="muted" id="post-count">0 / 1000</span>
         <span class="spacer"></span>
-        <st-button variant="outlined" data-action="refresh">刷新</st-button>
-        <st-button data-action="publish">发布</st-button>
+        <button class="native-btn outline" data-action="refresh">刷新</button>
+        <button class="native-btn" data-action="publish">发布</button>
       </div>
     </div>
     <div id="feed-list" style="margin-top:12px"></div>
   </div>
   <script>
-    export const parent = "./layout.html";
+    export const parent = "./layout6.html";
 
     export default ({ load }) => {
       let session;

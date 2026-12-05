@@ -680,7 +680,7 @@ export class ServiceStore {
         type: "records",
         requestId: data.requestId,
         records,
-      });
+      }).catch(() => {});
     } else if (data.type === "get") {
       const record = await collection.getLocal(data.id);
       await this.#node.peer(message.from).sendJson({
@@ -689,7 +689,7 @@ export class ServiceStore {
         type: "record",
         requestId: data.requestId,
         record,
-      });
+      }).catch(() => {});
     }
   }
 }

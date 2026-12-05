@@ -11,20 +11,20 @@
       <p class="muted">输入对方 userId。关注凭证会写进你的 Space，并自动缓存对方公开的 blog/profile。</p>
       <div class="row" style="margin-top:12px">
         <input class="input" id="follow-input" placeholder="userId" autocomplete="off" />
-        <st-button data-action="follow">关注</st-button>
+        <button class="native-btn" data-action="follow">关注</button>
       </div>
     </div>
     <div class="card">
       <div class="row">
         <h2 style="margin:0;font-size:.95rem">已关注</h2>
         <span class="spacer"></span>
-        <st-button variant="outlined" data-action="refresh">刷新</st-button>
+        <button class="native-btn outline" data-action="refresh">刷新</button>
       </div>
       <div id="follow-list"><div class="empty">还没有关注任何人。</div></div>
     </div>
   </div>
   <script>
-    export const parent = "./layout.html";
+    export const parent = "./layout6.html";
 
     export default ({ load }) => {
       let session;

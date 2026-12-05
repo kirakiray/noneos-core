@@ -1,0 +1,91 @@
+<template page>
+  <style>
+    @import "/nos-tool/social/social.css";
+  </style>
+  <div class="page-root content">
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="post-name">广场</div>
+          <div class="muted">在线 Space 用户，以及把该用户推送给你的 Relay。</div>
+        </div>
+        <span class="spacer"></span>
+        <button class="btn outline" id="refresh-btn">刷新</button>
+      </div>
+      <div class="relay-panel" id="relay-panel"></div>
+    </div>
+    <div class="user-list" id="user-list"></div>
+  </div>
+  <script>
+    export const parent = "./layout.html";
+
+    export default ({ load }) => {
+      let social;
+      let root = document;
+      const $ = (selector) => root.querySelector(selector);
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+      const shortId = (id) => (id ? `${id.slice(0, 8)}…${id.slice(-4)}` : "—");
+
+      function renderRelays() {
+        if (!social) return;
+        const actual = new Map((social.state.relays || []).map((item) => [item.relay, item]));
+        const relays = ["ws://localhost:8081", "ws://localhost:8082"].map((relay) => actual.get(relay) || { relay, state: "offline" });
+        $("#relay-panel").innerHTML = relays.map((item) => `
+          <div class="relay-row">
+            <i class="dot ${item.state === "open" ? "ok" : "err"}"></i>
+            <span class="relay-url">${escapeHtml(item.relay)}</span>
+            <span class="relay-meta">${escapeHtml(item.state)}</span>
+          </div>`).join("");
+      }
+
+      function render() {
+        if (!social) return;
+        renderRelays();
+        const users = social.state.plaza;
+        $("#user-list").innerHTML = users.length
+          ? users.map((item) => `
+              <article class="user-row" data-user="${escapeHtml(item.id)}">
+                <div class="avatar">${escapeHtml((item.name || item.id).slice(0, 1).toUpperCase())}</div>
+                <div class="user-main">
+                  <div class="user-name">${escapeHtml(item.name || shortId(item.id))}</div>
+                  <div class="user-id">${escapeHtml(item.id)}</div>
+                  ${item.bio ? `<div class="user-bio">${escapeHtml(item.bio)}</div>` : ""}
+                </div>
+                <span class="user-relay">${escapeHtml(item.relay || "缓存")}</span>
+              </article>`).join("")
+          : `<div class="empty">暂时没有发现在线用户。确认对方也连接了同一个 Relay。</div>`;
+      }
+
+      async function refresh() {
+        if (!social) return;
+        await social.refresh();
+        render();
+      }
+
+      function openUser(id) {
+        this.goto(`./profile-user.html?id=${encodeURIComponent(id)}`);
+      }
+
+      return {
+        proto: { openUser },
+        attached() {
+          root = this.shadow.$(".page-root").ele;
+          const page = this;
+          root.addEventListener("click", (event) => {
+            if (event.target.closest("#refresh-btn")) refresh().catch(() => {});
+            const row = event.target.closest("[data-user]");
+            if (row) page.openUser(row.dataset.user);
+          });
+          render();
+          (async () => {
+            const { getSocial } = await load("/nos-tool/social/session.js");
+            social = await getSocial(load);
+            render();
+            await refresh();
+          })().catch(() => {});
+        },
+      };
+    };
+  </script>
+</template>

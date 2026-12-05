@@ -98,6 +98,8 @@ await blog.collection("posts").put(payload, { id });
 
 ## 身份卡片
 
+默认账号首次创建时，卡片名会生成类似 `探索者 88DB` 的唯一名称（取 userId 前 4 位）。已有名字为“未命名用户”的本地身份会在加载时自动迁移并重新签名。
+
 每个 `PeerIdentity` 自带一张公开卡片 `identity.card`，随身份一起持久化：
 
 ```js

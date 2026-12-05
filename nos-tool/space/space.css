@@ -1,12 +1,12 @@
 :host { display: block; height: 100%; }
-      .page-root { height: 100%; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); }
+      .page-root { height: 100%; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); font-family: var(--space-font-sans); }
       :root { color-scheme: light dark; }
       * { box-sizing: border-box; }
       html, body { margin: 0; height: 100%; }
       body {
         background: var(--md-sys-color-surface);
         color: var(--md-sys-color-on-surface);
-        font-family: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-family: var(--space-font-sans);
       }
       .shell { display: grid; grid-template-columns: 230px minmax(0, 1fr); height: 100%; }
       .side { display: flex; flex-direction: column; gap: 6px; padding: 20px 12px; border-right: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-low); }
@@ -66,3 +66,7 @@
   
 .slot-wrap { flex: 1; min-height: 0; overflow: auto; }
 ::slotted(*) { display: block; min-height: 100%; }
+
+.native-btn { height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); font: inherit; font-size: .78rem; cursor: pointer; }
+.native-btn.outline { background: transparent; color: var(--md-sys-color-primary); border: 1px solid var(--md-sys-color-outline-variant); }
+.native-btn:disabled { opacity: .55; cursor: default; }
