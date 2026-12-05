@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 04 · 第二层：服务与数据 | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 04 / 08</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        </div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Layer 02 · service + store</div>
+        <h1>声明一个服务，让别人来取数据</h1>
+        <p>
+          第二层把“点对点发送”封装成应用数据接口：<code>store.open(appId)</code>
+          打开应用空间，<code>serve()</code> 向 Relay 声明能力，<code>find()</code>
+          找到在线提供者，<code>queryPage()</code> 拉取经过签名的记录。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerService</span>
+          <span class="case-tag">Store</span>
+          <span class="case-tag">find</span>
+          <span class="case-tag">queryPage</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 5</span></div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">代码记录 <span>保留每一步</span></div>
+            <div class="case-code"><st-markdown id="case-code"></st-markdown></div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>打开服务并写入记录</h2>
+              <div class="case-copy">
+                <p>
+                  作者 B 打开 <code>noneos-case-layer</code>，把两条记录写入
+                  <code>notes</code> 集合，然后调用 <code>serve()</code>。
+                  Store 会自动签名每条记录。
+                </p>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">重新发布</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>读者发现服务提供者</h2>
+              <div class="case-copy">
+                <p>
+                  读者 A 不需要知道 B 的 Relay 地址，只调用
+                  <code>blogA.find()</code>，服务发现会合并多条 Relay 的结果。
+                </p>
+              </div>
+              <div class="case-actions"><st-button class="case-run">查找作者</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>按作者拉取记录</h2>
+              <div class="case-copy">
+                <p>
+                  <code>queryPage({ from, collection })</code> 按作者查询。
+                  返回的每条记录都带 <code>authorId</code>、<code>publicKey</code> 和
+                  <code>signature</code>。
+                </p>
+              </div>
+              <div class="case-actions"><st-button class="case-run">查询记录</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>读者本地缓存</h2>
+              <div class="case-copy">
+                <p>
+                  <code>cache.sync()</code> 把作者记录复制到读者本地。
+                  作者离线时，<code>cache.queryPage()</code> 仍能读取。
+                </p>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">同步并读取缓存</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="4">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 05</div>
+              <h2>业务语义还不在这里</h2>
+              <div class="case-copy">
+                <p>
+                  Store 只认识 appId、collection、记录和签名。
+                  “关注”“资料”“社交关系”是下一层才定义的协议。
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">数据与缓存 <span id="case-status" class="case-status">等待运行</span></div>
+            <div class="case-result" id="case-result"><div class="case-result-empty">发布后显示记录。</div></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerUser } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
+
+      const RELAY = "ws://localhost:8081";
+      const APP_ID = "noneos-case-layer";
+      const COLLECTION = "notes";
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const resultSteps = createStepResults($("#case-result"), "发布后显示记录。");
+      let userA;
+      let userB;
+      let blogB;
+      let blogA;
+      let authors = [];
+      let records = [];
+
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+      async function connect() {
+        if (userA?.nodes?.length && userB?.nodes?.length) return;
+        userA = await PeerUser.ensure("layer-reader");
+        userB = await PeerUser.ensure("layer-author");
+        await Promise.all([
+          userA.updateCard({ name: "读者 A" }),
+          userB.updateCard({ name: "作者 B" }),
+        ]);
+        await Promise.all([userA.connect(RELAY), userB.connect(RELAY)]);
+      }
+
+      async function publish() {
+        await connect();
+        blogB = await userB.store.open(APP_ID);
+        await blogB.serve();
+        const notes = blogB.store.collection(COLLECTION);
+        await notes.put({ title: "第一条", body: "来自作者 B 的记录" }, { id: "note-1" });
+        await notes.put({ title: "第二条", body: "Store 自动签名" }, { id: "note-2" });
+        resultSteps.set(0, "作者发布", `
+          <div class="case-profile">
+            <div class="case-profile-name">noneos-case-layer / notes</div>
+            <div class="case-code-inline">records · 2</div>
+            <div class="case-code-inline">author · ${escapeHtml(userB.id.slice(0, 18))}…</div>
+            <div class="case-code-inline">serve · 已声明</div>
+          </div>`);
+        setStatus(status, "已发布", "ok");
+      }
+
+      async function findAuthors() {
+        await connect();
+        blogA = await userA.store.open(APP_ID);
+        authors = await blogA.find();
+        if (!authors.length) throw new Error("没有发现提供者，请确认 Relay 与作者在线");
+        resultSteps.set(1, "服务发现", `
+          <div class="case-profile">
+            <div class="case-profile-name">找到 ${authors.length} 个提供者</div>
+            ${authors.map((peer) => `<div class="case-code-inline">${escapeHtml(peer.id.slice(0, 24))}… · ${escapeHtml(peer.relay || RELAY)}</div>`).join("")}
+          </div>`);
+        setStatus(status, "已发现作者", "ok");
+      }
+
+      async function query() {
+        await connect();
+        if (!authors.length) await findAuthors();
+        const page = await blogA.store.queryPage({
+          from: authors.map((peer) => peer.id),
+          collection: COLLECTION,
+          limit: 20,
+        });
+        records = page.records;
+        resultSteps.set(2, "查询记录", `
+          <div class="case-profile">
+            <div class="case-profile-name">${records.length} 条记录</div>
+            ${records.map((record) => `<div class="case-code-inline">${escapeHtml(record.payload?.title)} · sig ${record.signature ? "✓" : "—"}</div>`).join("")}
+          </div>`);
+        setStatus(status, "签名记录已返回", "ok");
+      }
+
+      async function cache() {
+        await connect();
+        if (!authors.length) await findAuthors();
+        await blogA.store.cache.sync({ from: [authors[0].id], collection: COLLECTION, limit: 20 });
+        const page = await blogA.store.cache.queryPage({ from: [authors[0].id], collection: COLLECTION, limit: 20 });
+        resultSteps.set(3, "缓存读取", `
+          <div class="case-profile">
+            <div class="case-profile-name">cache · ${page.records.length} 条</div>
+            <div class="case-code-inline">作者离线时仍可读取</div>
+            ${page.records.map((record) => `<div class="case-code-inline">${escapeHtml(record.payload?.title)}</div>`).join("")}
+          </div>`);
+        setStatus(status, "已写入读者缓存", "ok");
+      }
+
+      const wizard = createCaseWizard({
+        steps: [
+          { title: "发布到 Store", description: "put + serve" },
+          { title: "发现作者", description: "find()" },
+          { title: "拉取记录", description: "queryPage" },
+          { title: "本地缓存", description: "cache.sync" },
+          { title: "边界", description: "只有数据" },
+        ],
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            setStatus(status, "运行中", "busy");
+            if (index === 0) {
+              await publish();
+              codeHistory.set(index, "作者发布", `const blogB = await userB.store.open("noneos-case-layer");
+await blogB.serve();
+
+await blogB.store.collection("notes").put(
+  { title: "第一条", body: "来自作者 B 的记录" },
+  { id: "note-1" },
+);`);
+              return;
+            }
+            if (index === 1) {
+              await findAuthors();
+              codeHistory.set(index, "发现作者", `const blogA = await userA.store.open("noneos-case-layer");
+const authors = await blogA.find();
+
+console.log(authors.map((peer) => peer.id));`);
+              return;
+            }
+            if (index === 2) {
+              await query();
+              codeHistory.set(index, "按作者查询", `const page = await blogA.store.queryPage({
+  from: authors.map((peer) => peer.id),
+  collection: "notes",
+  limit: 20,
+});
+
+console.log(page.records);`);
+              return;
+            }
+            if (index === 3) {
+              await cache();
+              codeHistory.set(index, "读写缓存", `await blogA.store.cache.sync({
+  from: [authors[0].id],
+  collection: "notes",
+  limit: 20,
+});
+
+const page = await blogA.store.cache.queryPage({
+  from: [authors[0].id],
+  collection: "notes",
+});`);
+              return;
+            }
+            codeHistory.set(index, "边界", `// Store 只负责 appId / collection / record / signature
+// 不包含 follow / profile / social 语义`);
+            setStatus(status, "第二层完成", "ok");
+          } catch (error) {
+            setStatus(status, error?.message || String(error), "err");
+            resultSteps.set(index, "运行失败", `<div class="case-result-empty">${escapeHtml(error?.message || error)}</div>`);
+          }
+        },
+      });
+
+      wizard.start();
+    </script>
+  </body>
+</html>

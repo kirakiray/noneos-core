@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 05 · 第三层：社交协议 | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/input/input.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/textarea/textarea.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 05 / 08</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        </div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Layer 03 · social protocol</div>
+        <h1>在 Store 之上定义“社交”</h1>
+        <p>
+          <code>nos/social</code> 把资料、内容和关注封装成可复用模块。
+          <code>updateProfile()</code> 同时更新身份卡片和 Store；
+          <code>publish()</code> 写入 blog；<code>follow()</code> 签发自签名关注凭证。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">Social</span>
+          <span class="case-tag">noneos-space</span>
+          <span class="case-tag">PeerCredential</span>
+          <span class="case-tag">cache</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 5</span></div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">代码记录 <span>保留每一步</span></div>
+            <div class="case-code"><st-markdown id="case-code"></st-markdown></div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>打开 Social</h2>
+              <div class="case-copy">
+                <p>
+                  <code>Social.open({ user })</code> 打开 <code>noneos-space</code>，
+                  先发布当前用户的 profile，再准备服务。
+                </p>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">重新打开</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>更新资料</h2>
+              <div class="case-copy">
+                <p>
+                  <code>updateProfile()</code> 会更新本地 <code>PeerIdentity.card</code>、
+                  重新签名，并写入 <code>noneos-space / profile</code>。
+                </p>
+              </div>
+              <div class="case-field">
+                <label for="social-name">昵称</label>
+                <st-input id="social-name" placeholder="例如：林墨"></st-input>
+              </div>
+              <div class="case-field">
+                <label for="social-bio">简介</label>
+                <st-textarea id="social-bio" rows="2" placeholder="一句话介绍"></st-textarea>
+              </div>
+              <div class="case-actions"><st-button class="case-run">保存资料</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>发布内容</h2>
+              <div class="case-copy">
+                <p>
+                  <code>publish()</code> 写入 blog 后，本地立即更新，
+                  远端同步放到后台，不阻塞按钮。
+                </p>
+              </div>
+              <div class="case-actions"><st-button class="case-run">发布一条测试内容</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>刷新社交状态</h2>
+              <div class="case-copy">
+                <p>
+                  <code>refresh()</code> 汇总关注者、在线用户、缓存和 Relay 状态。
+                  广场是“当前 Relay 上提供 noneos-space 的在线用户”。
+                </p>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">刷新状态</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="4">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 05</div>
+              <h2>应用只负责展示</h2>
+              <div class="case-copy">
+                <p>
+                  Social 应用不需要自己处理 Store 写入、卡片签名或缓存。
+                  这些都在 <code>nos/social</code> 中完成。
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">Social 状态 <span id="case-status" class="case-status">等待运行</span></div>
+            <div class="case-result" id="case-result"><div class="case-result-empty">打开后显示社交状态。</div></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { Social } from "/nos/social/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
+
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const resultSteps = createStepResults($("#case-result"), "打开后显示社交状态。");
+      const nameInput = $("#social-name");
+      const bioInput = $("#social-bio");
+      let social;
+
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+      async function open() {
+        if (social) return;
+        social = await Social.open();
+        await social.connect("ws://localhost:8081").catch(() => {});
+        try { await social.serve(); } catch {}
+        resultSteps.set(0, "Social 已打开", `
+          <div class="case-profile">
+            <div class="case-profile-name">${escapeHtml(social.state.user.card?.name || "未命名用户")}</div>
+            <div class="case-profile-id">${escapeHtml(social.state.user.id)}</div>
+            <div class="case-code-inline">appId · noneos-space</div>
+            <div class="case-code-inline">profile · 已发布</div>
+          </div>`);
+        setStatus(status, "Social 已打开", "ok");
+      }
+
+      async function saveProfile() {
+        await open();
+        await social.updateProfile({
+          name: String(nameInput.ele.value || "").trim() || "Social 用户",
+          bio: String(bioInput.ele.value || "").trim(),
+        });
+        resultSteps.set(1, "资料已更新", `
+          <div class="case-profile">
+            <div class="case-profile-name">${escapeHtml(social.state.user.card.name)}</div>
+            <div class="case-profile-id">${escapeHtml(social.state.user.id)}</div>
+            <div class="case-code-inline">${escapeHtml(social.state.user.card.bio || "没有简介")}</div>
+            <div class="case-code-inline">noneos-space / profile · 已写入</div>
+          </div>`);
+        setStatus(status, "资料已更新", "ok");
+      }
+
+      async function publish() {
+        await open();
+        await social.publish("Social 案例测试内容");
+        resultSteps.set(2, "已发布", `
+          <div class="case-profile">
+            <div class="case-profile-name">Social 案例测试内容</div>
+            <div class="case-code-inline">本地历史 · ${social.state.localPosts.length} 条</div>
+            <div class="case-code-inline">远端同步 · 后台进行</div>
+          </div>`);
+        setStatus(status, "内容已发布", "ok");
+      }
+
+      async function refresh() {
+        await open();
+        await social.refresh();
+        resultSteps.set(3, "社交状态", `
+          <div class="case-profile">
+            <div class="case-profile-name">posts · ${social.state.posts.length}</div>
+            <div class="case-code-inline">follows · ${social.state.follows.length}</div>
+            <div class="case-code-inline">plaza · ${social.state.plaza.length}</div>
+            <div class="case-code-inline">relays · ${social.state.relays.length}</div>
+          </div>`);
+        setStatus(status, "已刷新", "ok");
+      }
+
+      const wizard = createCaseWizard({
+        steps: [
+          { title: "打开 Social", description: "noneos-space" },
+          { title: "更新资料", description: "card + profile" },
+          { title: "发布内容", description: "blog.put" },
+          { title: "刷新状态", description: "follows / plaza" },
+          { title: "边界", description: "应用只展示" },
+        ],
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            setStatus(status, "运行中", "busy");
+            if (index === 0) {
+              await open();
+              codeHistory.set(index, "打开 Social", `import { Social } from "/nos/social/index.js";
+
+const social = await Social.open();
+await social.connect("ws://localhost:8081");
+await social.serve();`);
+              return;
+            }
+            if (index === 1) {
+              nameInput.ele.value = social?.state.user.card.name || "Social 用户";
+              bioInput.ele.value = social?.state.user.card.bio || "来自 Social 模块";
+              await saveProfile();
+              codeHistory.set(index, "更新资料", `await social.updateProfile({
+  name: "Social 用户",
+  bio: "来自 Social 模块",
+});`);
+              return;
+            }
+            if (index === 2) {
+              await publish();
+              codeHistory.set(index, "发布内容", `await social.publish("Social 案例测试内容");
+
+console.log(social.state.localPosts);`);
+              return;
+            }
+            if (index === 3) {
+              await refresh();
+              codeHistory.set(index, "刷新状态", `await social.refresh();
+
+social.state.posts;
+social.state.follows;
+social.state.plaza;
+social.state.relays;`);
+              return;
+            }
+            codeHistory.set(index, "应用边界", `// 资料、内容、关注、缓存由 Social 封装
+// 应用只负责展示与交互`);
+            setStatus(status, "第三层完成", "ok");
+          } catch (error) {
+            setStatus(status, error?.message || String(error), "err");
+            resultSteps.set(index, "运行失败", `<div class="case-result-empty">${escapeHtml(error?.message || error)}</div>`);
+          }
+        },
+      });
+
+      wizard.start();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 03 · 第一层：连接与直发 | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nos-lib/nos-version/nos-version.html"></l-m>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 03 / 08</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        </div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Layer 01 · transport</div>
+        <h1>先找到人，再把消息送到</h1>
+        <p>
+          第一层解决“连接”和“直发”。每个 <code>PeerUser</code> 可以同时连接多条 Relay，
+          底层由 <code>PeerSession</code> 负责序号、ACK 和重传；RTC 可用时自动升级，
+          不可用时回退 Relay WebSocket。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerUser</span>
+          <span class="case-tag">Relay</span>
+          <span class="case-tag">PeerSession</span>
+          <span class="case-tag">sendJson</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 4</span></div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">代码记录 <span>保留每一步</span></div>
+            <div class="case-code"><st-markdown id="case-code"></st-markdown></div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>两个身份，各自连上 Relay</h2>
+              <div class="case-copy">
+                <p>
+                  <code>PeerUser.ensure(account)</code> 创建或加载本机身份。
+                  A、B 分别连接 <code>ws://localhost:8081</code>，Relay 只负责路由，
+                  不保存消息内容。
+                </p>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">重新连接</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>A 直接发给 B</h2>
+              <div class="case-copy">
+                <p>
+                  <code>userA.peer(userB.id)</code> 选中一条可用连接，
+                  <code>sendJson()</code> 把对象可靠发送给 B。B 只需监听
+                  <code>message</code> 事件即可接收。
+                </p>
+              </div>
+              <div class="case-actions"><st-button class="case-run">发送一条消息</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>查看链路状态</h2>
+              <div class="case-copy">
+                <p>
+                  每条连接都有独立的 <code>PeerSession</code>；<code>transport</code>
+                  表示当前走 Relay 还是 RTC，<code>relay</code> 表示这条连接来自哪条 Relay。
+                </p>
+                <div class="case-callout">
+                  RTC 是优化，不是前置条件；失败时保留 WebSocket 连接。
+                </div>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">刷新链路状态</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>这一层只做传输</h2>
+              <div class="case-copy">
+                <p>
+                  Relay 不知道文章、关注或资料。它只看到 userId、appId、路由消息和 RTC 信令。
+                  业务语义从下一层才开始。
+                </p>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">连接与消息 <span id="case-status" class="case-status">等待运行</span></div>
+            <div class="case-result" id="case-result"><div class="case-result-empty">连接后显示链路。</div></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerUser } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
+
+      const RELAY = "ws://localhost:8081";
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const resultSteps = createStepResults($("#case-result"), "连接后显示链路。");
+      let userA;
+      let userB;
+      let messages = [];
+
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+      async function connect() {
+        if (userA?.nodes?.length && userB?.nodes?.length) return;
+        userA = await PeerUser.ensure("layer-a");
+        userB = await PeerUser.ensure("layer-b");
+        await Promise.all([userA.updateCard({ name: "连接 A" }), userB.updateCard({ name: "连接 B" })]);
+        await Promise.all([userA.connect(RELAY), userB.connect(RELAY)]);
+        userB.peer(userA.id).on("message", (message) => {
+          messages.push({ at: new Date().toLocaleTimeString(), text: message.json?.() ?? message.text });
+          renderLinks();
+        });
+        setStatus(status, "已连接", "ok");
+      }
+
+      function renderLinks(title = "链路") {
+        const nodes = (userA?.nodes || []).map((node) => `
+          <div class="case-code-inline">${escapeHtml(node.relay || RELAY)} · ${escapeHtml(node.state || "open")}</div>`).join("");
+        const cards = (userB?.cards?.() || []);
+        resultSteps.set(0, title, `
+          <div class="case-profile">
+            <div class="case-profile-name">A / B 已连接</div>
+            <div class="case-code-inline">A · ${escapeHtml(userA?.id?.slice(0, 18))}…</div>
+            <div class="case-code-inline">B · ${escapeHtml(userB?.id?.slice(0, 18))}…</div>
+            ${nodes}
+            <div class="case-code-inline">cards · ${cards.length}</div>
+          </div>`);
+      }
+
+      async function send() {
+        if (!userA || !userB) await connect();
+        const peer = userA.peer(userB.id);
+        await peer.sendJson({ type: "hello", text: "来自第一层的消息" });
+        renderLinks("消息已发送");
+        resultSteps.set(1, "直接发送", `
+          <div class="case-profile">
+            <div class="case-profile-name">hello</div>
+            <div class="case-code-inline">transport · ${escapeHtml(peer.transport)}</div>
+            <div class="case-code-inline">relay · ${escapeHtml(peer.relay || RELAY)}</div>
+            <div class="case-code-inline">seq · 由 PeerSession 管理</div>
+            <pre class="case-response">${escapeHtml(JSON.stringify(messages, null, 2))}</pre>
+          </div>`);
+      }
+
+      function renderTransport() {
+        if (!userA || !userB) return;
+        const peer = userA.peer(userB.id);
+        resultSteps.set(2, "链路状态", `
+          <div class="case-profile">
+            <div class="case-profile-name">A → B</div>
+            <div class="case-code-inline">transport · ${escapeHtml(peer.transport)}</div>
+            <div class="case-code-inline">relay · ${escapeHtml(peer.relay || RELAY)}</div>
+            <div class="case-code-inline">A.nodes · ${userA.nodes.length}</div>
+          </div>`);
+      }
+
+      const wizard = createCaseWizard({
+        steps: [
+          { title: "连接 Relay", description: "两个 PeerUser" },
+          { title: "直接发送", description: "sendJson" },
+          { title: "链路状态", description: "relay / rtc" },
+          { title: "边界", description: "只做传输" },
+        ],
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            setStatus(status, "运行中", "busy");
+            if (index === 0) {
+              await connect();
+              renderLinks("身份与连接");
+              codeHistory.set(index, "连接两个用户", `import { PeerUser } from "/nos/peer/index.js";
+
+const userA = await PeerUser.ensure("layer-a");
+const userB = await PeerUser.ensure("layer-b");
+
+await userA.connect("ws://localhost:8081");
+await userB.connect("ws://localhost:8081");`);
+              setStatus(status, "已连接", "ok");
+              return;
+            }
+            if (index === 1) {
+              await send();
+              codeHistory.set(index, "直接发送", `const peer = userA.peer(userB.id);
+
+await peer.sendJson({
+  type: "hello",
+  text: "来自第一层的消息",
+});`);
+              setStatus(status, "消息已发送", "ok");
+              return;
+            }
+            if (index === 2) {
+              renderTransport();
+              codeHistory.set(index, "查看链路", `const peer = userA.peer(userB.id);
+
+console.log(peer.transport);
+console.log(peer.relay);`);
+              setStatus(status, "链路正常", "ok");
+              return;
+            }
+            codeHistory.set(index, "边界", `// Relay 只知道路由和信令
+// 不知道 blog / follow / profile`);
+            setStatus(status, "第一层完成", "ok");
+          } catch (error) {
+            setStatus(status, error?.message || String(error), "err");
+            resultSteps.set(index, "运行失败", `<div class="case-result-empty">${escapeHtml(error?.message || error)}</div>`);
+          }
+        },
+      });
+
+      wizard.start();
+    </script>
+  </body>
+</html>

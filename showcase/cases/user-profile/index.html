@@ -20,7 +20,7 @@
       <header class="case-topbar">
         <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
         <div class="case-topbar-meta">
-          <span>Case 02 / 10</span>
+          <span>Case 02 / 08</span>
           <nos-version auto-install class="case-install"></nos-version>
         </div>
       </header>
@@ -176,40 +176,6 @@
             </div>
           </article>
 
-          <article class="case-step" data-step="4">
-            <div class="case-panel">
-              <div class="case-step-kicker">Step 05</div>
-              <h2>发布到 Profile Store</h2>
-              <div class="case-copy">
-                <p>
-                  <code>updateCard()</code> 只更新本地身份卡片。要让远端可读，
-                  还需要显式写入 <code>noneos-space / profile</code>。
-                </p>
-              </div>
-              <div class="case-actions">
-                <st-button variant="outlined" class="case-run">重新发布</st-button>
-                <span class="spacer"></span>
-              </div>
-            </div>
-          </article>
-
-          <article class="case-step" data-step="5">
-            <div class="case-panel">
-              <div class="case-step-kicker">Step 06</div>
-              <h2>从 Profile Store 读取</h2>
-              <div class="case-copy">
-                <p>
-                  读取 Store 中的卡片记录，再用 <code>PeerCard.verify()</code> 验证。
-                  远端读取把 <code>getLocal()</code> 换成 <code>get(authorId, "profile", authorId)</code>。
-                </p>
-              </div>
-              <div class="case-actions">
-                <st-button variant="outlined" class="case-run">重新读取</st-button>
-                <span class="spacer"></span>
-              </div>
-            </div>
-          </article>
-
           <div class="case-actions" style="margin-top: 14px">
             <st-button id="case-prev" variant="text">上一步</st-button>
             <st-button id="case-next">下一步</st-button>
@@ -234,8 +200,6 @@
       import {
         PeerCard,
         PeerUser,
-        PEER_PROFILE_APP_ID,
-        PEER_PROFILE_COLLECTION,
       } from "/nos/peer/index.js";
       import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
 
@@ -250,7 +214,6 @@
       const bio2 = $("#bio-2");
       let user;
       let profile;
-      let spaceService;
 
       const escapeHtml = (value) =>
         String(value ?? "")
@@ -307,54 +270,11 @@
         bio.ele.value = data?.bio || "";
       }
 
-      async function publishCardToSpace() {
-        if (!user) throw new Error("请先加载用户");
-        spaceService ||= await user.store.open(PEER_PROFILE_APP_ID);
-        try {
-          await spaceService.serve();
-        } catch {
-          // 无 Relay 时仍可写本地 Store
-        }
-        await spaceService.store.collection(PEER_PROFILE_COLLECTION).put(
-          user.card.toJSON(),
-          { id: user.id },
-        );
-        const local = await spaceService.store.collection(PEER_PROFILE_COLLECTION).getLocal(user.id);
-        const valid = await PeerCard.verify(local?.payload);
-        resultSteps.set(4, "发布到 Profile Store", `
-          <div class="case-profile">
-            <div class="case-profile-name">${escapeHtml(user.card.name)}</div>
-            <div class="case-code-inline">appId · ${PEER_PROFILE_APP_ID}</div>
-            <div class="case-code-inline">collection · ${PEER_PROFILE_COLLECTION}</div>
-            <div class="case-code-inline">record.id · ${escapeHtml(user.id)}</div>
-            <div class="case-code-inline">PeerCard.verify · ${valid ? "有效" : "无效"}</div>
-          </div>`);
-        setStatus(status, valid ? "卡片已发布" : "卡片验证失败", valid ? "ok" : "err");
-      }
-
-      async function readCardFromSpace() {
-        if (!user) throw new Error("请先加载用户");
-        spaceService ||= await user.store.open(PEER_PROFILE_APP_ID);
-        const record = await spaceService.store.collection(PEER_PROFILE_COLLECTION).getLocal(user.id);
-        const card = record?.payload;
-        const valid = card ? await PeerCard.verify(card) : false;
-        resultSteps.set(5, "从 Profile Store 读取", `
-          <div class="case-profile">
-            <div class="case-profile-name">${escapeHtml(card?.name || "未找到卡片")}</div>
-            <div class="case-profile-id">${escapeHtml(card?.userId || "")}</div>
-            <div class="case-code-inline">PeerCard.verify · ${valid ? "有效" : "无效"}</div>
-            <pre class="case-response" style="max-height: 180px">${escapeHtml(JSON.stringify(card, null, 2))}</pre>
-          </div>`);
-        setStatus(status, valid ? "Store 卡片有效" : "Store 卡片无效", valid ? "ok" : "err");
-      }
-
       const steps = [
         { title: "创建/加载身份", description: "ECDSA P-256" },
         { title: "写入资料", description: "昵称与简介" },
         { title: "更新资料", description: "覆盖同一份记录" },
         { title: "读取验证", description: "updatedAt 与 JSON" },
-        { title: "发布 Profile", description: "noneos-space / profile" },
-        { title: "从 Store 读取", description: "PeerCard.verify" },
       ];
 
       const wizard = createCaseWizard({
@@ -446,30 +366,6 @@ console.log(await PeerCard.verify(card)); // true`);
             return;
             }
 
-            if (index === 4) {
-              if (wizard.current === index) setStatus(status, "发布中", "busy");
-              codeHistory.set(index, "发布到 Profile Store", `const profileStore = await user.store.open("noneos-space");
-await profileStore.serve();
-
-const cards = profileStore.store.collection("profile");
-
-await cards.put(user.card.toJSON(), { id: user.id });
-
-const record = await cards.getLocal(user.id);
-console.log(record.payload);`);
-              await publishCardToSpace();
-              return;
-            }
-            if (wizard.current === index) setStatus(status, "读取中", "busy");
-            codeHistory.set(index, "从 Store 读取", `const record = await spaceService.store
-  .collection("profile")
-  .getLocal(user.id);
-
-const card = record.payload;
-console.log(card);
-
-await PeerCard.verify(card);`);
-            await readCardFromSpace();
           } catch (error) {
             setStatus(status, "运行失败", "err");
             resultSteps.clear();

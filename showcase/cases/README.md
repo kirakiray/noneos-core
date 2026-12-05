@@ -5,8 +5,10 @@
 | 案例 | 演示内容 |
 |---|---|
 | `fs-browser-open/` | 写入 OPFS 文件，再通过 `/$cases-demo/hello.html` GET 打开、更新 |
-| `user-profile/` | 创建/加载用户，更新 `user.card`，发布到 `noneos-space / profile` |
-| [`social/`](/nos-tool/social/) | Social 应用：资料、blog、历史、广场与用户内容 |
+| `user-profile/` | 创建/加载用户，更新 `user.card` 并读取验证签名 |
+| `peer-connect/` | 第一层：PeerUser 连接 Relay、PeerSession 直发、查看 transport / relay |
+| `peer-store-layer/` | 第二层：store.open + serve、find、queryPage、cache.sync |
+| `social-layer/` | 第三层：Social 模块的资料、blog、refresh 与协议边界 |
 | `peer-user/` | 一个 `PeerUser` 连接多条 Relay，RTT 评分、手动重连与意外断线自动重连 |
 | `signature/` | ECDSA 签名、原内容验证、篡改内容验证失败 |
 | `credential/` | PeerCredential 可验证凭证、自定义 data、自验证与篡改检测 |
@@ -24,6 +26,9 @@ npm run static
 ```text
 http://localhost:3002/showcase/cases/fs-browser-open/index.html
 http://localhost:3002/showcase/cases/user-profile/index.html
+http://localhost:3002/showcase/cases/peer-connect/index.html
+http://localhost:3002/showcase/cases/peer-store-layer/index.html
+http://localhost:3002/showcase/cases/social-layer/index.html
 http://localhost:3002/showcase/cases/peer-store/index.html
 http://localhost:3002/showcase/cases/peer-store-page/index.html
 http://localhost:3002/showcase/cases/peer-store-delete/index.html
@@ -43,12 +48,11 @@ API 结构图与各 API 文档：[`/showcase/api/index.html`](/showcase/api/inde
 
 - 案例 01 依赖 Service Worker 的 `/$` 路由；首次打开时 `nos-version` 会自动安装。
 - 案例 02 的用户由 `PeerUser.ensure()` 管理，卡片直接挂在 `user.card` 上。
-- 案例 03 演示 Store MVP：作者 B 发布到本地 Store，读者 A 用 `find()` 拿到作者 userId，再用该 userId 拉取并验证博客记录。
-- 案例 03.1 演示 `queryPage()` 的 cursor 分页和稳定排序。
-- 案例 03.2 演示 `delete()` 生成的 tombstone，以及 `includeDeleted` 同步语义。
-- 案例 03.3 演示 `cache.sync()`、`cache.queryPage()` 和清理缓存。
-- 案例 04 演示 identity 级 `PeerUser` 和双 Relay、手动断开/重连与意外断线自动重连；需要同时启动 8081 / 8082。
-- 案例 05 演示 `cache.share()` 转发：A 离线后 C 通过 B 读取 A 的签名记录。
-- 案例 06 演示 `identity.sign()` 与 `verifySignature()`，包括篡改失败。
-- 案例 07 演示 `PeerCredential.issue()` / `verify()`：对象自带公钥，可授予 subject 权限或勋章。
-- 案例 03 使用模块化 SharedWorker，建议 Chrome / Edge。
+- 案例 03 是第一层：两个 `PeerUser` 连接 Relay，查看节点并直接发送消息。
+- 案例 04 是第二层：作者发布 Store 记录并 `serve()`，读者 `find()` 后 `queryPage()`，再写入本地缓存。
+- 案例 05 是第三层：用 `Social` 封装资料、blog 和刷新，不直接操作 Store。
+- 案例 06 演示 identity 级 `PeerUser` 和双 Relay、手动断开/重连与意外断线自动重连；需要同时启动 8081 / 8082。
+- 案例 07 演示 `identity.sign()` 与 `verifySignature()`，包括篡改失败。
+- 案例 08 演示 `PeerCredential.issue()` / `verify()`：对象自带公钥，可授予 subject 权限或勋章。
+- Store 分页、删除、缓存、转发等更细案例保留在目录中作参考。
+- 案例使用模块化 SharedWorker，建议 Chrome / Edge。
