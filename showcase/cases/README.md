@@ -8,7 +8,6 @@
 | `user-profile/` | 创建/加载用户，更新 `user.card` 并读取验证签名 |
 | `peer-connect/` | 第一层：PeerUser 连接 Relay、PeerSession 直发、查看 transport / relay |
 | `peer-store-layer/` | 第二层：store.open + serve、find、queryPage、cache.sync |
-| `social-layer/` | 第三层：Social 模块的资料、blog、refresh 与协议边界 |
 | `peer-user/` | 一个 `PeerUser` 连接多条 Relay，RTT 评分、手动重连与意外断线自动重连 |
 | `signature/` | ECDSA 签名、原内容验证、篡改内容验证失败 |
 | `credential/` | PeerCredential 可验证凭证、自定义 data、自验证与篡改检测 |
@@ -28,7 +27,6 @@ http://localhost:3002/showcase/cases/fs-browser-open/index.html
 http://localhost:3002/showcase/cases/user-profile/index.html
 http://localhost:3002/showcase/cases/peer-connect/index.html
 http://localhost:3002/showcase/cases/peer-store-layer/index.html
-http://localhost:3002/showcase/cases/social-layer/index.html
 http://localhost:3002/showcase/cases/peer-store/index.html
 http://localhost:3002/showcase/cases/peer-store-page/index.html
 http://localhost:3002/showcase/cases/peer-store-delete/index.html
@@ -50,7 +48,6 @@ API 结构图与各 API 文档：[`/showcase/api/index.html`](/showcase/api/inde
 - 案例 02 的用户由 `PeerUser.ensure()` 管理，卡片直接挂在 `user.card` 上。
 - 案例 03 是第一层：两个 `PeerUser` 连接 Relay，查看节点并直接发送消息。
 - 案例 04 是第二层：作者发布 Store 记录并 `serve()`，读者 `find()` 后 `queryPage()`，再写入本地缓存。
-- 案例 05 是第三层：用 `Social` 封装资料、blog 和刷新，不直接操作 Store。
 - 案例 06 演示 identity 级 `PeerUser` 和双 Relay、手动断开/重连与意外断线自动重连；需要同时启动 8081 / 8082。
 - 案例 07 演示 `identity.sign()` 与 `verifySignature()`，包括篡改失败。
 - 案例 08 演示 `PeerCredential.issue()` / `verify()`：对象自带公钥，可授予 subject 权限或勋章。

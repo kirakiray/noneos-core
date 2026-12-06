@@ -18,7 +18,7 @@
       <header class="case-topbar">
         <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
         <div class="case-topbar-meta">
-          <span>Case 04 / 08</span>
+          <span>Case 04 / 07</span>
           <nos-version auto-install class="case-install"></nos-version>
         </div>
       </header>
@@ -41,7 +41,7 @@
 
       <main class="case-layout">
         <aside class="case-rail">
-          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 5</span></div>
+          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 4</span></div>
           <div class="case-progress"><i id="case-progress"></i></div>
           <ol class="case-steps" id="case-rail"></ol>
         </aside>
@@ -107,19 +107,6 @@
                 </p>
               </div>
               <div class="case-actions"><st-button variant="outlined" class="case-run">同步并读取缓存</st-button></div>
-            </div>
-          </article>
-
-          <article class="case-step" data-step="4">
-            <div class="case-panel">
-              <div class="case-step-kicker">Step 05</div>
-              <h2>业务语义还不在这里</h2>
-              <div class="case-copy">
-                <p>
-                  Store 只认识 appId、collection、记录和签名。
-                  “关注”“资料”“社交关系”是下一层才定义的协议。
-                </p>
-              </div>
             </div>
           </article>
 
@@ -236,7 +223,6 @@
           { title: "发现作者", description: "find()" },
           { title: "拉取记录", description: "queryPage" },
           { title: "本地缓存", description: "cache.sync" },
-          { title: "边界", description: "只有数据" },
         ],
         railElement: $("#case-rail"),
         stepElements: document.querySelectorAll(".case-step"),
@@ -291,9 +277,6 @@ const page = await blogA.store.cache.queryPage({
 });`);
               return;
             }
-            codeHistory.set(index, "边界", `// Store 只负责 appId / collection / record / signature
-// 不包含 follow / profile / social 语义`);
-            setStatus(status, "第二层完成", "ok");
           } catch (error) {
             setStatus(status, error?.message || String(error), "err");
             resultSteps.set(index, "运行失败", `<div class="case-result-empty">${escapeHtml(error?.message || error)}</div>`);
