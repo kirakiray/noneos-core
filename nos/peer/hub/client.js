@@ -7,7 +7,7 @@
 import { toBytes } from "../bytes.js";
 import { normalizeAccount } from "../accounts.js";
 import { PeerCard } from "../card.js";
-import { RtcLeader } from "../rtc/leader.js";
+import { RtcLeader, DEFAULT_RTC_CONFIG } from "../rtc/leader.js";
 
 export class PeerHubClient {
   #worker;
@@ -24,11 +24,17 @@ export class PeerHubClient {
   #cardHandler = null;
   #closeHandler = null;
   #leader = null;
+  #rtcConfig;
 
-  constructor({ url = "/nos/peer/hub/shared-worker.js", name = "noneos-peer" } = {}) {
+  constructor({
+    url = "/nos/peer/hub/shared-worker.js",
+    name = "noneos-peer",
+    rtcConfig = DEFAULT_RTC_CONFIG,
+  } = {}) {
     if (typeof SharedWorker === "undefined") {
       throw new Error("SharedWorker is not available");
     }
+    this.#rtcConfig = rtcConfig;
     this.#worker = new SharedWorker(url, { type: "module", name });
     this.#port = this.#worker.port;
     this.#port.onmessage = (event) => this.#handle(event.data);
@@ -180,6 +186,7 @@ export class PeerHubClient {
         this.#leader = new RtcLeader({
           localId: this.#userId,
           RTCPeerConnectionImpl: globalThis.RTCPeerConnection,
+          rtcConfig: this.#rtcConfig,
           send: (payload) => this.#port.postMessage(payload),
         });
       }

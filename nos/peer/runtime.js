@@ -88,6 +88,7 @@ export class PeerRuntime {
    * @param {string|object} options relay 地址或 PeerNode.connect 参数
    */
   async connect(options = {}) {
+    if (this.#closed) throw new Error("PeerRuntime is closed");
     const config = typeof options === "string" ? { relay: options } : options;
     const index = this.#nextConnection++;
     const factory = config.factory ?? PeerNode.connect;
@@ -215,12 +216,14 @@ export class PeerRuntime {
 
   async close(reason = "closed") {
     this.#closed = true;
+    await this.services.closeAll().catch(() => {});
     clearInterval(this.#probeTimer);
     this.#probeTimer = null;
     for (const node of this.#nodes) this.#cancelReconnect(node);
     await Promise.all(this.#nodes.map((node) => node.close(reason)));
     this.#nodes = [];
     this.#specs.clear();
+    this.#emitter.emit("close", { reason });
   }
 
   #cancelReconnect(node) {

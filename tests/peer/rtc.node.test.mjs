@@ -100,6 +100,10 @@ test("RtcLeader exchanges offer/answer and moves frames over DataChannel", async
   assert.ok(outB.some((m) => m.type === "rtc-signal" && m.signal.kind === "answer"));
   const pcA = FakePeerConnection.instances[0];
   const pcB = FakePeerConnection.instances[1];
+  assert.deepEqual(
+    pcA.config.iceServers.map((item) => item.urls),
+    ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"],
+  );
   assert.equal(pcA.remoteDescription.type, "answer");
   assert.equal(pcB.remoteDescription.type, "offer");
 

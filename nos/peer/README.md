@@ -82,6 +82,7 @@ await blog.collection("posts").put(payload, { id });
 - `user.disconnect(relay)` 关闭单条 Relay；`user.reconnect(relay)` 手动重连（返回新的 `PeerNode`）
 - Relay 意外关闭时，Runtime 按指数退避自动重连（500ms 起，最大 30s），重连后重新声明 `serve()` 过的 appId
 - `peer.ping()` 通过当前 PeerSession 测端到端 RTT；`peer.rtt` / `peer.transport`（relay / rtc）
+- RTC 默认使用 Google（`stun.l.google.com:19302`）和 Cloudflare（`stun.cloudflare.com:3478`）STUN；可通过 `hubOptions.rtcConfig` 替换或追加 TURN
 - Store 请求失败会在另一条可用 Relay 的 Peer 上重试一次
 
 `PeerIdentity` 只负责加密身份；`PeerNode` 是单连接底层；`PeerRuntime` 是高级运行时。普通业务优先用 `PeerUser`。

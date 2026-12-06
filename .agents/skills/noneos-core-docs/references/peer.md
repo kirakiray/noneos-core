@@ -241,3 +241,16 @@ Hub 配置了身份和 `resolvePublicKey` 时会自动加密 app/控制 payload�
 - 真实 RTC/SharedWorker 需要浏览器环境；Node 测试使用 FakeLink/fake RTCPeerConnection。
 - 没有 TURN；RTC 失败回退 WS。
 - 没有应用层 profile（用户名/头像）；组件层只显示 userId。
+
+## Store 测试注入与限制
+
+`nos/peer/store.js` 支持测试注入内存存储：
+
+```js
+import { setStoreStorage } from "/nos/peer/store.js";
+setStoreStorage(memoryStorage);
+```
+
+生产默认仍使用 `nos/storage`。Store 查询会跳过签名损坏的记录；`get()` 会校验返回记录确实属于请求的 appId / collection / id / authorId。缓存共享会按 TTL 过滤后再分页。
+
+- RTC 默认使用 Google / Cloudflare STUN；如需跨对称 NAT 直连，通过 `hubOptions.rtcConfig` 配置自有 TURN。

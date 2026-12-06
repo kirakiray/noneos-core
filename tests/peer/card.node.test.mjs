@@ -60,3 +60,13 @@ test("PeerCard is signed by its identity and verifies with its own publicKey", a
   wrongUser.userId = "0".repeat(64);
   assert.equal(await PeerCard.verify(wrongUser), false);
 });
+
+test("PeerCard.verify rejects malformed base64 without throwing", async () => {
+  const identity = await createIdentity();
+  const card = PeerCard.from({ name: "Bad" }).bindIdentity(identity);
+  card.signature = "!!!";
+  assert.equal(await PeerCard.verify(card), false);
+  card.signature = "AAAA";
+  card.publicKey = "AAAA";
+  assert.equal(await PeerCard.verify(card), false);
+});

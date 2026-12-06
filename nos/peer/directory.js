@@ -50,6 +50,16 @@ export class PeerDirectory {
    * 打开一个应用服务命名空间，提供 store 等能力。
    * 不会自动声明服务；提供者需要调用 serve()。
    */
+  _remove(appId) {
+    this.#services.delete(appId);
+  }
+
+  async closeAll() {
+    const services = [...this.#services.values()];
+    this.#services.clear();
+    for (const service of services) service.close();
+  }
+
   async open(appId) {
     if (typeof appId !== "string" || !appId) {
       throw new TypeError("open requires an appId");

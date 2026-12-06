@@ -12,7 +12,7 @@ export class WebSocketTransport {
   #messageHandler = null;
   #textHandlers = new Set();
   #textBuffer = [];
-  #closeHandler = null;
+  #closeHandlers = new Set();
   #connectPromise = null;
 
   constructor(url, { WebSocketImpl = globalThis.WebSocket, connectTimeout = 10000 } = {}) {
@@ -73,7 +73,9 @@ export class WebSocketTransport {
       socket.onclose = () => {
         clearTimeout(timer);
         this.#state = "closed";
-        this.#closeHandler?.();
+        for (const handler of this.#closeHandlers) {
+          try { handler(); } catch (err) { console.error("[WebSocketTransport] close handler failed:", err); }
+        }
       };
     }).finally(() => {
       this.#connectPromise = null;
@@ -108,9 +110,9 @@ export class WebSocketTransport {
   }
 
   onClose(handler) {
-    this.#closeHandler = handler;
+    this.#closeHandlers.add(handler);
     return () => {
-      if (this.#closeHandler === handler) this.#closeHandler = null;
+      this.#closeHandlers.delete(handler);
     };
   }
 

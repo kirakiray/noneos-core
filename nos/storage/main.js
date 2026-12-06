@@ -678,5 +678,14 @@ export async function deleteStorage(id) {
 
 /**
  * 默认存储实例（id 为 "public"）
+ *
+ * 用 Proxy 延迟创建，避免仅仅 import 本模块就触发 indexedDB.open，
+ * 这样 Node 测试可以先注入内存存储，再按需访问默认实例。
  */
-export const storage = getStorage();
+export const storage = new Proxy({}, {
+  get(_target, property) {
+    const target = getStorage();
+    const value = target[property];
+    return typeof value === "function" ? value.bind(target) : value;
+  },
+});

@@ -4,8 +4,17 @@
  * - 每个 peer 一个 RTCPeerConnection
  * - 单条 reliable ordered DataChannel 承载 PeerSession 帧
  * - 信令通过 hub 的控制通道（PeerSession control prefix）转发
- * - 不配置 TURN：默认只用 STUN；直连失败由 hub 留在 WS
+ * - 默认使用 Google / Cloudflare STUN；直连失败由 hub 留在 WS
  */
+export const DEFAULT_ICE_SERVERS = Object.freeze([
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+]);
+
+export const DEFAULT_RTC_CONFIG = Object.freeze({
+  iceServers: DEFAULT_ICE_SERVERS,
+});
+
 export class RtcLeader {
   #localId;
   #send;
@@ -18,7 +27,7 @@ export class RtcLeader {
     localId,
     send,
     RTCPeerConnectionImpl = globalThis.RTCPeerConnection,
-    rtcConfig = { iceServers: [] },
+    rtcConfig = DEFAULT_RTC_CONFIG,
   }) {
     if (!localId) throw new TypeError("RtcLeader requires localId");
     if (typeof send !== "function") throw new TypeError("RtcLeader requires send()");
@@ -97,7 +106,8 @@ export class RtcLeader {
 
     pc.onconnectionstatechange = () => {
       if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
-        this.#send({ type: "rtc-state", peerId, state: "closed" });
+        // 删除失败的 pc，下一次 rtc-open 会创建全新连接，而不是复用死连接。
+        this.closePeer(peerId);
       }
     };
 
@@ -124,7 +134,7 @@ export class RtcLeader {
       }
     };
     channel.onclose = () => {
-      this.#send({ type: "rtc-state", peerId, state: "closed" });
+      this.closePeer(peerId);
     };
     channel.onmessage = (event) => {
       const data = event.data;
@@ -150,7 +160,7 @@ export class RtcLeader {
       });
     } catch (err) {
       console.warn("[RtcLeader] createOffer failed:", err);
-      this.#send({ type: "rtc-state", peerId, state: "closed" });
+      this.closePeer(peerId);
     }
   }
 
@@ -184,6 +194,7 @@ export class RtcLeader {
       }
     } catch (err) {
       console.warn("[RtcLeader] signal handling failed:", err);
+      this.closePeer(peerId);
     }
   }
 

@@ -63,10 +63,14 @@ export class PeerCard {
   static async verify(value) {
     const card = PeerCard.from(value);
     if (!card.userId || !card.publicKey || !card.signature) return false;
-    if ((await PeerCard.userIdFromPublicKey(card.publicKey)) !== card.userId) {
+    try {
+      if ((await PeerCard.userIdFromPublicKey(card.publicKey)) !== card.userId) {
+        return false;
+      }
+      return await verifySignature(card.publicKey, card.signingPayload, card.signature);
+    } catch {
       return false;
     }
-    return verifySignature(card.publicKey, card.signingPayload, card.signature);
   }
 
   /** 从卡片或公钥获取 userId：PeerCard.userId(card) / PeerCard.userId(publicKey)。 */

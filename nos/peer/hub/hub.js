@@ -290,6 +290,8 @@ export class PeerHub {
   }
 
   #switchToRelay(peerId) {
+    // RTC 失败/关闭后允许后续重新尝试，不能永久记住 rtcRequested。
+    this.#rtcRequested.delete(peerId);
     const proxy = this.#rtcLinks.get(peerId);
     if (!proxy) return;
     this.#rtcLinks.delete(peerId);

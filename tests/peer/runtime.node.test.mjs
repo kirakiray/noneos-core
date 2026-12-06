@@ -202,3 +202,12 @@ test("PeerRuntime automatically reconnects a closed relay with backoff", async (
   assert.equal(created.length, 2);
   assert.deepEqual(created[1].registered, ["blog"]);
 });
+
+test("a closed runtime rejects new connections", async () => {
+  const runtime = await newRuntime();
+  await runtime.close();
+  await assert.rejects(
+    runtime.connect({ relay: "ws://relay-after-close.test", hub: new FakeHub() }),
+    /closed/,
+  );
+});

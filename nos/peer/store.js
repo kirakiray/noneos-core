@@ -20,7 +20,14 @@ const KEY_PREFIX = "record:";
 const CACHE_PREFIX = "cache:";
 const SHARE_KEY = (appId) => `share:${appId}`;
 const PROTOCOL = "__noneosStore";
-const store = getStorage(STORAGE_ID);
+let storeAdapter = null;
+
+/** 测试或嵌入环境可注入兼容 nos/storage 的存储实现。 */
+export const setStoreStorage = (adapter) => {
+  storeAdapter = adapter || null;
+};
+
+const db = () => storeAdapter || (storeAdapter = getStorage(STORAGE_ID));
 
 const recordPayload = (record) => {
   const payload = {
@@ -96,8 +103,13 @@ const recordMatches = (
 
 export async function verifyRecord(record) {
   if (!record || !record.publicKey || !record.signature) return false;
-  if ((await getHash(record.publicKey)) !== record.authorId) return false;
-  return verifySignature(record.publicKey, recordPayload(record), record.signature);
+  try {
+    if ((await getHash(record.publicKey)) !== record.authorId) return false;
+    return await verifySignature(record.publicKey, recordPayload(record), record.signature);
+  } catch {
+    // 恶意/损坏的 base64、公钥或签名不能中断整批查询
+    return false;
+  }
 }
 
 export class StoreCollection {
@@ -114,7 +126,7 @@ export class StoreCollection {
   }
 
   async #load(id) {
-    return store.getItem(
+    return db().getItem(
       keyFor(this.#service.appId, this.#name, id),
     );
   }
@@ -145,7 +157,7 @@ export class StoreCollection {
       payload,
     };
     record.signature = await identity.sign(recordPayload(record));
-    await store.setItem(
+    await db().setItem(
       keyFor(this.#service.appId, this.#name, id),
       record,
     );
@@ -168,7 +180,7 @@ export class StoreCollection {
       deleted: true,
     };
     record.signature = await identity.sign(recordPayload(record));
-    await store.setItem(
+    await db().setItem(
       keyFor(this.#service.appId, this.#name, id),
       record,
     );
@@ -183,9 +195,9 @@ export class StoreCollection {
   } = {}) {
     const prefix = `${KEY_PREFIX}${this.#service.appId}:${this.#name}:`;
     const records = [];
-    for await (const key of store.keys()) {
+    for await (const key of db().keys()) {
       if (!key.startsWith(prefix)) continue;
-      const record = await store.getItem(key);
+      const record = await db().getItem(key);
       if (!recordMatches(record, {
         appId: this.#service.appId,
         collection: this.#name,
@@ -215,20 +227,33 @@ export class StoreCache {
   }
 
   async #load(authorId, collection, id) {
-    return store.getItem(cacheKeyFor(this.appId, collection, authorId, id));
+    return db().getItem(cacheKeyFor(this.appId, collection, authorId, id));
   }
 
   async remember(records) {
     let updated = 0;
     let skipped = 0;
     for (const record of records) {
+      if (
+        !record ||
+        record.appId !== this.appId ||
+        typeof record.collection !== "string" ||
+        !record.collection ||
+        typeof record.authorId !== "string" ||
+        !record.authorId ||
+        typeof record.id !== "string" ||
+        !record.id
+      ) {
+        skipped++;
+        continue;
+      }
       const key = cacheKeyFor(
         this.appId,
         record.collection,
         record.authorId,
         record.id,
       );
-      const existing = await store.getItem(key);
+      const existing = await db().getItem(key);
       if (
         existing &&
         Date.parse(existing.updatedAt) >= Date.parse(record.updatedAt)
@@ -236,7 +261,7 @@ export class StoreCache {
         skipped++;
         continue;
       }
-      await store.setItem(key, {
+      await db().setItem(key, {
         ...record,
         cachedAt: new Date().toISOString(),
       });
@@ -247,7 +272,7 @@ export class StoreCache {
 
   async #loadShares() {
     if (this.#sharesLoaded) return;
-    const saved = await store.getItem(SHARE_KEY(this.appId));
+    const saved = await db().getItem(SHARE_KEY(this.appId));
     if (saved && typeof saved === "object") {
       for (const [collection, config] of Object.entries(saved)) {
         if (!config || typeof config !== "object") continue;
@@ -265,7 +290,7 @@ export class StoreCache {
     for (const [collection, config] of this.#shares) {
       data[collection] = config;
     }
-    await store.setItem(SHARE_KEY(this.appId), data);
+    await db().setItem(SHARE_KEY(this.appId), data);
   }
 
   /** 允许其他用户通过本机获取这些作者的缓存记录。 */
@@ -300,15 +325,37 @@ export class StoreCache {
     await this.#loadShares();
     const config = this.#shares.get(collection);
     if (!config) return [];
-    const page = await this.queryPage({
-      from: config.authorIds,
-      collection,
-      since,
-      limit,
-      cursor,
-      includeDeleted,
-    });
-    return page.records.filter((record) => isShareFresh(record, config.ttl));
+
+    const pageSize = normalizeLimit(limit);
+    const records = [];
+    let nextCursor = cursor;
+    let pages = 0;
+
+    // 先过滤 TTL 再截断；否则过期记录会占满一页，让同步提前结束。
+    while (records.length < pageSize && pages++ < 1000) {
+      const page = await this.queryPage({
+        from: config.authorIds,
+        collection,
+        since,
+        limit: pageSize,
+        cursor: nextCursor,
+        includeDeleted,
+      });
+      if (page.records.length === 0) break;
+      for (const record of page.records) {
+        if (!isShareFresh(record, config.ttl)) continue;
+        records.push(record);
+        if (records.length >= pageSize) break;
+      }
+      if (!page.nextCursor) break;
+      if (
+        nextCursor &&
+        nextCursor.updatedAt === page.nextCursor.updatedAt &&
+        nextCursor.id === page.nextCursor.id
+      ) break;
+      nextCursor = page.nextCursor;
+    }
+    return records;
   }
 
   /**
@@ -380,9 +427,9 @@ export class StoreCache {
     const prefix = `${CACHE_PREFIX}${this.appId}:${collection}:`;
     const records = [];
 
-    for await (const key of store.keys()) {
+    for await (const key of db().keys()) {
       if (!key.startsWith(prefix)) continue;
-      const record = await store.getItem(key);
+      const record = await db().getItem(key);
       if (!record || !recordMatches(record, {
         appId: this.appId,
         collection,
@@ -426,12 +473,12 @@ export class StoreCache {
       ? `${CACHE_PREFIX}${this.appId}:${collection}:`
       : `${CACHE_PREFIX}${this.appId}:`;
     let cleared = 0;
-    for await (const key of store.keys()) {
+    for await (const key of db().keys()) {
       if (!key.startsWith(prefix)) continue;
-      const record = await store.getItem(key);
+      const record = await db().getItem(key);
       if (!record) continue;
       if (authorIds.size > 0 && !authorIds.has(record.authorId)) continue;
-      await store.removeItem(key);
+      await db().removeItem(key);
       cleared++;
     }
     return cleared;
@@ -511,8 +558,7 @@ export class ServiceStore {
       }, timeout)),
     );
 
-    const records = [];
-    const seen = new Set();
+    const recordsByKey = new Map();
     for (const result of results) {
       if (result.status !== "fulfilled" || !Array.isArray(result.value)) continue;
       for (const record of result.value) {
@@ -525,13 +571,15 @@ export class ServiceStore {
         })) continue;
         if (!(await verifyRecord(record))) continue;
         const key = `${record.authorId}:${record.id}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        records.push(record);
+        const existing = recordsByKey.get(key);
+        // 同一记录可能同时来自多条 Relay；保留 updatedAt 最新的一份。
+        if (!existing || Date.parse(record.updatedAt) > Date.parse(existing.updatedAt)) {
+          recordsByKey.set(key, record);
+        }
       }
     }
 
-    records.sort(compareRecords);
+    const records = [...recordsByKey.values()].sort(compareRecords);
     const page = records.slice(0, pageSize);
     return {
       records: page,
@@ -551,12 +599,20 @@ export class ServiceStore {
     id,
     { timeout = 3000, includeDeleted = false } = {},
   ) {
+    const author = typeof authorId === "string" ? authorId : authorId?.id;
     const peer = typeof authorId === "string" ? this.#node.peer(authorId) : authorId;
-    if (typeof collection !== "string" || typeof id !== "string") {
-      throw new TypeError("get requires collection and id");
+    if (typeof collection !== "string" || typeof id !== "string" || !author) {
+      throw new TypeError("get requires an author, collection and id");
     }
     const record = await this.#requestFrom(peer, { type: "get", collection, id }, timeout);
     if (!record || !(await verifyRecord(record))) return null;
+    // 响应必须真的属于请求的作者/应用/集合/记录，不能接受任意自洽记录。
+    if (
+      record.appId !== this.#appId ||
+      record.collection !== collection ||
+      record.id !== id ||
+      record.authorId !== author
+    ) return null;
     if (record.deleted && !includeDeleted) return null;
     return record;
   }
@@ -586,9 +642,10 @@ export class ServiceStore {
     try {
       return await this.#requestOnce(peer, payload, timeout);
     } catch (error) {
-      const candidates = typeof this.#node.peers === "function"
-        ? this.#node.peers(peer.id).filter((item) => item !== peer && item.state !== "closed")
-        : [];
+      const candidates = (typeof this.#node.peers === "function"
+        ? this.#node.peers(peer.id)
+        : (this.#node.peers || []))
+      .filter((item) => item !== peer && item.state !== "closed");
       if (candidates.length === 0) throw error;
       return this.#requestOnce(candidates[0], payload, timeout);
     }
@@ -644,6 +701,7 @@ export class ServiceStore {
       return;
     }
 
+    if (typeof data.collection !== "string" || !data.collection) return;
     const collection = this.collection(data.collection);
     if (data.type === "query") {
       const limit = normalizeLimit(data.limit);
@@ -733,5 +791,6 @@ export class PeerService {
 
   close() {
     this.#store.close();
+    this.#node.services?._remove?.(this.#appId);
   }
 }
