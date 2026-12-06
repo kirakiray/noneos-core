@@ -23,7 +23,8 @@
     .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--md-sys-color-on-surface-variant); font: .59rem ui-monospace, monospace; }
     .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--md-sys-color-primary); }
     .window-actions { display: flex; gap: 6px; padding: 9px 10px; border-bottom: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-low); }
-    .window-actions .btn { flex: none; height: 33px; padding: 0 10px; font-size: .68rem; }
+    .window-actions .btn { flex: none; height: 33px; padding: 0 9px; font-size: .66rem; }
+    .window-status { padding: 6px 10px; border-bottom: 1px solid var(--md-sys-color-outline-variant); color: var(--md-sys-color-on-surface-variant); font-size: .6rem; background: var(--md-sys-color-surface-container-lowest); }
     select { min-width: 0; flex: 1; height: 33px; padding: 0 7px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 8px; background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); font: inherit; font-size: .68rem; }
     .body { flex: 1; overflow: auto; padding: 10px; }
     .record { padding: 8px 9px; border-radius: 9px; background: var(--md-sys-color-surface-container); }
@@ -68,12 +69,13 @@
       ];
       let users = [];
       const recordsByUser = new Map();
+      const foundByUser = new Map();
       const targetChoice = new Map();
       let root = document;
 
       const $ = (selector) => root.querySelector(selector);
       const esc = (v) => String(v ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-      const nameOf = (user) => user.card?.name || `用户 ${user.id.slice(0, 4)}`;
+      const nameOf = (item) => item.card?.name || `用户 ${item.id.slice(0, 4)}`;
       const short = (id) => `${id.slice(0, 8)}…${id.slice(-4)}`;
       const randomText = () => TEXTS[Math.floor(Math.random() * TEXTS.length)];
 
@@ -90,9 +92,14 @@
       function render() {
         $("#summary").textContent = `${users.length} 个用户 · ${users.filter((user) => user.state === "open").length} 个在线`;
         $("#windows").innerHTML = users.map((user) => {
-          const others = users.filter((item) => item.id !== user.id);
-          const selected = targetChoice.get(user.id) || others[0]?.id || "";
-          const options = others.map((item) => `<option value="${esc(item.id)}" ${item.id === selected ? "selected" : ""}>${esc(nameOf(item))}</option>`).join("");
+          const localOthers = users.filter((item) => item.id !== user.id);
+          const discovered = (foundByUser.get(user.id) || []).filter((item) => item.id !== user.id);
+          const candidates = [...localOthers];
+          for (const peer of discovered) {
+            if (!candidates.some((item) => item.id === peer.id)) candidates.push(peer);
+          }
+          const selected = targetChoice.get(user.id) || candidates[0]?.id || "";
+          const options = candidates.map((item) => `<option value="${esc(item.id)}" ${item.id === selected ? "selected" : ""}>${esc(nameOf(item))}</option>`).join("");
           const records = recordsOf(user);
           return `
             <article class="window" data-user="${esc(user.id)}">
@@ -107,9 +114,11 @@
               </header>
               <div class="window-actions">
                 <button class="btn" data-publish="${esc(user.id)}">模拟发布</button>
+                <button class="btn outline" data-find="${esc(user.id)}">find 用户</button>
                 <select data-target="${esc(user.id)}">${options || `<option>没有其他用户</option>`}</select>
-                <button class="btn outline" data-fetch="${esc(user.id)}" ${others.length ? "" : "disabled"}>获取内容</button>
+                <button class="btn outline" data-fetch="${esc(user.id)}" ${candidates.length ? "" : "disabled"}>获取内容</button>
               </div>
+              <div class="window-status">${foundByUser.has(user.id) ? `find() 发现 ${foundByUser.get(user.id).length} 个服务提供者` : "点击「find 用户」向 Relay 查找提供 noneos-lab-store 的用户"}</div>
               <div class="body">${records.length ? records.map((item) => `
                 <div class="record">
                   ${item.source === "mine"
@@ -151,13 +160,25 @@
         render();
       }
 
+      async function findUsers(userId) {
+        const user = users.find((item) => item.id === userId);
+        if (!user) return;
+        const service = await ensureService(user);
+        const authors = await service.find();
+        foundByUser.set(user.id, authors);
+        render();
+      }
+
       async function fetchFrom(userId) {
         const user = users.find((item) => item.id === userId);
         const select = root.querySelector(`[data-target="${userId}"]`);
-        const target = users.find((item) => item.id === select?.value);
+        const localTarget = users.find((item) => item.id === select?.value);
+        const peerTarget = (foundByUser.get(user.id) || []).find((item) => item.id === select?.value);
+        const target = localTarget || peerTarget;
         if (!user || !target) return;
         const service = await ensureService(user);
         const authors = await service.find();
+        foundByUser.set(user.id, authors);
         const page = await service.store.queryPage({
           from: [target.id],
           collection: COLLECTION,
@@ -230,6 +251,11 @@
             const publishButton = event.target.closest("[data-publish]");
             if (publishButton) {
               publish(publishButton.dataset.publish).catch(() => {});
+              return;
+            }
+            const findButton = event.target.closest("[data-find]");
+            if (findButton) {
+              findUsers(findButton.dataset.find).catch(() => {});
               return;
             }
             const fetchButton = event.target.closest("[data-fetch]");
