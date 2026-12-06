@@ -36,6 +36,7 @@
     .chat-send { display: flex; gap: 6px; padding: 9px 10px; border-top: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container); }
     .chat-send select { height: 34px; font-size: .7rem; }
     .chat-send .btn { height: 34px; padding: 0 12px; white-space: nowrap; }
+    .chat-link { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); font-size: .58rem; font-weight: 700; white-space: nowrap; }
     .bubble { max-width: 86%; padding: 8px 10px; border-radius: 11px; background: var(--md-sys-color-surface-container); }
     .bubble.out { align-self: flex-end; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
     .bubble.in { align-self: flex-start; }
@@ -86,6 +87,7 @@
       let messages = [];
       const recipientChoice = new Map();
       let root = document;
+      let timer = null;
 
       const $ = (selector) => root.querySelector(selector);
       const esc = (v) => String(v ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -132,6 +134,7 @@
               <div class="chat-body">${own.length ? own.map((item) => messageBubble(user, item)).join("") : `<div class="empty">还没有消息</div>`}</div>
               <footer class="chat-send">
                 <select data-target="${esc(user.id)}">${options || `<option>没有其他用户</option>`}</select>
+                <span class="chat-link" data-link="${esc(user.id)}">链路…</span>
                 <button class="btn" data-send="${esc(user.id)}" ${others.length ? "" : "disabled"}>发送</button>
               </footer>
             </article>`;
@@ -154,6 +157,8 @@
         await createUser(1);
         await createUser(2);
         renderAll();
+        updateLinks();
+        timer = setInterval(() => updateLinks(), 4000);
       }
 
       async function addUser() {
@@ -167,6 +172,18 @@
           button.disabled = false;
           button.textContent = "＋ 新增用户";
         }
+      }
+
+      async function updateLinks() {
+        await Promise.all(users.map(async (user) => {
+          const select = root.querySelector(`[data-target="${user.id}"]`);
+          const target = users.find((item) => item.id === select?.value);
+          const label = root.querySelector(`[data-link="${user.id}"]`);
+          if (!target || !label) return;
+          const peer = user.peer(target.id);
+          try { await peer.ping({ timeout: 1000 }); } catch {}
+          label.textContent = peer.transport === "rtc" ? "RTC" : "Relay";
+        }));
       }
 
       function attachReceiver(sender, receiver) {
@@ -210,6 +227,7 @@
             `${userName(sender)} → ${userName(receiver)} · 已 ACK · seq ${receipt.seq} · attempts ${receipt.attempts}`,
             peer.transport === "rtc" ? "rtc" : "relay",
           );
+          updateLinks();
         } finally {
           button.disabled = false;
           button.textContent = "发送";
@@ -231,6 +249,9 @@
           init().catch(() => {
             $("#chat-grid").innerHTML = `<div class="empty">初始化失败，请确认 Relay 在线。</div>`;
           });
+        },
+        detached() {
+          if (timer) clearInterval(timer);
         },
       };
     };
