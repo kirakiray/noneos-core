@@ -4,7 +4,7 @@
  * client -> { type:"service-register", requestId, appIds:[...] }
  * server -> { type:"services-ok", requestId }
  *
- * client -> { type:"service-lookup", requestId, appId }
+ * client -> { type:"service-lookup", requestId, appId, limit? }
  * server -> { type:"services", requestId, appId, userIds:[...] }
  */
 let requestSeq = 0;
@@ -54,11 +54,11 @@ export const registerServices = ({ transport, appIds, timeout = 5000 }) => {
   });
 };
 
-export const lookupService = ({ transport, appId, timeout = 5000 }) => {
+export const lookupService = ({ transport, appId, limit = 10, timeout = 5000 }) => {
   if (!appId) throw new TypeError("appId is required");
   return requestText({
     transport,
-    payload: { type: "service-lookup", appId },
+    payload: { type: "service-lookup", appId, limit },
     acceptType: "services",
     timeout,
   }).then((message) => message.userIds || []);

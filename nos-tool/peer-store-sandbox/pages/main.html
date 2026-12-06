@@ -130,10 +130,11 @@
         }).join("");
       }
 
-      async function createUser(index, name) {
+      async function createUser(index) {
         const { PeerUser } = await load("/nos/peer/index.js");
         const user = await PeerUser.ensure(`store-lab-${index}`);
-        await user.updateCard({ name });
+        const suffix = user.id.slice(-4).toUpperCase();
+        await user.updateCard({ name: `用户 ${suffix}` });
         await user.connect(RELAY);
         users.push(user);
         return user;
@@ -224,8 +225,8 @@
       }
 
       async function init() {
-        await createUser(1, "用户 A");
-        await createUser(2, "用户 B");
+        await createUser(1);
+        await createUser(2);
         await Promise.all(users.map(loadOwnHistory));
         render();
       }
@@ -235,7 +236,7 @@
         button.disabled = true;
         button.textContent = "新增中…";
         try {
-          await createUser(users.length + 1, `用户 ${users.length + 1}`);
+          await createUser(users.length + 1);
           await loadOwnHistory(users.at(-1));
           render();
         } finally {

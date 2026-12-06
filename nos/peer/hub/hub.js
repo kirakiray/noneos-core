@@ -75,9 +75,9 @@ export class PeerHub {
     return registerServices({ transport: this.#transport, appIds });
   }
 
-  lookupService(appId) {
+  lookupService(appId, options = {}) {
     if (!this.#transport) throw new Error("PeerHub has no transport");
-    return lookupService({ transport: this.#transport, appId });
+    return lookupService({ transport: this.#transport, appId, ...options });
   }
 
   async setCard(card) {

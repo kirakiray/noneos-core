@@ -798,8 +798,8 @@ export class PeerService {
     return this.#store;
   }
 
-  find() {
-    return this.#node.services.find(this.#appId);
+  find(options = {}) {
+    return this.#node.services.find(this.#appId, options);
   }
 
   serve() {

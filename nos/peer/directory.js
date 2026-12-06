@@ -30,20 +30,27 @@ export class PeerDirectory {
     return this;
   }
 
-  /** 查询 appId 下的在线用户，排除自己，返回 Peer 实例。 */
-  async find(appId) {
+  /**
+   * 查询 appId 下的在线用户，排除自己，返回 Peer 实例。
+   * 默认最多返回 10 个，避免广场类页面一次拉取过多用户。
+   * @param {string} appId
+   * @param {{ limit?: number }} [options]
+   */
+  async find(appId, { limit = 10 } = {}) {
     if (typeof appId !== "string" || !appId) {
       throw new TypeError("find requires an appId");
     }
-    const userIds = await this.#node.lookupService(appId);
+    const size = Number.isInteger(limit) && limit > 0 ? limit : 10;
+    const userIds = await this.#node.lookupService(appId, { limit: size });
     return (userIds || [])
       .filter((id) => typeof id === "string" && id && id !== this.#node.id)
+      .slice(0, size)
       .map((id) => this.#node.peer(id));
   }
 
   /** 只返回 userId，便于调试或接入旧逻辑。 */
-  async lookup(appId) {
-    return this.#node.lookupService(appId);
+  async lookup(appId, options = {}) {
+    return this.#node.lookupService(appId, options);
   }
 
   /**

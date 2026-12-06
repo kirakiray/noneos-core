@@ -76,10 +76,17 @@ fn handle_control(hub: &Hub, user: &str, text: &str) -> Option<String> {
         }
         "service-lookup" => {
             let app_id = value.get("appId")?.as_str()?;
+            let limit = value
+                .get("limit")
+                .and_then(|item| item.as_u64())
+                .unwrap_or(10)
+                .clamp(1, 100) as usize;
+            let mut users = hub.lookup_service(app_id);
+            users.truncate(limit);
             response["type"] = serde_json::Value::String("services".to_string());
             response["appId"] = serde_json::Value::String(app_id.to_string());
             response["userIds"] = serde_json::Value::Array(
-                hub.lookup_service(app_id)
+                users
                     .into_iter()
                     .map(serde_json::Value::String)
                     .collect(),

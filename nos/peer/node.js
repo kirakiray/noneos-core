@@ -215,11 +215,11 @@ export class PeerNode {
     return this.#hub.registerServices(appIds);
   }
 
-  async lookupService(appId) {
+  async lookupService(appId, options = {}) {
     if (this.#state !== "open") {
       throw new Error("PeerNode is not connected");
     }
-    const userIds = await this.#hub.lookupService(appId);
+    const userIds = await this.#hub.lookupService(appId, options);
     return Array.isArray(userIds) ? userIds : [];
   }
 

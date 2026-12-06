@@ -211,3 +211,13 @@ test("a closed runtime rejects new connections", async () => {
     /closed/,
   );
 });
+
+test("PeerDirectory find honors the result limit", async () => {
+  const runtime = await newRuntime();
+  const hub = new FakeHub();
+  hub.directory.set("many", Array.from({ length: 20 }, (_, index) => `user-${index}`));
+  await runtime.connect({ relay: "ws://relay-many.test", hub });
+  const peers = await runtime.services.find("many", { limit: 5 });
+  assert.equal(peers.length, 5);
+  assert.deepEqual(peers.map((peer) => peer.id), ["user-0", "user-1", "user-2", "user-3", "user-4"]);
+});

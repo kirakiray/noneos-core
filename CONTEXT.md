@@ -150,3 +150,5 @@ getLocaleText({ cn: "网络请求失败: {msg}", en: "Network failed: {msg}" }, 
 ```
 
 格式不规范的条目无法被工具收录，也就无法进入中央翻译表获得扩展语种。详见 [nos-lib/locale-text/README.md](nos-lib/locale-text/README.md)。
+
+- Peer Relay 的 `service-lookup` 支持 `limit`，默认最多返回 10 个 userId；客户端 `services.find` 仍会按 limit 做兜底截断。

@@ -254,3 +254,5 @@ setStoreStorage(memoryStorage);
 生产默认仍使用 `nos/storage`。Store 查询会跳过签名损坏的记录；`get()` 会校验返回记录确实属于请求的 appId / collection / id / authorId。缓存共享会按 TTL 过滤后再分页。
 
 - RTC 默认使用 Google / Cloudflare STUN；如需跨对称 NAT 直连，通过 `hubOptions.rtcConfig` 配置自有 TURN。
+
+- `services.find(appId, { limit = 10 })` 默认最多返回 10 个服务提供者；Relay 的 service-lookup 也接收 limit 并默认截断为 10，客户端切片只是兜底。
