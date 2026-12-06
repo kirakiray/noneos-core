@@ -29,6 +29,7 @@
     .record { padding: 8px 9px; border-radius: 9px; background: var(--md-sys-color-surface-container); }
     .record + .record { margin-top: 6px; }
     .record-head { display: flex; align-items: center; gap: 5px; color: var(--md-sys-color-on-surface-variant); font-size: .58rem; }
+    .record-delete { margin-left: auto; padding: 1px 6px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 999px; background: transparent; color: var(--md-sys-color-error); font: inherit; font-size: .55rem; cursor: pointer; }
     .record-text { margin-top: 3px; font-size: .73rem; line-height: 1.5; overflow-wrap: anywhere; }
     .badge { padding: 1px 5px; border-radius: 999px; background: var(--md-sys-color-surface-container-high); font-size: .54rem; font-weight: 700; }
     .empty { padding: 28px 8px; text-align: center; color: var(--md-sys-color-on-surface-variant); font-size: .7rem; }
@@ -111,7 +112,9 @@
               </div>
               <div class="body">${records.length ? records.map((item) => `
                 <div class="record">
-                  <div class="record-head"><strong>${esc(item.authorName)}</strong><span class="badge">${item.source === "mine" ? "我的" : "已获取"}</span><span>${esc(item.time)}</span></div>
+                  ${item.source === "mine"
+                    ? `<div class="record-head"><strong>${esc(item.authorName)}</strong><span class="badge">我的</span><span>${esc(item.time)}</span><button class="record-delete" data-delete-record="${esc(item.id)}" data-delete-user="${esc(user.id)}">删除</button></div>`
+                    : `<div class="record-head"><span class="badge">已获取</span><span>${esc(item.time)}</span><span class="spacer"></span><strong>${esc(item.authorName)}</strong></div>`}
                   <div class="record-text">${esc(item.text)}</div>
                 </div>`).join("") : `<div class="empty">还没有记录</div>`}</div>
             </article>`;
@@ -138,6 +141,7 @@
         );
         const own = recordsOf(user).filter((item) => item.source === "mine" || item.authorId !== user.id);
         recordsByUser.set(user.id, [{
+          id: record.id,
           authorId: user.id,
           authorName: nameOf(user),
           text: record.payload.text,
@@ -176,10 +180,20 @@
         }
       }
 
+      async function deleteRecord(userId, recordId) {
+        const user = users.find((item) => item.id === userId);
+        if (!user || !recordId) return;
+        const service = await ensureService(user);
+        await service.store.collection(COLLECTION).delete(recordId);
+        recordsByUser.set(user.id, recordsOf(user).filter((item) => item.id !== recordId));
+        render();
+      }
+
       async function loadOwnHistory(user) {
         const service = await ensureService(user);
         const local = await service.store.collection(COLLECTION).listLocal({ limit: 100 });
         recordsByUser.set(user.id, local.map((record) => ({
+          id: record.id,
           authorId: user.id,
           authorName: nameOf(user),
           text: record.payload?.text || "",
@@ -219,7 +233,14 @@
               return;
             }
             const fetchButton = event.target.closest("[data-fetch]");
-            if (fetchButton) fetchFrom(fetchButton.dataset.fetch).catch(() => {});
+            if (fetchButton) {
+              fetchFrom(fetchButton.dataset.fetch).catch(() => {});
+              return;
+            }
+            const deleteButton = event.target.closest("[data-delete-record]");
+            if (deleteButton && window.confirm("确定删除这条记录吗？")) {
+              deleteRecord(deleteButton.dataset.deleteUser, deleteButton.dataset.deleteRecord).catch(() => {});
+            }
           });
           root.addEventListener("change", (event) => {
             const select = event.target.closest("[data-target]");
