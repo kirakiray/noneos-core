@@ -39,6 +39,7 @@ export class PeerHub {
   #resolvePublicKey = null;
   #codecs = new Map();
   #unbindLink;
+  #unbindTransportClose;
   #closed = false;
 
   constructor({
@@ -60,6 +61,9 @@ export class PeerHub {
     this.#resolvePublicKey = resolvePublicKey;
     this.#sessionOptions = sessionOptions;
     this.#unbindLink = mux.onLink((link) => this.#ensureSession(link.remoteId, link));
+    this.#unbindTransportClose = transport?.onClose?.(() => {
+      this.notifyTransportClose("transport closed");
+    });
   }
 
   get mux() {
@@ -162,6 +166,7 @@ export class PeerHub {
     if (this.#closed) return;
     this.#closed = true;
     this.#unbindLink?.();
+    this.#unbindTransportClose?.();
     for (const [peerId, session] of this.#sessions) {
       this.#broadcast({ type: "peer-close", peerId, reason });
       session.close(reason);

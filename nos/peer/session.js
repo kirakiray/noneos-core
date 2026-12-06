@@ -27,6 +27,8 @@ import { toBytes } from "./bytes.js";
 const defaultTimers = {
   setTimeout: (fn, ms) => setTimeout(fn, ms),
   clearTimeout: (id) => clearTimeout(id),
+  setInterval: (fn, ms) => setInterval(fn, ms),
+  clearInterval: (id) => clearInterval(id),
   now: () => Date.now(),
 };
 
@@ -48,12 +50,20 @@ export class PeerSession {
   #rtt = null;
   #closedReason = null;
   #onError;
+  #maxInflight;
+  #sendQueue = [];
+  #heartbeatTimer = null;
+  #heartbeatInterval;
+  #heartbeatTimeout;
 
   constructor({
     link,
     ackTimeout = 800,
     maxRetries = 5,
     windowSize = 256,
+    maxInflight = 64,
+    heartbeatInterval = 15000,
+    heartbeatTimeout = 3000,
     timers = defaultTimers,
     onError,
   } = {}) {
@@ -70,6 +80,9 @@ export class PeerSession {
     this.#ackTimeout = ackTimeout;
     this.#maxRetries = maxRetries;
     this.#reorder = new ReorderBuffer({ windowSize });
+    this.#maxInflight = Math.max(1, Number.isInteger(maxInflight) ? maxInflight : 64);
+    this.#heartbeatInterval = Number.isFinite(heartbeatInterval) && heartbeatInterval > 0 ? heartbeatInterval : 0;
+    this.#heartbeatTimeout = Number.isFinite(heartbeatTimeout) && heartbeatTimeout > 0 ? heartbeatTimeout : 3000;
     this.#onError = onError || ((err) => console.error("[PeerSession]", err));
   }
 
@@ -131,6 +144,7 @@ export class PeerSession {
     if (typeof this.#link.onClose === "function") {
       this.#unbindClose = this.#link.onClose(() => this.close("link closed"));
     }
+    this.#startHeartbeat();
     return this;
   }
 
@@ -176,6 +190,15 @@ export class PeerSession {
       resolve: null,
       reject: null,
     };
+    if (this.#outbox.size >= this.#maxInflight) {
+      await new Promise((resolve, reject) => {
+        this.#sendQueue.push({ resolve, reject });
+      });
+      if (this.#state !== "open") {
+        throw new Error(`cannot send in state "${this.#state}"`);
+      }
+    }
+
     const promise = new Promise((resolve, reject) => {
       entry.resolve = resolve;
       entry.reject = reject;
@@ -188,6 +211,7 @@ export class PeerSession {
       entry.timer = null;
       entry.settled = true;
       this.#outbox.delete(entry.seq);
+      this.#releaseSlot();
       entry.reject(err);
     }
     return promise;
@@ -221,6 +245,13 @@ export class PeerSession {
     this.#pings.clear();
     this.#state = "closed";
     this.#closedReason = reason;
+    if (this.#heartbeatTimer) {
+      this.#timers.clearInterval(this.#heartbeatTimer);
+      this.#heartbeatTimer = null;
+    }
+    for (const waiter of this.#sendQueue.splice(0)) {
+      waiter.reject(new Error(reason));
+    }
 
     if (this.#unbindFrame) this.#unbindFrame();
     if (this.#unbindClose) this.#unbindClose();
@@ -272,6 +303,7 @@ export class PeerSession {
     if (entry.attempts >= this.#maxRetries + 1) {
       entry.settled = true;
       this.#outbox.delete(entry.seq);
+      this.#releaseSlot();
       entry.reject(new Error(`ack timeout after ${entry.attempts} attempt(s)`));
       return;
     }
@@ -284,6 +316,7 @@ export class PeerSession {
       if (entry.timer) this.#timers.clearTimeout(entry.timer);
       entry.timer = null;
       this.#outbox.delete(entry.seq);
+      this.#releaseSlot();
       if (!entry.settled) {
         entry.settled = true;
         entry.resolve({ seq: entry.seq, acked: true, attempts: entry.attempts });
@@ -348,6 +381,22 @@ export class PeerSession {
     }
 
     this.#sendAck();
+  }
+
+  #releaseSlot() {
+    const next = this.#sendQueue.shift();
+    if (next) next.resolve();
+  }
+
+  #startHeartbeat() {
+    if (!this.#heartbeatInterval || this.#heartbeatTimer) return;
+    this.#heartbeatTimer = this.#timers.setInterval(() => {
+      if (this.#state !== "open") return;
+      this.ping({ timeout: this.#heartbeatTimeout }).catch(() => {
+        this.close("heartbeat timeout");
+      });
+    }, this.#heartbeatInterval);
+    this.#heartbeatTimer?.unref?.();
   }
 
   #sendAck() {

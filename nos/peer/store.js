@@ -125,10 +125,18 @@ export class StoreCollection {
     return this.#name;
   }
 
-  async #load(id) {
+  async #loadRaw(id) {
     return db().getItem(
       keyFor(this.#service.appId, this.#name, id),
     );
+  }
+
+  async #load(id) {
+    const record = await this.#loadRaw(id);
+    // 同一个浏览器 store 可能被多个 PeerUser 共用；本地记录必须属于当前身份。
+    const owner = this.#service.node.identity?.id;
+    if (record && owner && record.authorId !== owner) return null;
+    return record;
   }
 
   async getLocal(id) {
@@ -144,7 +152,11 @@ export class StoreCollection {
       throw new TypeError("record id must be a non-empty string");
     }
 
-    const current = await this.#load(id);
+    const raw = await this.#loadRaw(id);
+    if (raw && raw.authorId !== identity.id) {
+      throw new Error(`record id belongs to another author: ${id}`);
+    }
+    const current = raw;
     const now = new Date().toISOString();
     const record = {
       appId: this.#service.appId,
@@ -169,8 +181,11 @@ export class StoreCollection {
     if (!identity?.hasPrivateKey) {
       throw new Error("Store deletes require an identity with a private key");
     }
-    const current = await this.#load(id);
+    const current = await this.#loadRaw(id);
     if (!current) throw new Error(`record not found: ${id}`);
+    if (current.authorId !== identity.id) {
+      throw new Error(`record id belongs to another author: ${id}`);
+    }
     if (current.deleted) return current;
 
     const record = {
@@ -194,6 +209,7 @@ export class StoreCollection {
     includeDeleted = false,
   } = {}) {
     const prefix = `${KEY_PREFIX}${this.#service.appId}:${this.#name}:`;
+    const owner = this.#service.node.identity?.id;
     const records = [];
     for await (const key of db().keys()) {
       if (!key.startsWith(prefix)) continue;
@@ -205,6 +221,7 @@ export class StoreCollection {
         cursor,
         includeDeleted,
       })) continue;
+      if (owner && record.authorId !== owner) continue;
       records.push(record);
     }
     return records

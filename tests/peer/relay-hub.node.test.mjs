@@ -268,3 +268,15 @@ test("WebSocketTransport connects, sends and receives binary frames", async () =
   transport.close();
   assert.equal(transport.state, "closed");
 });
+
+test("PeerHub broadcasts hub-close when its transport closes", async () => {
+  const [ta] = createTransportPair();
+  const mux = new RelayMux({ transport: ta, localId: "alice" });
+  const hub = new PeerHub({ mux, transport: ta });
+  const tab = new FakePort("a");
+  hub.registerPort(tab);
+
+  ta.close();
+  await tick();
+  assert.ok(tab.messages.some((message) => message.type === "hub-close"));
+});

@@ -202,3 +202,18 @@ test("PeerHub switches to RTC proxy on connected and back on closed", async () =
   pending.catch(() => {});
   hub.close();
 });
+
+test("RtcLeader drops a closed peer so a later open creates a fresh PC", async () => {
+  FakePeerConnection.instances = [];
+  const leader = new RtcLeader({
+    localId: "alice",
+    RTCPeerConnectionImpl: FakePeerConnection,
+    send: () => {},
+  });
+  leader.open("bob");
+  assert.equal(FakePeerConnection.instances.length, 1);
+  leader.closePeer("bob");
+  leader.open("bob");
+  assert.equal(FakePeerConnection.instances.length, 2);
+  assert.notEqual(FakePeerConnection.instances[0], FakePeerConnection.instances[1]);
+});

@@ -18,14 +18,20 @@ let hubPromise = null;
 let localId = null;
 let identityPublicKey = null;
 let localAccount = null;
+let localRelayUrl = null;
 
 const ensureHub = ({ url, identity, account }) => {
   const requestedAccount = normalizeAccount(account);
+  if (!url) throw new Error("connect requires a relay url");
+  const requestedRelay = new URL(url, self.location?.href ?? "http://localhost").toString();
   if (hub) {
     if (requestedAccount !== localAccount) {
       throw new Error(
         `this SharedWorker is already connected as account "${localAccount}"`,
       );
+    }
+    if (requestedRelay !== localRelayUrl) {
+      throw new Error(`this SharedWorker is already connected to ${localRelayUrl}`);
     }
     return Promise.resolve(hub);
   }
@@ -35,15 +41,18 @@ const ensureHub = ({ url, identity, account }) => {
         `this SharedWorker is already connecting as account "${localAccount}"`,
       );
     }
+    if (requestedRelay !== localRelayUrl) {
+      throw new Error(`this SharedWorker is already connecting to ${localRelayUrl}`);
+    }
     return hubPromise;
   }
 
-  if (!url) throw new Error("connect requires a relay url");
   if (identity && (!identity.publicKey || !identity.privateKey || !identity.userId)) {
     throw new Error("connect identity is incomplete");
   }
 
   localAccount = requestedAccount;
+  localRelayUrl = requestedRelay;
   hubPromise = (async () => {
     const wsUrl = new URL(url, self.location?.href ?? "http://localhost");
     const transport = new WebSocketTransport(wsUrl.toString());
@@ -54,6 +63,7 @@ const ensureHub = ({ url, identity, account }) => {
       localId = null;
       identityPublicKey = null;
       localAccount = null;
+      localRelayUrl = null;
     });
     await transport.connect();
     const identityObject = identity
@@ -80,6 +90,7 @@ const ensureHub = ({ url, identity, account }) => {
   })().catch((err) => {
     hubPromise = null;
     localAccount = null;
+    localRelayUrl = null;
     throw err;
   });
 

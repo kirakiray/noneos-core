@@ -135,12 +135,32 @@ test("ack timeout rejects after max retries and close clears outbox", async () =
   await assert.rejects(pending, /ack timeout/);
   assert.equal(session.pendingCount, 0);
 
-  await assert.rejects(
-    session.send(new TextEncoder().encode("close")),
-    /closed|ack timeout/,
-  ).catch(() => {});
+  const closing = session.send(new TextEncoder().encode("close"));
   session.close("test close");
+  await assert.rejects(closing, /closed|test close/);
   assert.equal(session.state, "closed");
+});
+
+test("maxInflight applies backpressure to queued sends", async () => {
+  const timers = new FakeTimers();
+  const link = new FakeLink();
+  const session = new PeerSession({
+    link,
+    ackTimeout: 100,
+    maxInflight: 1,
+    heartbeatInterval: 0,
+    timers,
+  }).start();
+
+  const first = session.send(new TextEncoder().encode("first"));
+  await tick();
+  const second = session.send(new TextEncoder().encode("second"));
+  await tick();
+  assert.equal(session.pendingCount, 1);
+
+  session.close("test close");
+  await assert.rejects(first, /test close/);
+  await assert.rejects(second, /test close/);
 });
 
 test("replaceLink resends unacked messages with the same seq", async () => {

@@ -51,6 +51,24 @@ test("StoreCollection signs records, filters tombstones and supports includeDele
   assert.equal(await verifyRecord(tombstones[0]), true);
 });
 
+test("two local identities cannot read or overwrite each other's records", async () => {
+  setStoreStorage(new MemoryStorage());
+  const other = await createIdentity();
+  other.hasPrivateKey = true;
+  other.id = other.userId;
+  const collectionA = new StoreCollection(service, "shared");
+  const collectionB = new StoreCollection({ appId: "test-app", node: { identity: other } }, "shared");
+
+  await collectionA.put({ owner: "A" }, { id: "same-id" });
+  assert.equal(await collectionB.getLocal("same-id"), null);
+  assert.equal((await collectionB.listLocal()).length, 0);
+  await assert.rejects(
+    collectionB.put({ owner: "B" }, { id: "same-id" }),
+    /another author/,
+  );
+  assert.equal((await collectionA.getLocal("same-id")).payload.owner, "A");
+});
+
 test("StoreCache stores, verifies and clears verified records", async () => {
   setStoreStorage(new MemoryStorage());
   const collection = new StoreCollection(service, "notes");
