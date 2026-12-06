@@ -1,0 +1,236 @@
+<template page>
+  <l-m src="/nos-lib/n-icon/n-icon.html"></l-m>
+  <style>
+    :host { display: block; height: 100%; overflow: auto; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); }
+    * { box-sizing: border-box; }
+    .page { max-width: 1200px; margin: 0 auto; padding: 26px 20px 70px; }
+    h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 1.4rem; }
+    .sub { margin: 0 0 18px; color: var(--md-sys-color-on-surface-variant); font-size: .78rem; line-height: 1.7; }
+    .card { padding: 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-lowest); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .spacer { flex: 1; }
+    .tag { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); font-size: .63rem; }
+    .hint { color: var(--md-sys-color-on-surface-variant); font-size: .66rem; line-height: 1.6; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 36px; padding: 0 13px; border: 1px solid transparent; border-radius: 9px; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); font: inherit; font-size: .72rem; font-weight: 650; cursor: pointer; }
+    .btn.outline { background: transparent; border-color: var(--md-sys-color-outline-variant); color: var(--md-sys-color-primary); }
+    .btn.ghost { background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .windows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+    .window { display: flex; flex-direction: column; min-height: 320px; max-height: 570px; overflow: hidden; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-lowest); }
+    .window-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container); }
+    .avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 11px; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); font-weight: 800; }
+    .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78rem; font-weight: 750; }
+    .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--md-sys-color-on-surface-variant); font: .59rem ui-monospace, monospace; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--md-sys-color-primary); }
+    .window-actions { display: flex; gap: 6px; padding: 9px 10px; border-bottom: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-low); }
+    .window-actions .btn { flex: none; height: 33px; padding: 0 10px; font-size: .68rem; }
+    select { min-width: 0; flex: 1; height: 33px; padding: 0 7px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 8px; background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); font: inherit; font-size: .68rem; }
+    .body { flex: 1; overflow: auto; padding: 10px; }
+    .record { padding: 8px 9px; border-radius: 9px; background: var(--md-sys-color-surface-container); }
+    .record + .record { margin-top: 6px; }
+    .record-head { display: flex; align-items: center; gap: 5px; color: var(--md-sys-color-on-surface-variant); font-size: .58rem; }
+    .record-text { margin-top: 3px; font-size: .73rem; line-height: 1.5; overflow-wrap: anywhere; }
+    .badge { padding: 1px 5px; border-radius: 999px; background: var(--md-sys-color-surface-container-high); font-size: .54rem; font-weight: 700; }
+    .empty { padding: 28px 8px; text-align: center; color: var(--md-sys-color-on-surface-variant); font-size: .7rem; }
+    @media (max-width: 850px) { .windows { grid-template-columns: 1fr; } .page { padding: 16px 12px 50px; } }
+  </style>
+
+  <div class="page">
+    <h1><n-icon icon="mdi:database-outline"></n-icon> Store 数据实验室</h1>
+    <p class="sub">每个用户一个窗口：在自己窗口发布随机记录，或选择另一个用户并获取对方的签名记录。作者通过 appId + serve 暴露数据，读者用 find / queryPage 拉取。</p>
+
+    <div class="card">
+      <div class="row">
+        <span class="tag">appId · noneos-lab-store</span>
+        <span class="hint" id="summary">正在创建用户…</span>
+        <span class="spacer"></span>
+        <button class="btn" id="add-btn">＋ 新增用户</button>
+      </div>
+    </div>
+
+    <div class="windows" id="windows"><div class="empty">创建中…</div></div>
+    <p class="hint" style="margin-top: 12px">「获取内容」会在目标用户窗口下执行 queryPage；记录带作者签名。窗口只展示自己的发布和主动获取的内容。</p>
+  </div>
+
+  <script>
+    export default ({ load }) => {
+      const RELAY = "ws://localhost:8081";
+      const APP_ID = "noneos-lab-store";
+      const COLLECTION = "notes";
+      const TEXTS = [
+        "这是作者发布的一条签名记录。",
+        "Store 只认识 appId、collection、id 和 payload。",
+        "读者通过 find() 找到作者，再 queryPage() 拉取。",
+        "记录签名正确，读取时会被验证。",
+        "作者离线前，缓存可以帮读者保留副本。",
+        "这是第二层的最小数据流。",
+      ];
+      let users = [];
+      const recordsByUser = new Map();
+      const targetChoice = new Map();
+      let root = document;
+
+      const $ = (selector) => root.querySelector(selector);
+      const esc = (v) => String(v ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+      const nameOf = (user) => user.card?.name || `用户 ${user.id.slice(0, 4)}`;
+      const short = (id) => `${id.slice(0, 8)}…${id.slice(-4)}`;
+      const randomText = () => TEXTS[Math.floor(Math.random() * TEXTS.length)];
+
+      async function ensureService(user) {
+        user.__storeService ||= await user.store.open(APP_ID);
+        await user.__storeService.serve().catch(() => {});
+        return user.__storeService;
+      }
+
+      function recordsOf(user) {
+        return recordsByUser.get(user.id) || [];
+      }
+
+      function render() {
+        $("#summary").textContent = `${users.length} 个用户 · ${users.filter((user) => user.state === "open").length} 个在线`;
+        $("#windows").innerHTML = users.map((user) => {
+          const others = users.filter((item) => item.id !== user.id);
+          const selected = targetChoice.get(user.id) || others[0]?.id || "";
+          const options = others.map((item) => `<option value="${esc(item.id)}" ${item.id === selected ? "selected" : ""}>${esc(nameOf(item))}</option>`).join("");
+          const records = recordsOf(user);
+          return `
+            <article class="window" data-user="${esc(user.id)}">
+              <header class="window-head">
+                <div class="avatar">${esc(nameOf(user).slice(0, 1).toUpperCase())}</div>
+                <div style="min-width:0">
+                  <div class="name">${esc(nameOf(user))}</div>
+                  <div class="mono">${esc(short(user.id))}</div>
+                </div>
+                <span class="spacer"></span>
+                <span class="hint"><i class="dot" style="display:inline-block"></i> 在线</span>
+              </header>
+              <div class="window-actions">
+                <button class="btn" data-publish="${esc(user.id)}">模拟发布</button>
+                <select data-target="${esc(user.id)}">${options || `<option>没有其他用户</option>`}</select>
+                <button class="btn outline" data-fetch="${esc(user.id)}" ${others.length ? "" : "disabled"}>获取内容</button>
+              </div>
+              <div class="body">${records.length ? records.map((item) => `
+                <div class="record">
+                  <div class="record-head"><strong>${esc(item.authorName)}</strong><span class="badge">${item.source === "mine" ? "我的" : "已获取"}</span><span>${esc(item.time)}</span></div>
+                  <div class="record-text">${esc(item.text)}</div>
+                </div>`).join("") : `<div class="empty">还没有记录</div>`}</div>
+            </article>`;
+        }).join("");
+      }
+
+      async function createUser(index, name) {
+        const { PeerUser } = await load("/nos/peer/index.js");
+        const user = await PeerUser.ensure(`store-lab-${index}`);
+        await user.updateCard({ name });
+        await user.connect(RELAY);
+        users.push(user);
+        return user;
+      }
+
+      async function publish(userId) {
+        const user = users.find((item) => item.id === userId);
+        if (!user) return;
+        const service = await ensureService(user);
+        const text = randomText();
+        const record = await service.store.collection(COLLECTION).put(
+          { text },
+          { id: `${user.id.slice(0, 8)}-${Date.now().toString(36)}` },
+        );
+        const own = recordsOf(user).filter((item) => item.source === "mine" || item.authorId !== user.id);
+        recordsByUser.set(user.id, [{
+          authorId: user.id,
+          authorName: nameOf(user),
+          text: record.payload.text,
+          source: "mine",
+          time: new Date(record.updatedAt).toLocaleTimeString(),
+        }, ...own]);
+        render();
+      }
+
+      async function fetchFrom(userId) {
+        const user = users.find((item) => item.id === userId);
+        const select = root.querySelector(`[data-target="${userId}"]`);
+        const target = users.find((item) => item.id === select?.value);
+        if (!user || !target) return;
+        const service = await ensureService(user);
+        const authors = await service.find();
+        const page = await service.store.queryPage({
+          from: [target.id],
+          collection: COLLECTION,
+          limit: 50,
+        });
+        const fetched = page.records.map((record) => ({
+          authorId: record.authorId,
+          authorName: nameOf(target),
+          text: record.payload?.text || "",
+          source: "remote",
+          time: new Date(record.updatedAt).toLocaleTimeString(),
+        }));
+        const own = recordsOf(user).filter((item) => item.authorId !== target.id);
+        recordsByUser.set(user.id, [...own, ...fetched]);
+        targetChoice.set(user.id, target.id);
+        render();
+        if (!fetched.length) {
+          const still = recordsOf(user);
+          recordsByUser.set(user.id, still);
+        }
+      }
+
+      async function loadOwnHistory(user) {
+        const service = await ensureService(user);
+        const local = await service.store.collection(COLLECTION).listLocal({ limit: 100 });
+        recordsByUser.set(user.id, local.map((record) => ({
+          authorId: user.id,
+          authorName: nameOf(user),
+          text: record.payload?.text || "",
+          source: "mine",
+          time: new Date(record.updatedAt).toLocaleTimeString(),
+        })));
+      }
+
+      async function init() {
+        await createUser(1, "用户 A");
+        await createUser(2, "用户 B");
+        await Promise.all(users.map(loadOwnHistory));
+        render();
+      }
+
+      async function addUser() {
+        const button = $("#add-btn");
+        button.disabled = true;
+        button.textContent = "新增中…";
+        try {
+          await createUser(users.length + 1, `用户 ${users.length + 1}`);
+          await loadOwnHistory(users.at(-1));
+          render();
+        } finally {
+          button.disabled = false;
+          button.textContent = "＋ 新增用户";
+        }
+      }
+
+      return {
+        attached() {
+          root = this.shadow.$(".page").ele;
+          root.addEventListener("click", (event) => {
+            const publishButton = event.target.closest("[data-publish]");
+            if (publishButton) {
+              publish(publishButton.dataset.publish).catch(() => {});
+              return;
+            }
+            const fetchButton = event.target.closest("[data-fetch]");
+            if (fetchButton) fetchFrom(fetchButton.dataset.fetch).catch(() => {});
+          });
+          root.addEventListener("change", (event) => {
+            const select = event.target.closest("[data-target]");
+            if (select) targetChoice.set(select.dataset.target, select.value);
+          });
+          $("#add-btn").addEventListener("click", () => addUser().catch(() => {}));
+          init().catch(() => {
+            $("#windows").innerHTML = `<div class="empty">初始化失败，请确认 Relay 在线。</div>`;
+          });
+        },
+      };
+    };
+  </script>
+</template>
