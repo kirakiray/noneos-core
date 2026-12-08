@@ -68,7 +68,7 @@ await cacheStore.setItem("token", "xyz"); // 互不影响
 | `key(index)` | `Promise<string \| undefined>` | 按索引取键名，越界返回 `undefined` |
 | `length` | `Promise<number>` | 数量，**异步属性，必须 await** |
 | `entries()` | 异步生成器 | 遍历 `[key, value]`，每批 50 条 |
-| `keys()` | 异步生成器 | 遍历键名，走键游标不读值 |
+| `keys({ start })` | 异步生成器 | 遍历键名，走键游标不读值；`start` 指定字典序起点，可做前缀扫描 |
 | `values()` | 异步生成器 | 遍历值 |
 | `close()` | `Promise<void>` | 关闭连接，之后仍可继续使用 |
 | `id` | `string` | 当前实例的存储标识符 |
@@ -108,6 +108,15 @@ for await (const key of storage.keys()) {
 ```
 
 > 只需要键名时用 `keys()`，它走键游标不读取值，比 `entries()` 快得多。
+
+传 `start` 可从指定键开始按字典序扫描；索引键有序时，在 `!key.startsWith(prefix)` 处 `break` 即可只扫一个前缀段，避免遍历整个库：
+
+```js
+for await (const key of storage.keys({ start: "order:app-a:" })) {
+  if (!key.startsWith("order:app-a:")) break;
+  console.log(key);
+}
+```
 
 ## 代理语法
 

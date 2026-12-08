@@ -85,7 +85,7 @@ nos/storage/
 | `key(index)` | 按索引取键名，返回 `Promise<string \| undefined>`，越界返回 `undefined` |
 | `length` | **异步属性**，返回 `Promise<number>`，必须 await |
 | `entries()` | 异步生成器，yield `[key, value]`，每批 50 条；句柄会还原 |
-| `keys()` | 异步生成器，yield 键名。**走键游标**，不读值不还原句柄 |
+| `keys({ start })` | 异步生成器，yield 键名。**走键游标**，不读值不还原句柄；`start` 指定字典序起点，用于前缀段扫描 |
 | `values()` | 异步生成器，yield 值；基于 `entries()`，句柄会还原 |
 | `close()` | 关闭连接与广播通道。**关闭后实例仍可用**，下次操作自动重开 |
 

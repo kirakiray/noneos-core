@@ -122,8 +122,9 @@
               <h2>C 通过 B 拉取 A 的博客</h2>
               <div class="case-copy">
                 <p>
-                  A 下线后，C 找到仍在线的 B，查询 B 的 Store。
-                  B 返回缓存的 A 记录，C 仍然验证作者是 A。
+                  A 下线后，C 找到仍在线的 B：<code>from</code> 指向 B、
+                  <code>authors</code> 指向 A，查询 B 的 Store。
+                  B 返回缓存的 A 记录，C 仍然验证作者是 A 的签名。
                 </p>
               </div>
               <div class="case-actions">
@@ -269,6 +270,9 @@
 
       async function readViaB() {
         if (!userC || !userB) throw new Error("请先连接");
+        // A 关闭后就拿不到身份了；C 需要用它声明"只接受 A 作者的记录"。
+        const authorId = userA?.id;
+        if (!authorId) throw new Error("缺少作者 A 的身份，请先执行发布步骤");
         await userA.close();
         userA = null;
         blogA = null;
@@ -279,7 +283,9 @@
         const provider = authors.find((peer) => peer.id === userB.id) ?? authors[0];
 
         const page = await blogC.store.queryPage({
+          // from 是"向谁要"，authors 是"只要谁签名的"：向 B 要 A 的数据。
           from: [provider.id],
+          authors: [authorId],
           collection: "posts",
           limit: 20,
         });
@@ -377,7 +383,8 @@ console.log("shared from:", author.id);`);
               return;
             }
             if (wizard.current === index) setStatus(status, "读取中", "busy");
-            codeHistory.set(index, "C 从 B 读取", `// A 已经离线
+            codeHistory.set(index, "C 从 B 读取", `// A 已经离线；先记下作者身份
+const authorId = userA.id;
 await userA.close();
 
 const blogC = await userC.store.open("noneos-case-blog-share");
@@ -386,7 +393,9 @@ const authors = await blogC.find();
 const provider = authors.find((peer) => peer.id === userB.id);
 
 const page = await blogC.store.queryPage({
+  // from：向 B 要；authors：只接受 A 签名的记录
   from: [provider.id],
+  authors: [authorId],
   collection: "posts",
   limit: 20,
 });

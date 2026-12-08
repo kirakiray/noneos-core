@@ -182,9 +182,12 @@ cache.sync → 本地缓存 → cache.queryPage
 ```text
 B cache.share(A 的记录)
 → A 离线
-→ C 从 B 查询 A 的记录
+→ C 从 B 查询 A 的记录（from: [B]，authors: [A]）
 → C 仍验证 A 的签名
 ```
+
+`from` 是"向谁要"，`authors` 是"只要谁签名的"。两者分开后，
+任何人都可以转发别人的缓存，但读者只接受目标作者的签名记录。
 
 所以去中心化的是**内容和传播**，发现和信令仍然依赖 Relay。
 

@@ -152,10 +152,14 @@ const feed = await blog.store.query({
 });
 ```
 
-- `services.open(appId)` 不自动声明
-- `put` 写入本地 `nos/storage` 并签名
+- `services.open(appId)` 不自动声明；多次 `serve()` 累积声明（Relay 端整体替换）
+- `put` 写入本地 `nos/storage` 并签名，记录带单调 `version`
 - `query` 拉取、验签、合并；首次拉取需要作者在线，`store.cache` 后可离线读取
 - `queryPage` 支持 `cursor` / `nextCursor`、多作者归并、稳定排序
+- `queryPage({ from, authors })`：`from` 是"向谁要"，`authors` 是"只接受谁的签名"（默认 = `from`）。转发场景用 `from: [缓存节点], authors: [原作者]`
+- 返回记录必须验签通过且 `authorId ∈ authors`；响应只接受请求目标 peer，第三方无法抢先应答
+- `version` 优先、`updatedAt` 其次做合并与防回滚；`updatedAt` 非法或超前 24h 的记录会被丢弃
+- 单条响应超过 512KB 返回 `response-too-large`，`queryPage` 自动降低 `limit` 重试
 - `delete` 写入 tombstone；默认查询过滤，`includeDeleted: true` 用于同步
 - `store.cache.sync` / `cache.queryPage` 提供显式读者缓存和离线读取
 - `cache.share({ from, collection, ttl })` 允许 B 转发 A 的缓存记录；C 仍验证 A 的签名
@@ -251,7 +255,14 @@ import { setStoreStorage } from "/nos/peer/store.js";
 setStoreStorage(memoryStorage);
 ```
 
-生产默认仍使用 `nos/storage`。Store 查询会跳过签名损坏的记录；`get()` 会校验返回记录确实属于请求的 appId / collection / id / authorId。缓存共享会按 TTL 过滤后再分页。
+生产默认仍使用 `nos/storage`。Store 查询会跳过签名损坏的记录；`queryPage()` 还会校验 `authorId ∈ authors`，`get()` 校验返回记录确实属于请求的 appId / collection / id / authorId。缓存共享会按 TTL 过滤后再分页。
+
+实现要点（改 Store 前先看）：
+
+- `store-record.js` 是签名载荷、`version`、时间比较的唯一来源；`put` / `delete` / `verifyRecord` / 排序必须共用，否则会出现签名覆盖字段不一致。
+- 本地记录与缓存都写"顺序索引"（`order:` / `del:` / `corder:` / `cdel:`），查询只按索引取一页再读记录，避免全表 `getItem`；索引缺失时按旧记录自动重建（`order-ready` / `corder-ready` 标记）。
+- 响应大小由应答方按 `MAX_STORE_RESPONSE_BYTES`（512KB）检查，超限返回 `error/response-too-large`；客户端整页降低 `limit` 重试，保证全局游标不错位。
+- 回滚过滤不会让分页提前结束：`nextCursor` 按本页考察到的最后一条候选推进。
 
 - RTC 默认使用 Google / Cloudflare STUN；如需跨对称 NAT 直连，通过 `hubOptions.rtcConfig` 配置自有 TURN。
 

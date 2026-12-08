@@ -147,8 +147,8 @@
         },
         ServiceStore: {
           desc: "远端记录读取层：查询、分页和单条读取。",
-          meta: "query({ from, collection }) · queryPage({ cursor }) · get(authorId, collection, id)",
-          detail: "负责找 Peer、发请求、验签、按 updatedAt 合并和 cursor 分页。queryPage 会向多个作者请求并归并结果。",
+          meta: "query({ from, authors }) · queryPage({ cursor }) · get(authorId, collection, id)",
+          detail: "负责找 Peer、发请求、验签、按版本/updatedAt 合并和 cursor 分页。from 是向谁要，authors 是只接受谁的签名；响应只接受目标 peer，记录带 version 防回滚。",
         },
         StoreCollection: {
           desc: "作者自己的本地记录集合。",

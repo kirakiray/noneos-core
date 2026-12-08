@@ -55,7 +55,9 @@ const record = await posts.put(
 
 ```js
 const page = await blog.store.queryPage({
+  // from：向谁要；authors：只接受哪些作者的签名（默认等于 from）
   from: authorIds,
+  authors: authorIds,
   collection: "posts",
   limit: 20,
   cursor: null,
@@ -63,6 +65,11 @@ const page = await blog.store.queryPage({
 
 const one = await blog.store.get(authorId, "posts", "first-post");
 ```
+
+`from` 与 `authors` 分开后，可以 `from: [缓存节点], authors: [原作者]`
+从第三方缓存读取离线作者的数据；返回记录仍必须通过原作者签名校验。
+单条响应超过 512KB 时返回 `response-too-large`，`queryPage` 会自动降低
+`limit` 重试。
 
 ## tombstone
 
@@ -82,7 +89,7 @@ await blog.store.queryPage({
 {
   appId, collection, id,
   authorId, publicKey,
-  createdAt, updatedAt,
+  createdAt, updatedAt, version,
   payload, signature
 }
 ```

@@ -5,21 +5,63 @@
  * 拉取、验签、合并和缓存。记录是自包含的，不依赖实时连接长期存在。
  *
  * 线上协议（作为 PeerSession 的 JSON app 消息）：
- *   { __noneosStore: 1, appId, type: "query", requestId, collection, since, limit, cursor, includeDeleted }
+ *   { __noneosStore: 1, appId, type: "query", requestId, collection, authors, since, limit, cursor, includeDeleted }
  *   { __noneosStore: 1, appId, type: "get", requestId, collection, id }
  *   { __noneosStore: 1, appId, type: "records", requestId, records }
  *   { __noneosStore: 1, appId, type: "record", requestId, record }
+ *   { __noneosStore: 1, appId, type: "error", requestId, code, message }
+ *
+ * 数据完整性约束：
+ * - 所有返回记录都必须通过作者签名校验，且 authorId 必须属于请求的 authors；
+ * - 响应只接受本次请求的目标 peer（缓存转发也由该 peer 应答），防止第三方抢占；
+ * - 记录带单调 version，读者缓存过更高版本后拒绝回滚；
+ * - updatedAt 非法或超前本地时钟过多的记录直接丢弃；
+ * - 单条响应超过帧预算时返回明确错误，由调用方降低 limit 重试。
+ *
+ * 本地存储布局（nos/storage 的 nos-peer-store 空间）：
+ *   record:{appId}:{collection}:{id}             记录本体
+ *   order:{appId}:{collection}:{invTime}:{id}    存活记录顺序索引（无值）
+ *   del:{appId}:{collection}:{invTime}:{id}      tombstone 顺序索引
+ *   cache:{appId}:{collection}:{authorId}:{id}   读者缓存
+ *   corder:... / cdel:...                        缓存顺序索引（含 cachedAt，供 TTL 过滤）
+ *   share:{appId}                                缓存转发配置
+ *   order-ready / corder-ready                   索引就绪标记（缺失时按旧数据重建）
  */
 import { getStorage } from "../storage/main.js";
 import { getHash } from "../util/hash/get-hash.js";
 import { verifySignature } from "./identity.js";
-import { isShareFresh, mergeSharedRecords } from "./store-share.js";
+import { mergeSharedRecords } from "./store-share.js";
+import {
+  compareFreshness,
+  compareRecords,
+  isValidRecordTime,
+  parseTime,
+  recordPayload,
+  recordTime,
+  versionOf,
+} from "./store-record.js";
 
 const STORAGE_ID = "nos-peer-store";
 const KEY_PREFIX = "record:";
+const ORDER_PREFIX = "order:";
+const DEL_PREFIX = "del:";
 const CACHE_PREFIX = "cache:";
+const CACHE_ORDER_PREFIX = "corder:";
+const CACHE_DEL_PREFIX = "cdel:";
+const LOCAL_READY_PREFIX = "order-ready:";
+const CACHE_READY_PREFIX = "corder-ready:";
 const SHARE_KEY = (appId) => `share:${appId}`;
+const LOCAL_READY = (appId, collection) => `${LOCAL_READY_PREFIX}${appId}:${collection}`;
+const CACHE_READY = (appId, collection) => `${CACHE_READY_PREFIX}${appId}:${collection}`;
 const PROTOCOL = "__noneosStore";
+
+/** 单条 Store 响应允许的最大 JSON 字节数（小于 PeerSession 1MB 的帧上限）。 */
+export const MAX_STORE_RESPONSE_BYTES = 512 * 1024;
+
+// 13 位时间戳 + 取反，保证字典序 = updatedAt 倒序。
+const MAX_TIME = 9_999_999_999_999;
+const encoder = new TextEncoder();
+
 let storeAdapter = null;
 
 /** 测试或嵌入环境可注入兼容 nos/storage 的存储实现。 */
@@ -29,28 +71,10 @@ export const setStoreStorage = (adapter) => {
 
 const db = () => storeAdapter || (storeAdapter = getStorage(STORAGE_ID));
 
-const recordPayload = (record) => {
-  const payload = {
-    appId: record.appId,
-    collection: record.collection,
-    id: record.id,
-    authorId: record.authorId,
-    publicKey: record.publicKey,
-    createdAt: record.createdAt,
-    updatedAt: record.updatedAt,
-    payload: record.payload,
-  };
-  // 只给 tombstone 加删除标记；普通记录的签名保持向后兼容。
-  if (record.deleted) payload.deleted = true;
-  return JSON.stringify(payload);
-};
+const encodeTime = (time) =>
+  String(Math.max(0, Math.min(MAX_TIME, MAX_TIME - time))).padStart(13, "0");
 
-const compareRecords = (a, b) => {
-  const timeA = Date.parse(a.updatedAt);
-  const timeB = Date.parse(b.updatedAt);
-  if (timeA !== timeB) return timeB - timeA;
-  return String(a.id) < String(b.id) ? 1 : String(a.id) > String(b.id) ? -1 : 0;
-};
+const decodeTime = (text) => MAX_TIME - Number(text);
 
 const cursorOf = (record) => ({
   updatedAt: record.updatedAt,
@@ -59,9 +83,10 @@ const cursorOf = (record) => ({
 
 const isAfterCursor = (record, cursor) => {
   if (!cursor) return true;
-  const time = Date.parse(record.updatedAt);
-  const cursorTime = Date.parse(cursor.updatedAt);
-  if (!Number.isFinite(time) || !Number.isFinite(cursorTime)) return true;
+  const time = recordTime(record);
+  const cursorTime = parseTime(cursor.updatedAt);
+  if (time === null) return false;
+  if (cursorTime === null) return true;
   if (time !== cursorTime) return time < cursorTime;
   return String(record.id) < String(cursor.id);
 };
@@ -71,6 +96,120 @@ const keyFor = (appId, collection, id) =>
 
 const cacheKeyFor = (appId, collection, authorId, id) =>
   `${CACHE_PREFIX}${appId}:${collection}:${authorId}:${id}`;
+
+const orderKeyFor = (appId, collection, record) => {
+  const time = recordTime(record);
+  if (time === null) return null;
+  const prefix = record.deleted ? DEL_PREFIX : ORDER_PREFIX;
+  return `${prefix}${appId}:${collection}:${encodeTime(time)}:${record.id}`;
+};
+
+const cacheOrderKeyFor = (appId, collection, record) => {
+  const time = recordTime(record);
+  if (time === null) return null;
+  const cachedAt = parseTime(record.cachedAt) ?? time;
+  const prefix = record.deleted ? CACHE_DEL_PREFIX : CACHE_ORDER_PREFIX;
+  return `${prefix}${appId}:${collection}:${encodeTime(time)}:${encodeTime(cachedAt)}:${record.authorId}:${record.id}`;
+};
+
+/**
+ * 解析顺序索引 key 中前缀之后的部分。
+ * 本地：{invTime}:{id}
+ * 缓存：{invTime}:{cachedAt}:{authorId}:{id}
+ */
+const parseOrderRest = (rest, cache) => {
+  if (rest[13] !== ":") return null;
+  const timeText = rest.slice(0, 13);
+  if (!/^\d{13}$/.test(timeText)) return null;
+  const time = decodeTime(timeText);
+  if (!cache) {
+    const id = rest.slice(14);
+    return id ? { time, id } : null;
+  }
+  if (rest[27] !== ":") return null;
+  const cachedText = rest.slice(14, 27);
+  if (!/^\d{13}$/.test(cachedText)) return null;
+  const tail = rest.slice(28);
+  const separator = tail.indexOf(":");
+  if (separator <= 0) return null;
+  return {
+    time,
+    cachedAt: decodeTime(cachedText),
+    authorId: tail.slice(0, separator),
+    id: tail.slice(separator + 1),
+  };
+};
+
+const compareOrderEntries = (a, b) => {
+  if (a.time !== b.time) return b.time - a.time;
+  const idA = String(a.id);
+  const idB = String(b.id);
+  if (idA !== idB) return idA < idB ? 1 : -1;
+  return String(a.authorId ?? "").localeCompare(String(b.authorId ?? ""));
+};
+
+const collectEntriesForPrefix = async ({
+  prefix,
+  deleted,
+  cache,
+  since,
+  cursor,
+  cursorTime,
+  entries,
+}) => {
+  // keys({ start }) 走键游标；前缀段是连续的，遇到第一个不匹配的键即可停。
+  for await (const key of db().keys({ start: prefix })) {
+    if (!key.startsWith(prefix)) break;
+    const parsed = parseOrderRest(key.slice(prefix.length), cache);
+    if (!parsed) continue;
+    if (Number.isFinite(since) && parsed.time <= since) continue;
+    if (cursorTime !== null) {
+      if (parsed.time > cursorTime) continue;
+      if (parsed.time === cursorTime && !(String(parsed.id) < String(cursor.id))) {
+        continue;
+      }
+    }
+    entries.push({ ...parsed, deleted });
+  }
+};
+
+const collectOrderEntries = async ({
+  appId,
+  collection,
+  includeDeleted = false,
+  since = 0,
+  cursor = null,
+  cache = false,
+}) => {
+  const livePrefix = `${cache ? CACHE_ORDER_PREFIX : ORDER_PREFIX}${appId}:${collection}:`;
+  const deletedPrefix = `${cache ? CACHE_DEL_PREFIX : DEL_PREFIX}${appId}:${collection}:`;
+  const cursorTime = cursor ? parseTime(cursor.updatedAt) : null;
+  const entries = [];
+
+  await collectEntriesForPrefix({
+    prefix: livePrefix,
+    deleted: false,
+    cache,
+    since,
+    cursor,
+    cursorTime,
+    entries,
+  });
+  if (includeDeleted) {
+    await collectEntriesForPrefix({
+      prefix: deletedPrefix,
+      deleted: true,
+      cache,
+      since,
+      cursor,
+      cursorTime,
+      entries,
+    });
+  }
+
+  entries.sort(compareOrderEntries);
+  return entries;
+};
 
 const normalizeAuthorIds = (from) => {
   const list = Array.isArray(from) ? from : from ? [from] : [];
@@ -93,9 +232,11 @@ const recordMatches = (
   if (!record || record.appId !== appId || record.collection !== collection) {
     return false;
   }
+  // 时间非法/远未来的记录无法参与排序与分页，直接视为无效。
+  if (!isValidRecordTime(record)) return false;
   if (!includeDeleted && record.deleted) return false;
   if (!isAfterCursor(record, cursor)) return false;
-  if (Number.isFinite(since) && Date.parse(record.updatedAt) <= since) {
+  if (Number.isFinite(since) && recordTime(record) <= since) {
     return false;
   }
   return true;
@@ -111,6 +252,47 @@ export async function verifyRecord(record) {
     return false;
   }
 }
+
+/** 旧数据没有顺序索引；首次访问时按记录重建一次。 */
+const ensureLocalOrder = async (appId, collection) => {
+  if (await db().getItem(LOCAL_READY(appId, collection))) return;
+  const prefix = `${KEY_PREFIX}${appId}:${collection}:`;
+  for await (const key of db().keys({ start: prefix })) {
+    if (!key.startsWith(prefix)) break;
+    const record = await db().getItem(key);
+    const orderKey = orderKeyFor(appId, collection, record);
+    if (orderKey) await db().setItem(orderKey, 1);
+  }
+  await db().setItem(LOCAL_READY(appId, collection), 1);
+};
+
+const ensureCacheOrder = async (appId, collection) => {
+  if (await db().getItem(CACHE_READY(appId, collection))) return;
+  const prefix = `${CACHE_PREFIX}${appId}:${collection}:`;
+  for await (const key of db().keys({ start: prefix })) {
+    if (!key.startsWith(prefix)) break;
+    const record = await db().getItem(key);
+    const orderKey = cacheOrderKeyFor(appId, collection, record);
+    if (orderKey) await db().setItem(orderKey, 1);
+  }
+  await db().setItem(CACHE_READY(appId, collection), 1);
+};
+
+/** 缓存被清空/删除后顺序索引可能残留，整体重建比逐条维护更省心。 */
+const resetCacheOrder = async (appId) => {
+  const stale = [];
+  for (const prefix of [
+    `${CACHE_ORDER_PREFIX}${appId}:`,
+    `${CACHE_DEL_PREFIX}${appId}:`,
+    `${CACHE_READY_PREFIX}${appId}:`,
+  ]) {
+    for await (const key of db().keys({ start: prefix })) {
+      if (!key.startsWith(prefix)) break;
+      stale.push(key);
+    }
+  }
+  for (const key of stale) await db().removeItem(key);
+};
 
 export class StoreCollection {
   #service;
@@ -156,7 +338,8 @@ export class StoreCollection {
     if (raw && raw.authorId !== identity.id) {
       throw new Error(`record id belongs to another author: ${id}`);
     }
-    const current = raw;
+    await ensureLocalOrder(this.#service.appId, this.#name);
+
     const now = new Date().toISOString();
     const record = {
       appId: this.#service.appId,
@@ -164,15 +347,22 @@ export class StoreCollection {
       id,
       authorId: identity.id,
       publicKey: identity.publicKey,
-      createdAt: current?.createdAt || now,
+      createdAt: raw?.createdAt || now,
       updatedAt: now,
+      version: versionOf(raw) + 1,
       payload,
     };
     record.signature = await identity.sign(recordPayload(record));
+
+    const oldOrderKey = raw ? orderKeyFor(this.#service.appId, this.#name, raw) : null;
+    if (oldOrderKey) await db().removeItem(oldOrderKey);
+
     await db().setItem(
       keyFor(this.#service.appId, this.#name, id),
       record,
     );
+    const orderKey = orderKeyFor(this.#service.appId, this.#name, record);
+    if (orderKey) await db().setItem(orderKey, 1);
     return record;
   }
 
@@ -187,18 +377,26 @@ export class StoreCollection {
       throw new Error(`record id belongs to another author: ${id}`);
     }
     if (current.deleted) return current;
+    await ensureLocalOrder(this.#service.appId, this.#name);
 
     const record = {
       ...current,
       updatedAt: new Date().toISOString(),
       payload: null,
       deleted: true,
+      version: versionOf(current) + 1,
     };
     record.signature = await identity.sign(recordPayload(record));
+
+    const oldOrderKey = orderKeyFor(this.#service.appId, this.#name, current);
+    if (oldOrderKey) await db().removeItem(oldOrderKey);
+
     await db().setItem(
       keyFor(this.#service.appId, this.#name, id),
       record,
     );
+    const orderKey = orderKeyFor(this.#service.appId, this.#name, record);
+    if (orderKey) await db().setItem(orderKey, 1);
     return record;
   }
 
@@ -208,25 +406,36 @@ export class StoreCollection {
     cursor = null,
     includeDeleted = false,
   } = {}) {
-    const prefix = `${KEY_PREFIX}${this.#service.appId}:${this.#name}:`;
+    const appId = this.#service.appId;
+    const collection = this.#name;
+    await ensureLocalOrder(appId, collection);
+
     const owner = this.#service.node.identity?.id;
+    const pageSize = normalizeLimit(limit);
+    const entries = await collectOrderEntries({
+      appId,
+      collection,
+      since,
+      cursor,
+      includeDeleted,
+    });
+
     const records = [];
-    for await (const key of db().keys()) {
-      if (!key.startsWith(prefix)) continue;
-      const record = await db().getItem(key);
+    for (const entry of entries) {
+      if (records.length >= pageSize) break;
+      const record = await db().getItem(keyFor(appId, collection, entry.id));
+      if (!record) continue;
+      if (owner && record.authorId !== owner) continue;
       if (!recordMatches(record, {
-        appId: this.#service.appId,
-        collection: this.#name,
+        appId,
+        collection,
         since,
         cursor,
         includeDeleted,
       })) continue;
-      if (owner && record.authorId !== owner) continue;
       records.push(record);
     }
-    return records
-      .sort(compareRecords)
-      .slice(0, normalizeLimit(limit));
+    return records;
   }
 }
 
@@ -247,6 +456,11 @@ export class StoreCache {
     return db().getItem(cacheKeyFor(this.appId, collection, authorId, id));
   }
 
+  /** 只读版本信息，供查询防回滚使用（不验签，读路径仍会完整校验）。 */
+  async _versionOf(authorId, collection, id) {
+    return this.#load(authorId, collection, id);
+  }
+
   async remember(records) {
     let updated = 0;
     let skipped = 0;
@@ -259,7 +473,8 @@ export class StoreCache {
         typeof record.authorId !== "string" ||
         !record.authorId ||
         typeof record.id !== "string" ||
-        !record.id
+        !record.id ||
+        !isValidRecordTime(record)
       ) {
         skipped++;
         continue;
@@ -271,17 +486,20 @@ export class StoreCache {
         record.id,
       );
       const existing = await db().getItem(key);
-      if (
-        existing &&
-        Date.parse(existing.updatedAt) >= Date.parse(record.updatedAt)
-      ) {
+      if (existing && compareFreshness(record, existing) <= 0) {
         skipped++;
         continue;
       }
-      await db().setItem(key, {
-        ...record,
-        cachedAt: new Date().toISOString(),
-      });
+      // 同一记录只保留一条顺序索引；先按旧时间删除，再写入新时间。
+      const oldOrderKey = existing
+        ? cacheOrderKeyFor(this.appId, record.collection, existing)
+        : null;
+      if (oldOrderKey) await db().removeItem(oldOrderKey);
+
+      const cached = { ...record, cachedAt: new Date().toISOString() };
+      await db().setItem(key, cached);
+      const orderKey = cacheOrderKeyFor(this.appId, record.collection, cached);
+      if (orderKey) await db().setItem(orderKey, 1);
       updated++;
     }
     return { updated, skipped };
@@ -343,44 +561,26 @@ export class StoreCache {
     const config = this.#shares.get(collection);
     if (!config) return [];
 
-    const pageSize = normalizeLimit(limit);
-    const records = [];
-    let nextCursor = cursor;
-    let pages = 0;
-
-    // 先过滤 TTL 再截断；否则过期记录会占满一页，让同步提前结束。
-    while (records.length < pageSize && pages++ < 1000) {
-      const page = await this.queryPage({
-        from: config.authorIds,
-        collection,
-        since,
-        limit: pageSize,
-        cursor: nextCursor,
-        includeDeleted,
-      });
-      if (page.records.length === 0) break;
-      for (const record of page.records) {
-        if (!isShareFresh(record, config.ttl)) continue;
-        records.push(record);
-        if (records.length >= pageSize) break;
-      }
-      if (!page.nextCursor) break;
-      if (
-        nextCursor &&
-        nextCursor.updatedAt === page.nextCursor.updatedAt &&
-        nextCursor.id === page.nextCursor.id
-      ) break;
-      nextCursor = page.nextCursor;
-    }
-    return records;
+    // TTL 过滤放在索引层完成，过期记录不会占满一页，也不需要循环重查。
+    const page = await this.queryPage({
+      from: config.authorIds,
+      collection,
+      since,
+      limit,
+      cursor,
+      includeDeleted,
+      freshAfter: config.ttl ? Date.now() - config.ttl : 0,
+    });
+    return page.records;
   }
 
   /**
    * 把多个作者的记录同步到本地缓存。
-   * 只写入 updatedAt 更新的记录；tombstone 也会被缓存。
+   * 只写入更新的记录；tombstone 也会被缓存。
    */
   async sync({
     from = [],
+    authors = null,
     collection,
     since = 0,
     limit = 50,
@@ -400,6 +600,7 @@ export class StoreCache {
     while (pages < maxPages) {
       const page = await this.#service.queryPage({
         from,
+        authors,
         collection,
         since,
         limit: pageSize,
@@ -430,40 +631,55 @@ export class StoreCache {
 
   async queryPage({
     from = [],
+    authors = null,
     collection,
     since = 0,
     limit = 20,
     cursor = null,
     includeDeleted = false,
+    freshAfter = 0,
   } = {}) {
     if (typeof collection !== "string" || !collection) {
       throw new TypeError("cache.queryPage requires a collection");
     }
-    const authorIds = normalizeAuthorIds(from);
+    const authorIds = normalizeAuthorIds(authors ?? from);
     const pageSize = normalizeLimit(limit);
-    const prefix = `${CACHE_PREFIX}${this.appId}:${collection}:`;
-    const records = [];
+    await ensureCacheOrder(this.appId, collection);
 
-    for await (const key of db().keys()) {
-      if (!key.startsWith(prefix)) continue;
-      const record = await db().getItem(key);
-      if (!record || !recordMatches(record, {
+    const entries = await collectOrderEntries({
+      appId: this.appId,
+      collection,
+      includeDeleted,
+      since,
+      cursor,
+      cache: true,
+    });
+
+    const records = [];
+    for (const entry of entries) {
+      if (records.length >= pageSize) break;
+      if (authorIds.size > 0 && !authorIds.has(entry.authorId)) continue;
+      if (freshAfter && entry.cachedAt < freshAfter) continue;
+
+      const record = await db().getItem(
+        cacheKeyFor(this.appId, collection, entry.authorId, entry.id),
+      );
+      if (!record) continue;
+      if (!recordMatches(record, {
         appId: this.appId,
         collection,
         since,
         cursor,
         includeDeleted,
       })) continue;
-      if (authorIds.size > 0 && !authorIds.has(record.authorId)) continue;
+      // 缓存写入不强制验签，但读取时必须验，坏记录永远到不了调用方。
       if (!(await verifyRecord(record))) continue;
       records.push(record);
     }
 
-    records.sort(compareRecords);
-    const page = records.slice(0, pageSize);
     return {
-      records: page,
-      nextCursor: page.length === pageSize ? cursorOf(page.at(-1)) : null,
+      records,
+      nextCursor: records.length === pageSize ? cursorOf(records.at(-1)) : null,
     };
   }
 
@@ -490,14 +706,15 @@ export class StoreCache {
       ? `${CACHE_PREFIX}${this.appId}:${collection}:`
       : `${CACHE_PREFIX}${this.appId}:`;
     let cleared = 0;
-    for await (const key of db().keys()) {
-      if (!key.startsWith(prefix)) continue;
+    for await (const key of db().keys({ start: prefix })) {
+      if (!key.startsWith(prefix)) break;
       const record = await db().getItem(key);
       if (!record) continue;
       if (authorIds.size > 0 && !authorIds.has(record.authorId)) continue;
       await db().removeItem(key);
       cleared++;
     }
+    if (cleared > 0) await resetCacheOrder(this.appId);
     return cleared;
   }
 }
@@ -545,11 +762,16 @@ export class ServiceStore {
   }
 
   /**
-   * 按稳定顺序分页拉取多个作者的记录。
+   * 按稳定顺序分页拉取记录。
+   *
+   * - from：要询问的 peer（缓存转发场景传转发者）
+   * - authors：可接受的作者集合，默认等于 from；返回记录必须由集合内作者签名
+   *
    * 返回 { records, nextCursor }；cursor 为 { updatedAt, id }。
    */
   async queryPage({
     from = [],
+    authors = null,
     collection,
     since = 0,
     limit = 20,
@@ -561,47 +783,35 @@ export class ServiceStore {
       throw new TypeError("queryPage requires a collection");
     }
     const peers = this.#normalizePeers(from);
-    const pageSize = normalizeLimit(limit);
-    if (peers.length === 0) return { records: [], nextCursor: null };
-
-    const results = await Promise.allSettled(
-      peers.map((peer) => this.#requestFrom(peer, {
-        type: "query",
-        collection,
-        since,
-        limit: pageSize,
-        cursor,
-        includeDeleted,
-      }, timeout)),
-    );
-
-    const recordsByKey = new Map();
-    for (const result of results) {
-      if (result.status !== "fulfilled" || !Array.isArray(result.value)) continue;
-      for (const record of result.value) {
-        if (!recordMatches(record, {
-          appId: this.#appId,
-          collection,
-          since,
-          cursor,
-          includeDeleted,
-        })) continue;
-        if (!(await verifyRecord(record))) continue;
-        const key = `${record.authorId}:${record.id}`;
-        const existing = recordsByKey.get(key);
-        // 同一记录可能同时来自多条 Relay；保留 updatedAt 最新的一份。
-        if (!existing || Date.parse(record.updatedAt) > Date.parse(existing.updatedAt)) {
-          recordsByKey.set(key, record);
-        }
-      }
+    const authorIds = authors == null
+      ? new Set(peers.map((peer) => peer.id))
+      : normalizeAuthorIds(authors);
+    if (peers.length === 0 || authorIds.size === 0) {
+      return { records: [], nextCursor: null };
     }
 
-    const records = [...recordsByKey.values()].sort(compareRecords);
-    const page = records.slice(0, pageSize);
-    return {
-      records: page,
-      nextCursor: page.length === pageSize ? cursorOf(page.at(-1)) : null,
-    };
+    let pageSize = normalizeLimit(limit);
+    for (;;) {
+      try {
+        return await this.#queryPageOnce({
+          peers,
+          authorIds,
+          collection,
+          since,
+          pageSize,
+          cursor,
+          includeDeleted,
+          timeout,
+        });
+      } catch (err) {
+        // 响应超出帧预算时，整页降低 limit 重试，保证分页边界不错位。
+        if (err?.code === "response-too-large" && pageSize > 1) {
+          pageSize = Math.max(1, Math.floor(pageSize / 2));
+          continue;
+        }
+        throw err;
+      }
+    }
   }
 
   /** 兼容旧调用的便捷版本，只返回当前页记录。 */
@@ -618,10 +828,11 @@ export class ServiceStore {
   ) {
     const author = typeof authorId === "string" ? authorId : authorId?.id;
     const peer = typeof authorId === "string" ? this.#node.peer(authorId) : authorId;
-    if (typeof collection !== "string" || typeof id !== "string" || !author) {
+    if (typeof collection !== "string" || typeof id !== "string" || !collection || !id || !author) {
       throw new TypeError("get requires an author, collection and id");
     }
-    const record = await this.#requestFrom(peer, { type: "get", collection, id }, timeout);
+    const result = await this.#requestFrom(peer, { type: "get", collection, id }, timeout);
+    const record = result?.record ?? null;
     if (!record || !(await verifyRecord(record))) return null;
     // 响应必须真的属于请求的作者/应用/集合/记录，不能接受任意自洽记录。
     if (
@@ -631,6 +842,9 @@ export class ServiceStore {
       record.authorId !== author
     ) return null;
     if (record.deleted && !includeDeleted) return null;
+    // 已知更高版本时拒绝回滚。
+    const known = await this.cache._versionOf(author, collection, id);
+    if (known && compareFreshness(known, record) > 0) return null;
     return record;
   }
 
@@ -640,6 +854,76 @@ export class ServiceStore {
       pending.reject(new Error("store service closed"));
     }
     this.#pending.clear();
+  }
+
+  async #queryPageOnce({
+    peers,
+    authorIds,
+    collection,
+    since,
+    pageSize,
+    cursor,
+    includeDeleted,
+    timeout,
+  }) {
+    const results = await Promise.allSettled(
+      peers.map((peer) => this.#requestFrom(peer, {
+        type: "query",
+        collection,
+        authors: [...authorIds],
+        since,
+        limit: pageSize,
+        cursor,
+        includeDeleted,
+      }, timeout)),
+    );
+
+    for (const result of results) {
+      if (result.status === "rejected" && result.reason?.code === "response-too-large") {
+        throw result.reason;
+      }
+    }
+
+    const recordsByKey = new Map();
+    for (const result of results) {
+      if (result.status !== "fulfilled") continue;
+      for (const record of result.value?.records || []) {
+        if (!recordMatches(record, {
+          appId: this.#appId,
+          collection,
+          since,
+          cursor,
+          includeDeleted,
+        })) continue;
+        // 关键约束：作者必须在请求的 authors 集合里，内容必须验签通过。
+        if (!authorIds.has(record.authorId)) continue;
+        if (!(await verifyRecord(record))) continue;
+        const key = `${record.authorId}:${record.id}`;
+        const existing = recordsByKey.get(key);
+        if (!existing || compareFreshness(record, existing) > 0) {
+          recordsByKey.set(key, record);
+        }
+      }
+    }
+
+    const candidates = [...recordsByKey.values()].sort(compareRecords);
+    const window = candidates.slice(0, pageSize);
+    const records = [];
+    for (const record of window) {
+      // 缓存里已有更高版本时不接受旧版本（防回滚）。
+      const known = await this.cache._versionOf(record.authorId, collection, record.id);
+      if (known && compareFreshness(known, record) > 0) continue;
+      records.push(record);
+    }
+
+    // 游标必须按"本页考察到的最后一条候选"推进：被防回滚丢弃的记录
+    // 不能让分页提前结束，否则后面的旧记录永远拿不到。
+    return {
+      records,
+      nextCursor: candidates.length >= pageSize && window.length > 0
+        ? cursorOf(window.at(-1))
+        : null,
+    };
   }
 
   #normalizePeers(from) {
@@ -659,17 +943,25 @@ export class ServiceStore {
     try {
       return await this.#requestOnce(peer, payload, timeout);
     } catch (error) {
+      // 响应过大换一条 Relay 也还是大，直接交给外层降 limit。
+      if (error?.code === "response-too-large") throw error;
       const candidates = (typeof this.#node.peers === "function"
         ? this.#node.peers(peer.id)
         : (this.#node.peers || []))
-      .filter((item) => item !== peer && item.state !== "closed");
+        .filter((item) => item !== peer && item.state !== "closed");
       if (candidates.length === 0) throw error;
       return this.#requestOnce(candidates[0], payload, timeout);
     }
   }
 
   #requestOnce(peer, payload, timeout = 3000) {
-    const requestId = `store_${Date.now().toString(36)}_${this.#requestSeq++}`;
+    const peerId = typeof peer === "string" ? peer : peer?.id;
+    if (!peerId) {
+      return Promise.reject(new TypeError("store request requires a peer"));
+    }
+    // requestId 带随机段：避免多标签页同毫秒同序号撞车，也降低被枚举的概率。
+    const nonce = Math.random().toString(36).slice(2, 10);
+    const requestId = `store_${Date.now().toString(36)}_${this.#requestSeq++}_${nonce}`;
     const request = {
       [PROTOCOL]: 1,
       appId: this.#appId,
@@ -683,6 +975,7 @@ export class ServiceStore {
         reject(new Error(`store request timeout: ${requestId}`));
       }, timeout);
       this.#pending.set(requestId, {
+        peerId,
         resolve: (value) => {
           clearTimeout(timer);
           resolve(value);
@@ -701,6 +994,27 @@ export class ServiceStore {
     });
   }
 
+  async #reply(to, payload) {
+    const peer = this.#node.peer(to);
+    const size = encoder.encode(JSON.stringify(payload)).byteLength;
+    if (size > MAX_STORE_RESPONSE_BYTES) {
+      await peer.sendJson({
+        [PROTOCOL]: 1,
+        appId: this.#appId,
+        type: "error",
+        requestId: payload.requestId,
+        code: "response-too-large",
+        message: `store response is ${size} bytes, over the ${MAX_STORE_RESPONSE_BYTES} byte budget`,
+      }).catch((err) => {
+        console.warn("[Store] send error response failed:", err);
+      });
+      return;
+    }
+    await peer.sendJson(payload).catch((err) => {
+      console.warn("[Store] send response failed:", err);
+    });
+  }
+
   async #handleMessage(message) {
     let data;
     try {
@@ -710,16 +1024,43 @@ export class ServiceStore {
     }
     if (!data || data[PROTOCOL] !== 1 || data.appId !== this.#appId) return;
 
-    if (data.type === "records" || data.type === "record") {
+    if (data.type === "records" || data.type === "record" || data.type === "error") {
       const pending = this.#pending.get(data.requestId);
       if (!pending) return;
+      // 只接受本次请求目标 peer 的响应；第三方无法抢先应答。
+      if (message.from !== pending.peerId) {
+        console.warn(
+          `[Store] ignored response from ${message.from}, expected ${pending.peerId}`,
+        );
+        return;
+      }
       this.#pending.delete(data.requestId);
-      pending.resolve(data.type === "records" ? data.records : data.record);
+      if (data.type === "error") {
+        const error = new Error(data.message || "store request failed");
+        if (data.code) error.code = data.code;
+        pending.reject(error);
+        return;
+      }
+      pending.resolve(data.type === "records"
+        ? { records: data.records, nextCursor: data.nextCursor }
+        : { record: data.record });
       return;
     }
 
+    if (!message.from) return;
     if (typeof data.collection !== "string" || !data.collection) return;
     const collection = this.collection(data.collection);
+    const requestedAuthors = Array.isArray(data.authors) && data.authors.length > 0
+      ? new Set(data.authors.filter((id) => typeof id === "string" && id))
+      : null;
+    const matches = (record) => recordMatches(record, {
+      appId: this.#appId,
+      collection: data.collection,
+      since: data.since,
+      cursor: data.cursor,
+      includeDeleted: data.includeDeleted,
+    }) && (!requestedAuthors || requestedAuthors.has(record.authorId));
+
     if (data.type === "query") {
       const limit = normalizeLimit(data.limit);
       const local = await collection.listLocal({
@@ -736,35 +1077,26 @@ export class ServiceStore {
         includeDeleted: data.includeDeleted,
       });
 
-      const records = mergeSharedRecords({
-        local,
-        shared,
-        limit,
-        matches: (record) => recordMatches(record, {
-          appId: this.#appId,
-          collection: data.collection,
-          since: data.since,
-          cursor: data.cursor,
-          includeDeleted: data.includeDeleted,
-        }),
-      });
-
-      await this.#node.peer(message.from).sendJson({
+      const records = mergeSharedRecords({ local, shared, limit, matches });
+      await this.#reply(message.from, {
         [PROTOCOL]: 1,
         appId: this.#appId,
         type: "records",
         requestId: data.requestId,
         records,
-      }).catch(() => {});
-    } else if (data.type === "get") {
+      });
+      return;
+    }
+
+    if (data.type === "get") {
       const record = await collection.getLocal(data.id);
-      await this.#node.peer(message.from).sendJson({
+      await this.#reply(message.from, {
         [PROTOCOL]: 1,
         appId: this.#appId,
         type: "record",
         requestId: data.requestId,
         record,
-      }).catch(() => {});
+      });
     }
   }
 }

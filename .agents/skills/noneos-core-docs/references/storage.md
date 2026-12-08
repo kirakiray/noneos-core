@@ -113,6 +113,15 @@ for await (const key of storage.keys()) {
 
 > 只需要键名时用 `keys()`，它走键游标不读取值，比 `entries()` 快得多。
 
+传 `start` 可从指定键开始按字典序扫描；索引键有序时，在 `!key.startsWith(prefix)` 处 break 即可只扫一个前缀段：
+
+```javascript
+for await (const key of storage.keys({ start: "order:app-a:" })) {
+  if (!key.startsWith("order:app-a:")) break;
+  console.log(key);
+}
+```
+
 ### close()
 
 关闭数据库连接与广播通道。关闭后实例**仍可继续使用**，下次操作会自动重新连接。

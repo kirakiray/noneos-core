@@ -30,6 +30,8 @@
 | `user.js` | `PeerUser`：本地用户聚合根（identity + store + cache + 多连接） |
 | `runtime.js` | `PeerRuntime`：高级多连接运行时（多 Relay + 共享服务） |
 | `store.js` | `ServiceStore` / `PeerService`：存量数据记录、签名、拉取（Store MVP） |
+| `store-record.js` | Store 记录公共工具：签名载荷、版本/时间比较、时钟偏差校验 |
+| `store-share.js` | 缓存转发合并（版本优先去重、TTL 新鲜度） |
 | `auth.js` | 连接认证：签名服务端 challenge，`ready` 后才建立 mux |
 | `e2ee.js` | ECDH + AES-GCM payload 加密 |
 | `public-keys.js` | 已认证连接上的公钥查询 |
@@ -320,28 +322,34 @@ await blogB.store.cache.share({
 });
 ```
 
-- `services.open(appId)` 返回 `PeerService`，不会自动声明；提供者调用 `serve()`
+- `services.open(appId)` 返回 `PeerService`，不会自动声明；提供者调用 `serve()`。多次 `serve()` 会累积声明（Relay 端是整体替换，客户端每次发送全集）
 - `store.collection(name).put(payload, { id })` 写入本地并自动签名
 - `store.query({ from, collection, limit, since })` 从多个作者拉取、验签、合并
-- `store.queryPage({ from, collection, limit, cursor, includeDeleted })` 稳定分页，返回 `{ records, nextCursor }`
+- `store.queryPage({ from, authors, collection, limit, cursor, includeDeleted })` 稳定分页，返回 `{ records, nextCursor }`
+  - `from` 是"向谁要"（peer），`authors` 是"只接受谁签名的记录"（默认等于 `from`）
+  - 转发/离线场景：`from: [缓存节点 B], authors: [原作者 A]`
+  - 返回记录必须验签通过且 `authorId ∈ authors`；响应只接受本次请求目标 peer，第三方无法抢先应答
 - `store.collection(name).delete(id)` 写入带签名的 tombstone
-- 同步/缓存合并时比较 `updatedAt`：远端更新则覆盖本地，旧数据保持
+- 每条记录带单调 `version`（put/delete 递增）；同步/缓存合并时版本优先、其次 `updatedAt`，读者缓存过更高版本后拒绝回滚
+- `updatedAt` 非法或超前本地时钟 24h 以上的记录会被丢弃，避免排序与分页被污染
+- 单条响应超过 512KB（`MAX_STORE_RESPONSE_BYTES`）时返回 `error/response-too-large`，`queryPage` 会自动整页降低 `limit` 重试；不会静默截断分页
 - `store.cache.sync()` 拉取并缓存记录/tombstone
-- `cache.queryPage()` / `cache.get()` 只读缓存，可离线使用
+- `cache.queryPage()` / `cache.get()` 只读缓存，可离线使用；读取时重新验签
 - `cache.clear()` 清理读者副本
 - `cache.share({ from, collection, ttl })` 允许其他用户通过本机读取这些作者的缓存
 - 转发记录仍保留原作者签名，接收方仍按 `authorId` 验签
 - 远端查询仍用 `queryPage()` / `get()`，与缓存互不隐式混用
 - `store.get(authorId, collection, id, { includeDeleted })` 读取单条记录
-- 记录带 `appId / collection / id / authorId / publicKey / createdAt / updatedAt / payload / signature`
+- 记录带 `appId / collection / id / authorId / publicKey / createdAt / updatedAt / version / payload / signature`
 - 写记录需要带私钥的身份；SharedWorker 默认的公开身份不能写
-- 不做 `version` / CAS；同一记录的多端并发编辑不在当前模型内
+- 不做 CAS；同一记录的多端并发编辑仍是后写覆盖（`version` 只用于单调递增和防回滚）
 
 MVP 限制：
 
 - 首次同步/拉取时作者必须在线；缓存后可离线读取，暂不支持固定存储/多副本
 - 暂不包含实时订阅、跨作者索引和删除恢复
 - 只做存量读取，不负责实时消息
+- 单条记录自身超过 512KB 响应预算时无法传输（会得到 `response-too-large`），大文件应拆记录或走 fs/HTTP
 
 ## Hub（低层）
 

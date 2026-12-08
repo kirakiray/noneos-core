@@ -25,8 +25,12 @@ export class PeerDirectory {
   async serve(appIds) {
     const list = (Array.isArray(appIds) ? appIds : [appIds]).filter(Boolean);
     if (list.length === 0) throw new TypeError("serve requires at least one appId");
-    await this.#node.registerServices(list);
-    for (const appId of list) this.#serving.add(appId);
+    // Relay 的 service-register 是整体替换：必须每次发送累积后的全集，
+    // 否则第二次 serve() 会把前一个 appId 从在线声明里顶掉。
+    const next = new Set(this.#serving);
+    for (const appId of list) next.add(appId);
+    await this.#node.registerServices([...next]);
+    this.#serving = next;
     return this;
   }
 

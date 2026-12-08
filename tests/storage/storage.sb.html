@@ -49,6 +49,43 @@
       </template>
     </sb-test>
 
+    <sb-test name="keys - start 参数按字典序从指定键开始">
+      <template>
+        <script>
+          import { getStorage, deleteStorage } from "/nos/storage/main.js";
+          {
+            const id = "test-keys-start-" + Date.now();
+            const storage = getStorage(id);
+
+            await storage.setItem("order:app-a:1", 1);
+            await storage.setItem("order:app-a:2", 2);
+            await storage.setItem("order:app-b:1", 1);
+            await storage.setItem("record:app-a:1", 1);
+
+            const scoped = [];
+            for await (const key of storage.keys({ start: "order:app-a:" })) {
+              if (!key.startsWith("order:app-a:")) break;
+              scoped.push(key);
+            }
+
+            const all = [];
+            for await (const key of storage.keys()) all.push(key);
+
+            await deleteStorage(id);
+
+            return {
+              assert:
+                scoped.length === 2 &&
+                scoped[0] === "order:app-a:1" &&
+                scoped[1] === "order:app-a:2" &&
+                all.length === 4,
+              content: { scoped, all },
+            };
+          }
+        </script>
+      </template>
+    </sb-test>
+
     <sb-test name="Proxy 语法 - 属性读写与删除">
       <template>
         <script>

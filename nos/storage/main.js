@@ -529,12 +529,15 @@ export class NosStorage {
   }
 
   /**
-   * 遍历所有键名
+   * 遍历键名
    *
    * 直接走键游标，不读取也不还原值，遍历大量句柄时明显更快。
+   * 传 `start` 时从该键（含）开始按字典序遍历，可用于前缀范围扫描：
+   * 调用方在 `!key.startsWith(prefix)` 时 break 即可只扫一个前缀段。
+   * @param {{ start?: string }} [options]
    * @yields {string}
    */
-  async *keys() {
+  async *keys({ start } = {}) {
     let lastKey;
     let hasMore = true;
 
@@ -542,10 +545,15 @@ export class NosStorage {
       const batch = await this._withStore(
         "readonly",
         (store, resolve, reject) => {
-          const req =
-            lastKey !== undefined
-              ? store.openKeyCursor(IDBKeyRange.lowerBound(lastKey, true))
-              : store.openKeyCursor();
+          let range;
+          if (lastKey !== undefined) {
+            range = IDBKeyRange.lowerBound(lastKey, true);
+          } else if (start !== undefined) {
+            range = IDBKeyRange.lowerBound(start);
+          }
+          const req = range
+            ? store.openKeyCursor(range)
+            : store.openKeyCursor();
           const items = [];
 
           req.onsuccess = () => {
