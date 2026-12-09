@@ -127,7 +127,8 @@ B createAnswer → WS → Relay → A
 ICE candidate 同理
 ```
 
-WebRTC 自己用 DTLS 生成数据加密密钥，不需要应用层交换 RTC key。
+WebRTC 自己用 DTLS 生成数据加密密钥；NoneOS 在链路层还有一层 SecureLink
+（临时 ECDH + 整帧 AES-GCM），两层叠加，RTC / Relay 切换时复用同一会话密钥。
 
 ## 05 · 一个用户连两个 Relay 会怎样
 

@@ -15,10 +15,10 @@
 import { PeerSession } from "../session.js";
 import { toBytes } from "../bytes.js";
 import { RtcProxyLink } from "./rtc-proxy-link.js";
-import { createCodec } from "../e2ee.js";
 import { lookupService, registerServices } from "../services.js";
 import { PeerCard } from "../card.js";
 import { normalizeAccount } from "../accounts.js";
+import { SecureLink } from "../links/secure-link.js";
 
 const APP = 0;
 const CONTROL = 1;
@@ -32,12 +32,12 @@ export class PeerHub {
   #leaderPort = null;
   #rtcLinks = new Map();
   #rtcRequested = new Set();
+  #secureLinks = new Map();
+  #resolvePublicKey = null;
   #portMeta = new Map();
   #identity = null;
   #account;
   #transport = null;
-  #resolvePublicKey = null;
-  #codecs = new Map();
   #unbindLink;
   #unbindTransportClose;
   #closed = false;
@@ -143,8 +143,7 @@ export class PeerHub {
   async send(peerId, data, { reliable = true } = {}) {
     if (this.#closed) throw new Error("PeerHub is closed");
     const session = this.#ensureSession(peerId);
-    const payload = await this.#encode(peerId, this.#wrapApp(data));
-    return session.send(payload, { reliable });
+    return session.send(this.#wrapApp(data), { reliable });
   }
 
   notifyTransportClose(reason = "transport closed") {
@@ -153,6 +152,7 @@ export class PeerHub {
       session.close(reason);
     }
     this.#sessions.clear();
+    this.#secureLinks.clear();
     for (const port of this.#ports) {
       try {
         port.postMessage({ type: "hub-close", reason });
@@ -174,6 +174,8 @@ export class PeerHub {
     this.#sessions.clear();
     for (const proxy of this.#rtcLinks.values()) proxy.close();
     this.#rtcLinks.clear();
+    for (const secure of this.#secureLinks.values()) secure.close?.();
+    this.#secureLinks.clear();
     for (const port of this.#ports) port.close?.();
     this.#ports.clear();
     this.#portMeta.clear();
@@ -185,8 +187,13 @@ export class PeerHub {
     let session = this.#sessions.get(peerId);
     if (session) return session;
 
+    // 有长期身份 + 公钥查询能力时启用链路层握手与整帧加密；
+    // 缺一不可，否则保留裸链路（仅用于底层测试/嵌入）。
+    const secureLink = this.#createSecureLink(peerId, link);
+    if (secureLink !== link) this.#secureLinks.set(peerId, secureLink);
+
     session = new PeerSession({
-      link,
+      link: secureLink,
       ...this.#sessionOptions,
     });
     session.onMessage((payload, meta) => {
@@ -200,6 +207,17 @@ export class PeerHub {
       console.warn("[PeerHub] send card failed:", err);
     });
     return session;
+  }
+
+  #createSecureLink(peerId, link) {
+    if (!this.#identity || typeof this.#identity.sign !== "function") return link;
+    if (typeof this.#resolvePublicKey !== "function") return link;
+    return new SecureLink({
+      link,
+      identity: this.#identity,
+      remoteId: peerId,
+      resolvePublicKey: this.#resolvePublicKey,
+    });
   }
 
   #wrapApp(data) {
@@ -216,7 +234,7 @@ export class PeerHub {
     const payload = new Uint8Array(json.byteLength + 1);
     payload[0] = type;
     payload.set(json, 1);
-    return session.send(await this.#encode(peerId, payload));
+    return session.send(payload);
   }
 
   async #sendControl(peerId, signal) {
@@ -232,34 +250,6 @@ export class PeerHub {
     }
     identity.card = card;
     return this.#sendFramed(peerId, CARD, card.toJSON());
-  }
-
-  async #getCodec(peerId) {
-    if (!this.#identity || typeof this.#resolvePublicKey !== "function") return null;
-    let codec = this.#codecs.get(peerId);
-    if (!codec) {
-      codec = Promise.resolve(this.#resolvePublicKey(peerId))
-        .then((publicKey) => {
-          if (!publicKey) throw new Error(`public key not found: ${peerId}`);
-          return createCodec({ localIdentity: this.#identity, remotePublicKey: publicKey });
-        })
-        .catch((err) => {
-          this.#codecs.delete(peerId);
-          throw err;
-        });
-      this.#codecs.set(peerId, codec);
-    }
-    return codec;
-  }
-
-  async #encode(peerId, payload) {
-    const codec = await this.#getCodec(peerId);
-    return codec ? codec.encode(payload) : payload;
-  }
-
-  async #decode(peerId, payload) {
-    const codec = await this.#getCodec(peerId);
-    return codec ? codec.decode(payload) : payload;
   }
 
   #setLeader(port) {
@@ -290,7 +280,9 @@ export class PeerHub {
       },
     });
     this.#rtcLinks.set(peerId, proxy);
-    session.replaceLink(proxy);
+    const secure = this.#secureLinks.get(peerId);
+    if (secure) secure.replaceLink(proxy);
+    else session.replaceLink(proxy);
     this.#leaderPort.postMessage({ type: "rtc-enabled", peerId });
   }
 
@@ -301,18 +293,17 @@ export class PeerHub {
     if (!proxy) return;
     this.#rtcLinks.delete(peerId);
     const session = this.#sessions.get(peerId);
-    if (session) session.replaceLink(this.#mux.link(peerId));
+    if (session) {
+      const secure = this.#secureLinks.get(peerId);
+      if (secure) secure.replaceLink(this.#mux.link(peerId));
+      else session.replaceLink(this.#mux.link(peerId));
+    }
     this.#leaderPort?.postMessage({ type: "rtc-close", peerId });
   }
 
   async #handleSessionMessage(peerId, payload, meta) {
-    let decoded;
-    try {
-      decoded = await this.#decode(peerId, payload);
-    } catch (err) {
-      console.warn("[PeerHub] decrypt failed:", err);
-      return;
-    }
+    // SecureLink 已经在链路层完成整帧解密与认证，这里拿到的是明文帧。
+    const decoded = payload;
     if (decoded[0] === CONTROL) {
       if (!this.#leaderPort) return;
       try {

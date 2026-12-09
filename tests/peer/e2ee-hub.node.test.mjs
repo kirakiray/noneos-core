@@ -84,10 +84,13 @@ test("PeerHub encrypts app payloads end-to-end when identities are configured", 
   assert.equal(received.length, 1);
   assert.equal(dec(received[0].payload), "top-secret");
 
-  // 线路上不应出现明文
-  const wire = ta.sent[0];
-  assert.equal(dec(wire).includes("top-secret"), false);
-  assert.ok(wire.byteLength > "top-secret".length);
+  // 线路上任何一帧都不应出现明文（第一帧是握手 hello，之后才是密文）。
+  for (const wire of ta.sent) {
+    assert.equal(dec(wire).includes("top-secret"), false);
+  }
+  const sealed = ta.sent.filter((frame) => frame[0] === 1);
+  assert.equal(sealed.length > 0, true);
+  assert.ok(sealed[0].byteLength > "top-secret".length);
 
   hubA.close();
   hubB.close();

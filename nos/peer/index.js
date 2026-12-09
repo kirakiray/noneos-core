@@ -5,6 +5,7 @@ export { FrameFlags, FrameType, decodeFrame, encodeFrame } from "./framing.js";
 export { ReorderBuffer } from "./reorder-buffer.js";
 export { Outbox } from "./outbox.js";
 export { createFakeLinkPair, FakeLink } from "./links/fake-link.js";
+export { SecureLink } from "./links/secure-link.js";
 export { RelayMux, decodeMuxFrame, encodeMuxFrame } from "./relay/mux.js";
 export { WebSocketTransport } from "./relay/websocket-transport.js";
 export { PeerHub } from "./hub/hub.js";

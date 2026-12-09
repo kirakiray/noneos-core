@@ -106,7 +106,7 @@ Older granular Store demos remain in `showcase/cases/` as references, but are no
 - `PeerSession` — transport-agnostic reliability: sequence numbers, cumulative ACK, retransmit, reorder buffer and dedup
 - `RelayMux` — many peers over one WebSocket; SharedWorker owns the socket and broadcasts to tabs
 - Optional WebRTC — leader tab owns `RTCPeerConnection`; SharedWorker proxies frames and falls back to the relay
-- ECDSA P-256 identity (`userId = sha256(publicKey)`), challenge-response auth, E2EE and appId service discovery
+- ECDSA P-256 identity (`userId = sha256(publicKey)`), challenge-response auth, link-layer handshake + whole-frame encryption (ephemeral ECDH + HKDF, self-certifying keys + TOFU pin) and appId service discovery
 
 ### Relay Server (`server/relay/`)
 - WebSocket binary relay: routes mux frames by `from` / `to`, verifies `from` against the connection userId

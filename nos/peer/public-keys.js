@@ -6,6 +6,8 @@
  *   server -> { type:"pubkey", requestId, userId, publicKey }
  *           | { type:"pubkey-error", requestId, userId, message }
  */
+import { getHash } from "../util/hash/get-hash.js";
+
 let requestSeq = 0;
 
 export const lookupPublicKey = ({ transport, userId, timeout = 5000 } = {}) => {
@@ -30,7 +32,7 @@ export const lookupPublicKey = ({ transport, userId, timeout = 5000 } = {}) => {
     };
 
     const timer = setTimeout(() => finish(new Error("public key lookup timeout")), timeout);
-    const unbind = bindText((data) => {
+    const unbind = bindText(async (data) => {
       if (typeof data !== "string") return;
       let message;
       try {
@@ -40,6 +42,16 @@ export const lookupPublicKey = ({ transport, userId, timeout = 5000 } = {}) => {
       }
       if (message.requestId !== requestId) return;
       if (message.type === "pubkey" && message.publicKey) {
+        // userId 是公钥哈希，公钥必须自证；中继无法在不知道碰撞的情况下替换。
+        try {
+          if ((await getHash(message.publicKey)) !== userId) {
+            finish(new Error("public key does not match userId"));
+            return;
+          }
+        } catch (err) {
+          finish(err);
+          return;
+        }
         finish(null, message.publicKey);
       } else if (message.type === "pubkey-error") {
         finish(new Error(message.message || "public key not found"));

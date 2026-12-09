@@ -1,8 +1,9 @@
 /**
- * Peer E2EE（Stage 5）
+ * 应用层 E2EE 工具（Stage 5）
  *
- * 直接用身份 ECDSA P-256 密钥做 ECDH 派生共享密钥，再用 AES-256-GCM
- * 加密 PeerSession payload。密文格式：[iv(12B)][ciphertext+tag]。
+ * 链路层加密已经由 links/secure-link.js 承担（握手 + 整帧 AEAD）；
+ * 这里保留直接基于长期身份密钥的 ECDH + AES-256-GCM codec，
+ * 供应用层对 payload 做额外加密时使用。密文格式：[iv(12B)][ciphertext+tag]。
  *
  * 注意：ECDSA 私钥/公钥在 WebCrypto 中可复用为 ECDH（同曲线），
  * 两端必须使用同一个远程公钥；userId 由公钥哈希确定，因此无需额外信任链。

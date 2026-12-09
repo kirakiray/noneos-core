@@ -229,21 +229,25 @@ npm run test:relay
 - 公钥查询 / 服务发现使用文本控制帧。
 - 离线信箱默认内存，`--mailbox` 使用 JSON 文件持久化。
 
-## E2EE
+## 链路加密（SecureLink）
 
-```js
-import { createCodec } from "/nos/peer/e2ee.js";
-const codec = await createCodec({ localIdentity, remotePublicKey });
-const ciphertext = await codec.encode(bytes);
-const plaintext = await codec.decode(ciphertext);
-```
+Hub 同时配置了身份和 `resolvePublicKey` 时，会为每个远端 peer 包一层 `SecureLink`：
 
-Hub 配置了身份和 `resolvePublicKey` 时会自动加密 app/控制 payload；公钥通过服务端 `lookup` 查询。
+- 握手：双方各生成一次性 ECDH P-256 临时密钥 + 16B nonce，hello 用身份私钥签名
+- 密钥：`HKDF(ECDH(临时密钥), salt=双方 nonce, info=双方临时公钥)`
+- 数据：整个 `PeerSession` 帧（含 seq/ack 头）做 AES-GCM
+- 公钥：`lookup` 结果校验 `userId == sha256(publicKey)`，SharedWorker 再做 TOFU pin（`nos-peer-pins`）
+- 中继只能看到 mux `from/to` 与密文；改头、伪造 ACK、跨会话重放都会失败
+
+`e2ee.js` 仍提供应用层 `createCodec`，但 Hub 不再使用它；需要应用层额外加密时再手动调用。
+
+**剩余边界**：服务发现由中继应答，恶意中继可以替换返回的 userId；拿到 userId 后的链路是自证的，但“这个 userId 是不是你要找的人”需要应用层/带外确认。中继仍可拒绝服务、延迟、选择性转发，也能看到通信元数据；单中继无法根治审查。链路是会话绑定的——中继信箱里上一会话的密文帧在新会话无法解密，离线实时消息暂不保证，离线数据请用 Store + cache。
 
 ## 限制
 
 - 真实 RTC/SharedWorker 需要浏览器环境；Node 测试使用 FakeLink/fake RTCPeerConnection。
 - 没有 TURN；RTC 失败回退 WS。
+- 中继可见通信元数据，也可拒绝服务；匿名/抗审查不在当前模型内。
 - 没有应用层 profile（用户名/头像）；组件层只显示 userId。
 
 ## Store 测试注入与限制

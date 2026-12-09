@@ -106,7 +106,7 @@ API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.
 - `PeerSession` — 与传输无关的可靠性：序号、累计 ACK、重传、乱序缓冲与去重
 - `RelayMux` — 一条 WebSocket 复用多个 peer；SharedWorker 持有连接并广播到标签页
 - 可选 WebRTC — leader 标签页持有 `RTCPeerConnection`；SharedWorker 代理帧，失败自动回退中继
-- ECDSA P-256 身份（`userId = sha256(publicKey)`）、挑战应答认证、E2EE 与 appId 服务发现
+- ECDSA P-256 身份（`userId = sha256(publicKey)`）、挑战应答认证、链路层握手 + 整帧加密（临时 ECDH + HKDF、公钥自证 + TOFU pin）与 appId 服务发现
 
 ### 中继服务器(`server/relay/`)
 - WebSocket 二进制中继:按 mux 帧 `from` / `to` 路由,并校验 `from` 与连接 userId 一致

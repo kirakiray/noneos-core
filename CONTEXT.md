@@ -17,7 +17,7 @@
 
 | 目录 | 角色 |
 |------|------|
-| `nos/` | 核心能力层（fs/storage/crypto/util/peer，根证书 `root-cert.json`；`peer` 为 5.0 PeerSession + Link + Hub + RTC + E2EE） |
+| `nos/` | 核心能力层（fs/storage/crypto/util/peer，根证书 `root-cert.json`；`peer` 为 5.0 PeerSession + Link（含 SecureLink 握手/整帧加密）+ Hub + RTC） |
 | `nos-lib/` | nos 官方在线库（CDN 分发，不进 `nos.tgz` 签名包）：`<nos-version>`、`<n-icon>`、`<locale-text>`、i18n 运行时 `getLocaleText` 与安装/升级引导 `_install/`；任何基于 noneos-core 的系统都可通过 `/nos-lib/` 直接使用 |
 | `sw/` | Service Worker 源码（`sw/src/`，构建产物 `sw/dist.js`、`sw/dist.min.js`） |
 | `server/relay/` | 5.0 Rust 中继服务（WS 多路复用、认证、公钥/服务查询、可选持久化信箱；详见 `server/relay/CONTEXT.md`） |
@@ -116,7 +116,7 @@
 
 > **5.0 用户互联已完成重写**：`nos/user`、`nos/publish`、`server/handshake`、`server/client` 及旧用例已移除；新实现为 `PeerUser + PeerNode + Peer + PeerIdentity + PeerSession + Link`：FakeLink → WS Relay → RTC → SharedWorker 多标签，配合 Rust 中继、ECDSA 身份、E2EE、服务发现与离线信箱。
 
-- `nos/peer/`（PeerUser + PeerRuntime + PeerNode + Peer + PeerIdentity + PeerCard + PeerProfile Store + Relay reconnect + PeerCredential + PeerSession + Store + Link + RelayMux + Hub + RTC + E2EE，见 [nos/peer/README.md](nos/peer/README.md)）
+- `nos/peer/`（PeerUser + PeerRuntime + PeerNode + Peer + PeerIdentity + PeerCard + PeerProfile Store + Relay reconnect + PeerCredential + PeerSession + Store + Link（SecureLink）+ RelayMux + Hub + RTC，见 [nos/peer/README.md](nos/peer/README.md)）
   - `store.js` 提供签名记录、`queryPage` cursor 分页（`from` 询问对象 / `authors` 作者白名单）、`delete` tombstone、`includeDeleted` 同步、`store.cache` 离线缓存和 `cache.share` 缓存转发；记录带单调 `version` 防回滚，单条响应超 512KB 返回 `response-too-large` 并由客户端降 `limit` 重试
 
 ### 暂无 CONTEXT.md 的模块

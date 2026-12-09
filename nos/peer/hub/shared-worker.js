@@ -12,6 +12,10 @@ import { lookupPublicKey } from "../public-keys.js";
 import { ensureIdentity } from "../identity-store.js";
 import { normalizeAccount } from "../accounts.js";
 import { PeerCard } from "../card.js";
+import { getStorage } from "../../storage/main.js";
+
+// TOFU pin：首次看到的公钥锁定，之后中继再返回不同公钥直接拒绝。
+const publicKeyPins = getStorage("nos-peer-pins");
 
 let hub = null;
 let hubPromise = null;
@@ -79,12 +83,21 @@ const ensureHub = ({ url, identity, account }) => {
     identityPublicKey = identityObject.publicKey;
     await authenticateTransport({ transport, identity: identityObject });
     const mux = new RelayMux({ transport, localId });
+    const resolvePublicKey = async (peerId) => {
+      const publicKey = await lookupPublicKey({ transport, userId: peerId });
+      const pinned = await publicKeyPins.getItem(peerId);
+      if (pinned && pinned !== publicKey) {
+        throw new Error(`public key for ${peerId} changed`);
+      }
+      if (!pinned) await publicKeyPins.setItem(peerId, publicKey);
+      return publicKey;
+    };
     hub = new PeerHub({
       mux,
       transport,
       identity: identityObject,
       account: localAccount,
-      resolvePublicKey: (peerId) => lookupPublicKey({ transport, userId: peerId }),
+      resolvePublicKey,
     });
     return hub;
   })().catch((err) => {
