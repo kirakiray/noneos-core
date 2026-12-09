@@ -7,6 +7,7 @@
  * - onFrame / onClose
  */
 export class FakeLink {
+  /** @type {FakeLink|null} */
   #peer = null;
   #frameHandler = null;
   #closeHandler = null;
@@ -22,6 +23,7 @@ export class FakeLink {
     return this.#state;
   }
 
+  /** @param {FakeLink} peer */
   attachPeer(peer) {
     this.#peer = peer;
   }
@@ -52,11 +54,11 @@ export class FakeLink {
     }
 
     const copy = frame.slice();
-    this.#peer.#receive(copy);
+    this.#peer._receive(copy);
 
     if (this.duplicateNext > 0) {
       this.duplicateNext -= 1;
-      this.#peer.#receive(copy.slice());
+      this.#peer._receive(copy.slice());
     }
   }
 
@@ -68,7 +70,8 @@ export class FakeLink {
     this.#peer?.close();
   }
 
-  #receive(frame) {
+  /** 由对端 FakeLink 投递一帧（测试内部方法，等价于 Peer._receive）。 */
+  _receive(frame) {
     if (this.#state !== "open") return;
     this.#frameHandler?.(frame);
   }
