@@ -55,7 +55,7 @@ await identity.updateCard({
 console.log(identity.card.toJSON());
 ```
 
-- 默认账号首次创建时卡片名形如 `探索者 88DB`（userId 前 4 位）；旧的“未命名用户”会在加载时迁移
+- 默认账号首次创建时卡片名形如 `探索者 88DB`（userId 前 4 位）
 - `identity.card`：`PeerCard`，序列化后包含 `userId` / `publicKey` / `name` / `bio` / `avatar` / `updatedAt` / `signature`；`userId` 必须等于 `SHA-256(publicKey)`
 - `identity.card.toJSON()`：自包含卡片对象，可直接 `PeerCard.verify(card)` 或 `identity.card.verify()`；验证签名以及 `userId === SHA-256(publicKey)`；`await PeerCard.userId(card)` 用于重新推导 userId
 - `PEER_PROFILE_APP_ID` / `PEER_PROFILE_COLLECTION`：标准 Profile Store，用现有 `store.put/get/cache` 持久化并读取 `PeerCard`
@@ -238,8 +238,6 @@ Hub 同时配置了身份和 `resolvePublicKey` 时，会为每个远端 peer �
 - 数据：整个 `PeerSession` 帧（含 seq/ack 头）做 AES-GCM
 - 公钥：`lookup` 结果校验 `userId == sha256(publicKey)`，SharedWorker 再做 TOFU pin（`nos-peer-pins`）
 - 中继只能看到 mux `from/to` 与密文；改头、伪造 ACK、跨会话重放都会失败
-
-`e2ee.js` 仍提供应用层 `createCodec`，但 Hub 不再使用它；需要应用层额外加密时再手动调用。
 
 **剩余边界**：服务发现由中继应答，恶意中继可以替换返回的 userId；拿到 userId 后的链路是自证的，但“这个 userId 是不是你要找的人”需要应用层/带外确认。中继仍可拒绝服务、延迟、选择性转发，也能看到通信元数据；单中继无法根治审查。链路是会话绑定的——中继信箱里上一会话的密文帧在新会话无法解密，离线实时消息暂不保证，离线数据请用 Store + cache。
 

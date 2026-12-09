@@ -4,8 +4,6 @@
  * 服务端在 WS 建立后先发 challenge；客户端用身份私钥签名，
  * 服务端校验 userId 与签名后才开始转发 mux 数据。
  */
-import { WebSocketTransport } from "./relay/websocket-transport.js";
-
 export const authenticateTransport = async ({
   transport,
   identity,
@@ -72,11 +70,4 @@ export const authenticateTransport = async ({
       else resolve(transport);
     };
   });
-};
-
-export const connectWithAuth = async ({ url, identity, timeout } = {}) => {
-  if (!identity) throw new TypeError("connectWithAuth requires identity");
-  const transport = new WebSocketTransport(url);
-  await transport.connect();
-  return authenticateTransport({ transport, identity, timeout });
 };

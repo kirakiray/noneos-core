@@ -1,14 +1,7 @@
 import {
   compareFreshness,
   compareRecords,
-  parseTime,
 } from "./store-record.js";
-
-export const isShareFresh = (record, ttl, now = Date.now()) => {
-  if (!ttl) return true;
-  const cachedAt = parseTime(record?.cachedAt ?? record?.updatedAt);
-  return cachedAt !== null && now - cachedAt <= ttl;
-};
 
 /**
  * 合并本地记录与转发缓存。

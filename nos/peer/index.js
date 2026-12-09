@@ -21,7 +21,6 @@ export { PeerDirectory } from "./directory.js";
 export { PeerService, ServiceStore, StoreCollection, StoreCache, verifyRecord } from "./store.js";
 export { createIdentity, identityFromKeys, identityToJSON, verifySignature } from "./identity.js";
 export { ensureIdentity, loadIdentity, saveIdentity } from "./identity-store.js";
-export { authenticateTransport, connectWithAuth } from "./auth.js";
-export { createCodec, decryptBytes, encryptBytes } from "./e2ee.js";
+export { authenticateTransport } from "./auth.js";
 export { lookupPublicKey } from "./public-keys.js";
 export { registerServices, lookupService } from "./services.js";

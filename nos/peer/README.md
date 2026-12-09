@@ -34,7 +34,6 @@
 | `store-record.js` | Store 记录公共工具：签名载荷、版本/时间比较、时钟偏差校验 |
 | `store-share.js` | 缓存转发合并（版本优先去重、TTL 新鲜度） |
 | `auth.js` | 连接认证：签名服务端 challenge，`ready` 后才建立 mux |
-| `e2ee.js` | 应用层 ECDH + AES-GCM codec（链路层加密见 `links/secure-link.js`） |
 | `public-keys.js` | 已认证连接上的公钥查询，校验 `userId == sha256(publicKey)` |
 | `services.js` | appId 服务声明/发现 |
 | `identity-store.js` | 身份持久化（nos/storage） |
@@ -102,7 +101,7 @@ await blog.collection("posts").put(payload, { id });
 
 ## 身份卡片
 
-默认账号首次创建时，卡片名会生成类似 `探索者 88DB` 的唯一名称（取 userId 前 4 位）。已有名字为“未命名用户”的本地身份会在加载时自动迁移并重新签名。
+默认账号首次创建时，卡片名会生成类似 `探索者 88DB` 的唯一名称（取 userId 前 4 位）。
 
 每个 `PeerIdentity` 自带一张公开卡片 `identity.card`，随身份一起持久化：
 

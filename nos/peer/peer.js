@@ -158,11 +158,6 @@ export class Peer {
   }
 
   /** @internal */
-  _fail(err) {
-    this.#emitter.emit("error", err);
-  }
-
-  /** @internal */
   _close(reason = "closed") {
     if (this.#state === "closed") return;
     this.#setState("closed", reason);

@@ -34,7 +34,6 @@ export class PeerHub {
   #rtcRequested = new Set();
   #secureLinks = new Map();
   #resolvePublicKey = null;
-  #portMeta = new Map();
   #identity = null;
   #account;
   #transport = null;
@@ -110,7 +109,6 @@ export class PeerHub {
       throw new TypeError("registerPort requires a MessagePort-like object");
     }
     this.#ports.add(port);
-    this.#portMeta.set(port, { tabId: `tab-${this.#ports.size}-${Date.now()}` });
     port.onmessage = (event) => this.#handlePortMessage(port, event.data);
     port.start?.();
     if (!this.#leaderPort) this.#setLeader(port);
@@ -120,7 +118,6 @@ export class PeerHub {
   unregisterPort(port) {
     if (!this.#ports.has(port)) return;
     this.#ports.delete(port);
-    this.#portMeta.delete(port);
     port.onmessage = null;
     if (this.#leaderPort === port) {
       this.#leaderPort = null;
@@ -178,7 +175,6 @@ export class PeerHub {
     this.#secureLinks.clear();
     for (const port of this.#ports) port.close?.();
     this.#ports.clear();
-    this.#portMeta.clear();
     this.#leaderPort = null;
     this.#mux.close(reason);
   }

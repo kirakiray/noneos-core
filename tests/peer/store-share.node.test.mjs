@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { isShareFresh, mergeSharedRecords } from "../../nos/peer/store-share.js";
+import { mergeSharedRecords } from "../../nos/peer/store-share.js";
 
 const record = (authorId, id, updatedAt, extra = {}) => ({
   authorId,
@@ -39,17 +39,4 @@ test("mergeSharedRecords applies match filter and limit", () => {
   });
 
   assert.deepEqual(merged.map((item) => item.id), ["3", "2"]);
-});
-
-test("isShareFresh respects ttl", () => {
-  const now = Date.parse("2026-01-01T02:00:00.000Z");
-  assert.equal(
-    isShareFresh(record("a", "1", "", { cachedAt: "2026-01-01T01:30:00.000Z" }), 3600000, now),
-    true,
-  );
-  assert.equal(
-    isShareFresh(record("a", "1", "", { cachedAt: "2026-01-01T00:00:00.000Z" }), 3600000, now),
-    false,
-  );
-  assert.equal(isShareFresh(record("a", "1", ""), 0, now), true);
 });

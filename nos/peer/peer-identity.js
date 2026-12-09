@@ -4,7 +4,7 @@
  * 负责 ECDSA 密钥、userId、签名，以及随身份保存的公开资料卡片。
  * 不持有网络连接。底层仍复用 identity.js / identity-store.js。
  */
-import { identityFromJSON, identityFromKeys, identityToJSON } from "./identity.js";
+import { identityFromKeys, identityToJSON } from "./identity.js";
 import { normalizeAccount } from "./accounts.js";
 import { PeerCard } from "./card.js";
 
@@ -42,14 +42,6 @@ export class PeerIdentity {
   /** 仅有公开身份（例如由 SharedWorker 持有私钥时）。 */
   static fromPublic({ userId, publicKey, card } = {}, account = "default") {
     return new PeerIdentity({ userId, publicKey, card }, account);
-  }
-
-  static async fromJSON(json, account = "default") {
-    const identity = await identityFromJSON(json);
-    identity.card = json?.card;
-    const wrapped = new PeerIdentity(identity, account);
-    await wrapped.card.sign(wrapped);
-    return wrapped;
   }
 
   /**

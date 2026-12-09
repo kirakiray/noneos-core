@@ -49,10 +49,3 @@ export const identityToJSON = (identity) => ({
   publicKey: identity.publicKey,
   privateKey: identity.privateKey,
 });
-
-export const identityFromJSON = (json) => {
-  if (!json?.publicKey || !json?.privateKey) {
-    throw new TypeError("invalid identity JSON");
-  }
-  return identityFromKeys(json);
-};
