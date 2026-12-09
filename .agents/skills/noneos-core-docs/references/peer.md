@@ -6,10 +6,12 @@
 
 ```text
 PeerSession（可靠序号/ACK/重传/去重，传输无关）
-  ├─ FakeLink（测试）
-  ├─ WsRelayLink（RelayMux 按 from/to 复用一条 WS）
-  ├─ RtcProxyLink（SharedWorker 代理给 leader 标签页）
-  └─ Rtc DataChannel（leader 标签页直接连接）
+  └─ SecureLink（握手 + 整帧 AEAD，生产链路）
+       ├─ RelayMux（按 from/to 复用一条 WS）
+       ├─ RtcProxyLink（SharedWorker 代理给 leader 标签页）
+       └─ Rtc DataChannel（leader 标签页直接连接）
+
+FakeLink 只用于测试，位于 tests/peer/helpers/fake-link.js。
 ```
 
 - SharedWorker 持有 PeerSession + Relay WS；RTC 只能在 Window，所以由 leader 标签页持有。
@@ -243,21 +245,20 @@ Hub 同时配置了身份和 `resolvePublicKey` 时，会为每个远端 peer �
 
 ## 限制
 
-- 真实 RTC/SharedWorker 需要浏览器环境；Node 测试使用 FakeLink/fake RTCPeerConnection。
+- 真实 RTC/SharedWorker 需要浏览器环境；Node 测试使用 `tests/peer/helpers/fake-link.js` 与 fake RTCPeerConnection。
 - 没有 TURN；RTC 失败回退 WS。
 - 中继可见通信元数据，也可拒绝服务；匿名/抗审查不在当前模型内。
 - 没有应用层 profile（用户名/头像）；组件层只显示 userId。
 
 ## Store 测试注入与限制
 
-`nos/peer/store.js` 支持测试注入内存存储：
+`ServiceStore` / `PeerService` 接受可选的 `storage`，`StoreCollection` / `StoreCache` 通过 service 上的 `storage` 读取：
 
 ```js
-import { setStoreStorage } from "/nos/peer/store.js";
-setStoreStorage(memoryStorage);
+const store = new ServiceStore(node, appId, { storage: memoryStorage });
 ```
 
-生产默认仍使用 `nos/storage`。Store 查询会跳过签名损坏的记录；`queryPage()` 还会校验 `authorId ∈ authors`，`get()` 校验返回记录确实属于请求的 appId / collection / id / authorId。缓存共享会按 TTL 过滤后再分页。
+生产默认仍使用 `nos/storage`（`nos-peer-store`）。Store 查询会跳过签名损坏的记录；`queryPage()` 还会校验 `authorId ∈ authors`，`get()` 校验返回记录确实属于请求的 appId / collection / id / authorId。缓存共享会按 TTL 过滤后再分页。
 
 实现要点（改 Store 前先看）：
 

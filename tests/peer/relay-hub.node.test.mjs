@@ -13,6 +13,14 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 const bytes = (s) => new TextEncoder().encode(s);
 const text = (b) => new TextDecoder().decode(b);
 
+const waitFor = async (predicate, timeout = 3000) => {
+  const startedAt = Date.now();
+  while (!predicate()) {
+    if (Date.now() - startedAt > timeout) throw new Error("waitFor timeout");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+};
+
 class FakeTransport {
   constructor(name) {
     this.name = name;
@@ -81,6 +89,22 @@ class FakePort {
   }
 }
 
+const createHubPair = async () => {
+  const alice = await createIdentity();
+  const bob = await createIdentity();
+  const keys = new Map([
+    [alice.userId, alice.publicKey],
+    [bob.userId, bob.publicKey],
+  ]);
+  const [ta, tb] = createTransportPair();
+  const muxA = new RelayMux({ transport: ta, localId: alice.userId });
+  const muxB = new RelayMux({ transport: tb, localId: bob.userId });
+  const resolvePublicKey = async (id) => keys.get(id);
+  const hubA = new PeerHub({ mux: muxA, identity: alice, resolvePublicKey });
+  const hubB = new PeerHub({ mux: muxB, identity: bob, resolvePublicKey });
+  return { alice, bob, keys, hubA, hubB, ta, tb };
+};
+
 test("mux frame roundtrip and demultiplexing", () => {
   const inner = encodeFrame({ type: FrameType.DATA, seq: 1, ack: 0, payload: bytes("x") });
   const encoded = encodeMuxFrame({ from: "alice", to: "bob", frame: inner });
@@ -120,11 +144,7 @@ test("PeerSession works over multiplexed relay links", async () => {
 });
 
 test("PeerHub broadcasts to all tabs and accepts sends from any tab", async () => {
-  const [ta, tb] = createTransportPair();
-  const muxA = new RelayMux({ transport: ta, localId: "alice" });
-  const muxB = new RelayMux({ transport: tb, localId: "bob" });
-  const hubA = new PeerHub({ mux: muxA });
-  const hubB = new PeerHub({ mux: muxB });
+  const { alice, bob, hubA, hubB } = await createHubPair();
 
   const tabA1 = new FakePort("a1");
   const tabA2 = new FakePort("a2");
@@ -133,94 +153,96 @@ test("PeerHub broadcasts to all tabs and accepts sends from any tab", async () =
   hubA.registerPort(tabA2);
   hubB.registerPort(tabB);
 
-  await hubA.send("bob", bytes("from-a"));
-  await tick();
-  assert.equal(tabB.messages.filter((m) => m.type === "message").length, 1);
-  assert.equal(text(tabB.messages.at(-1).payload), "from-a");
+  await hubA.send(bob.userId, bytes("from-a"));
+  await waitFor(() => tabB.messages.some((m) => m.type === "message"));
+  assert.equal(text(tabB.messages.filter((m) => m.type === "message").at(-1).payload), "from-a");
 
   tabA1.receive({
     type: "send",
     id: 42,
-    peerId: "bob",
+    peerId: bob.userId,
     data: bytes("from-tab"),
     reliable: true,
   });
-  await tick();
-  await tick();
-  assert.ok(tabA1.messages.some((m) => m.type === "sent" && m.id === 42));
-  assert.equal(text(tabB.messages.at(-1).payload), "from-tab");
+  await waitFor(() => tabA1.messages.some((m) => m.type === "sent" && m.id === 42));
+  await waitFor(() =>
+    tabB.messages.some((m) => m.type === "message" && text(m.payload) === "from-tab"),
+  );
 
-  await hubB.send("alice", bytes("from-b"));
-  await tick();
-  const messagesA1 = tabA1.messages.filter((m) => m.type === "message");
-  const messagesA2 = tabA2.messages.filter((m) => m.type === "message");
-  assert.equal(messagesA1.at(-1) && text(messagesA1.at(-1).payload), "from-b");
-  assert.equal(messagesA2.at(-1) && text(messagesA2.at(-1).payload), "from-b");
+  await hubB.send(alice.userId, bytes("from-b"));
+  await waitFor(() =>
+    tabA1.messages.some((m) => m.type === "message" && text(m.payload) === "from-b"),
+  );
+  assert.ok(
+    tabA2.messages.some((m) => m.type === "message" && text(m.payload) === "from-b"),
+  );
+
+  hubA.close();
+  hubB.close();
 });
 
 test("PeerHub exchanges public cards when sessions open", async () => {
+  const alice = await createIdentity();
+  const bob = await createIdentity();
+  const keys = new Map([
+    [alice.userId, alice.publicKey],
+    [bob.userId, bob.publicKey],
+  ]);
   const [ta, tb] = createTransportPair();
-  const identityA = await createIdentity();
-  const identityB = await createIdentity();
-  const muxA = new RelayMux({ transport: ta, localId: identityA.userId });
-  const muxB = new RelayMux({ transport: tb, localId: identityB.userId });
-  const cardA = PeerCard.from({ name: "Alice", bio: "A" }).bindIdentity(identityA);
-  const cardB = PeerCard.from({ name: "Bob", bio: "B" }).bindIdentity(identityB);
-  await cardA.sign(identityA);
-  await cardB.sign(identityB);
+  const muxA = new RelayMux({ transport: ta, localId: alice.userId });
+  const muxB = new RelayMux({ transport: tb, localId: bob.userId });
+  const cardA = PeerCard.from({ name: "Alice", bio: "A" }).bindIdentity(alice);
+  const cardB = PeerCard.from({ name: "Bob", bio: "B" }).bindIdentity(bob);
+  await cardA.sign(alice);
+  await cardB.sign(bob);
 
+  const resolvePublicKey = async (id) => keys.get(id);
   const hubA = new PeerHub({
     mux: muxA,
-    identity: { ...identityA, card: cardA },
+    identity: { ...alice, card: cardA },
+    resolvePublicKey,
   });
   const hubB = new PeerHub({
     mux: muxB,
-    identity: { ...identityB, card: cardB },
+    identity: { ...bob, card: cardB },
+    resolvePublicKey,
   });
   const tabA = new FakePort("a");
   const tabB = new FakePort("b");
   hubA.registerPort(tabA);
   hubB.registerPort(tabB);
 
-  await hubA.send(identityB.userId, bytes("hello"));
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await hubA.send(bob.userId, bytes("hello"));
+  await waitFor(() =>
+    tabB.messages.some((m) => m.type === "card" && m.peerId === alice.userId) &&
+    tabA.messages.some((m) => m.type === "card" && m.peerId === bob.userId),
+  );
 
   const cardForBob = tabB.messages.find(
-    (message) =>
-      message.type === "card" && message.peerId === identityA.userId,
+    (message) => message.type === "card" && message.peerId === alice.userId,
   );
   const cardForAlice = tabA.messages.find(
-    (message) =>
-      message.type === "card" && message.peerId === identityB.userId,
+    (message) => message.type === "card" && message.peerId === bob.userId,
   );
   assert.equal(cardForBob?.card?.name, "Alice");
   assert.equal(cardForAlice?.card?.name, "Bob");
   assert.equal(hubA.card.name, "Alice");
+
+  hubA.close();
+  hubB.close();
 });
 
 test("PeerHub announces peer session open and close", async () => {
-  const [ta, tb] = createTransportPair();
-  const muxA = new RelayMux({ transport: ta, localId: "alice" });
-  const muxB = new RelayMux({ transport: tb, localId: "bob" });
-  const hubA = new PeerHub({ mux: muxA });
-  const hubB = new PeerHub({ mux: muxB });
+  const { alice, bob, hubA, hubB } = await createHubPair();
   const tabA = new FakePort("a");
   const tabB = new FakePort("b");
   hubA.registerPort(tabA);
   hubB.registerPort(tabB);
 
-  await hubA.send("bob", bytes("hello"));
-  await tick();
-
-  assert.ok(
-    tabA.messages.some(
-      (message) => message.type === "peer-open" && message.peerId === "bob",
-    ),
-  );
-  assert.ok(
-    tabB.messages.some(
-      (message) => message.type === "peer-open" && message.peerId === "alice",
-    ),
+  await hubA.send(bob.userId, bytes("hello"));
+  await waitFor(() =>
+    tabA.messages.some((m) => m.type === "peer-open" && m.peerId === bob.userId) &&
+    tabB.messages.some((m) => m.type === "peer-open" && m.peerId === alice.userId),
   );
 
   hubA.close("done");
@@ -228,10 +250,11 @@ test("PeerHub announces peer session open and close", async () => {
     tabA.messages.some(
       (message) =>
         message.type === "peer-close" &&
-        message.peerId === "bob" &&
+        message.peerId === bob.userId &&
         message.reason === "done",
     ),
   );
+  hubB.close();
 });
 
 test("WebSocketTransport connects, sends and receives binary frames", async () => {
@@ -270,9 +293,15 @@ test("WebSocketTransport connects, sends and receives binary frames", async () =
 });
 
 test("PeerHub broadcasts hub-close when its transport closes", async () => {
+  const identity = await createIdentity();
   const [ta] = createTransportPair();
-  const mux = new RelayMux({ transport: ta, localId: "alice" });
-  const hub = new PeerHub({ mux, transport: ta });
+  const mux = new RelayMux({ transport: ta, localId: identity.userId });
+  const hub = new PeerHub({
+    mux,
+    transport: ta,
+    identity,
+    resolvePublicKey: async () => null,
+  });
   const tab = new FakePort("a");
   hub.registerPort(tab);
 

@@ -7,7 +7,6 @@ import {
   ServiceStore,
   StoreCollection,
   StoreCache,
-  setStoreStorage,
   verifyRecord,
 } from "../../nos/peer/store.js";
 import { PeerDirectory } from "../../nos/peer/directory.js";
@@ -56,7 +55,12 @@ const makeIdentity = async () => {
 };
 
 const identity = await makeIdentity();
-const service = { appId: "test-app", node: { identity } };
+
+const makeService = (storage, owner = identity) => ({
+  appId: "test-app",
+  node: { identity: owner },
+  storage,
+});
 
 const signRecord = async (
   owner,
@@ -140,7 +144,8 @@ const respondRecords = (node, from, request, records, nextCursor = null) => {
 };
 
 test("StoreCollection signs records, filters tombstones and supports includeDeleted", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const collection = new StoreCollection(service, "notes");
   const record = await collection.put({ text: "hello" }, { id: "note-1" });
 
@@ -159,10 +164,11 @@ test("StoreCollection signs records, filters tombstones and supports includeDele
 });
 
 test("two local identities cannot read or overwrite each other's records", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const other = await makeIdentity();
   const collectionA = new StoreCollection(service, "shared");
-  const collectionB = new StoreCollection({ appId: "test-app", node: { identity: other } }, "shared");
+  const collectionB = new StoreCollection(makeService(storage, other), "shared");
 
   await collectionA.put({ owner: "A" }, { id: "same-id" });
   assert.equal(await collectionB.getLocal("same-id"), null);
@@ -175,7 +181,8 @@ test("two local identities cannot read or overwrite each other's records", async
 });
 
 test("StoreCache stores, verifies and clears verified records", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const collection = new StoreCollection(service, "notes");
   const cache = new StoreCache(service);
 
@@ -193,7 +200,8 @@ test("StoreCache stores, verifies and clears verified records", async () => {
 });
 
 test("StoreCache skips records outside the current app", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const cache = new StoreCache(service);
   const result = await cache.remember([{
     appId: "other-app",
@@ -208,7 +216,8 @@ test("StoreCache skips records outside the current app", async () => {
 });
 
 test("StoreCache refuses to overwrite a newer cached revision", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const cache = new StoreCache(service);
   const older = {
     appId: "test-app",
@@ -248,7 +257,8 @@ test("verifyRecord returns false for malformed records instead of throwing", asy
 // ---------------------------------------------------------------------------
 
 test("queryPage only accepts records signed by the requested authors", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const alice = await makeIdentity();
   const bob = await makeIdentity();
   const aliceRecord = await signRecord(alice, {
@@ -269,7 +279,7 @@ test("queryPage only accepts records signed by the requested authors", async () 
     }
   };
 
-  const store = new ServiceStore(requester, "test-app");
+  const store = new ServiceStore(requester, "test-app", { storage });
   const page = await store.queryPage({
     from: ["cache-provider"],
     authors: [alice.userId],
@@ -281,7 +291,8 @@ test("queryPage only accepts records signed by the requested authors", async () 
 });
 
 test("queryPage drops records whose signature does not verify", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const alice = await makeIdentity();
   const record = await signRecord(alice, {
     collection: "notes",
@@ -297,7 +308,7 @@ test("queryPage drops records whose signature does not verify", async () => {
     }
   };
 
-  const store = new ServiceStore(requester, "test-app");
+  const store = new ServiceStore(requester, "test-app", { storage });
   const page = await store.queryPage({
     from: ["author-peer"],
     authors: [alice.userId],
@@ -307,7 +318,8 @@ test("queryPage drops records whose signature does not verify", async () => {
 });
 
 test("queryPage ignores responses from peers that were not asked", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const alice = await makeIdentity();
   const record = await signRecord(alice, {
     collection: "notes",
@@ -316,7 +328,7 @@ test("queryPage ignores responses from peers that were not asked", async () => {
   });
 
   const requester = createFakeNode(alice);
-  const store = new ServiceStore(requester, "test-app");
+  const store = new ServiceStore(requester, "test-app", { storage });
   let resolved = false;
   const pending = store.queryPage({
     from: ["author-peer"],
@@ -347,7 +359,8 @@ test("queryPage ignores responses from peers that were not asked", async () => {
 });
 
 test("queryPage prefers newer versions and rejects rollbacks", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const alice = await makeIdentity();
   const v1 = await signRecord(alice, {
     collection: "notes",
@@ -365,7 +378,7 @@ test("queryPage prefers newer versions and rejects rollbacks", async () => {
   });
 
   const requester = createFakeNode(alice);
-  const store = new ServiceStore(requester, "test-app");
+  const store = new ServiceStore(requester, "test-app", { storage });
   await store.cache.remember([v2]);
 
   requester.onSend = (peerId, request) => {
@@ -397,7 +410,8 @@ test("queryPage prefers newer versions and rejects rollbacks", async () => {
 });
 
 test("records with invalid or far-future timestamps are discarded", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const alice = await makeIdentity();
   const invalid = await signRecord(alice, {
     collection: "notes",
@@ -424,7 +438,7 @@ test("records with invalid or far-future timestamps are discarded", async () => 
     }
   };
 
-  const store = new ServiceStore(requester, "test-app");
+  const store = new ServiceStore(requester, "test-app", { storage });
   const page = await store.queryPage({
     from: ["author-peer"],
     authors: [alice.userId],
@@ -437,7 +451,8 @@ test("records with invalid or far-future timestamps are discarded", async () => 
 });
 
 test("queryPage halves the limit when a response exceeds the frame budget", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const alice = await makeIdentity();
   const records = [];
   for (let index = 0; index < 10; index++) {
@@ -465,7 +480,7 @@ test("queryPage halves the limit when a response exceeds the frame budget", asyn
     respondRecords(requester, peerId, request, records.slice(0, request.limit));
   };
 
-  const store = new ServiceStore(requester, "test-app");
+  const store = new ServiceStore(requester, "test-app", { storage });
   const page = await store.queryPage({
     from: ["author-peer"],
     authors: [alice.userId],
@@ -481,10 +496,11 @@ test("queryPage halves the limit when a response exceeds the frame budget", asyn
 });
 
 test("responder reports response-too-large instead of silently dropping", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const alice = await makeIdentity();
   const responder = createFakeNode(alice);
-  const store = new ServiceStore(responder, "test-app");
+  const store = new ServiceStore(responder, "test-app", { storage });
   const collection = store.collection("notes");
   const blob = "x".repeat(400 * 1024);
   await collection.put({ body: blob }, { id: "big-1" });
@@ -508,7 +524,7 @@ test("responder reports response-too-large instead of silently dropping", async 
 
 test("listLocal rebuilds the ordering index for legacy records", async () => {
   const storage = new MemoryStorage();
-  setStoreStorage(storage);
+  const service = makeService(storage);
   const record = await signRecord(identity, {
     collection: "notes",
     id: "legacy",
@@ -523,7 +539,8 @@ test("listLocal rebuilds the ordering index for legacy records", async () => {
 });
 
 test("listLocal paginates by cursor and skips tombstones", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const collection = new StoreCollection(service, "notes");
   for (const id of ["r1", "r2", "r3"]) {
     await collection.put({ id }, { id });
@@ -548,7 +565,8 @@ test("listLocal paginates by cursor and skips tombstones", async () => {
 });
 
 test("cache reads verify signatures and honor share TTL", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const collection = new StoreCollection(service, "notes");
   const cache = new StoreCache(service);
 
@@ -584,7 +602,8 @@ test("serve() registers the cumulative appId set", async () => {
 });
 
 test("rollback filtering does not stop pagination early", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const alice = await makeIdentity();
   const makePair = async (id, updatedAt) => ({
     stale: await signRecord(alice, {
@@ -606,7 +625,7 @@ test("rollback filtering does not stop pagination early", async () => {
   const b = await makePair("b", "2026-01-01T00:00:00.000Z");
 
   const requester = createFakeNode(alice);
-  const store = new ServiceStore(requester, "test-app");
+  const store = new ServiceStore(requester, "test-app", { storage });
   await store.cache.remember([a.fresh, b.fresh]);
 
   const scripted = [[a.stale, b.stale], [b.stale], []];
@@ -647,11 +666,12 @@ test("rollback filtering does not stop pagination early", async () => {
 });
 
 test("PeerService exposes the hardened store", async () => {
-  setStoreStorage(new MemoryStorage());
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
   const alice = await makeIdentity();
   const node = createFakeNode(alice);
   node.services = { find: async () => [], serve: async () => {}, _remove: () => {} };
-  const peerService = new PeerService(node, "test-app");
+  const peerService = new PeerService(node, "test-app", { storage });
   const record = await peerService.store.collection("notes").put({ ok: true }, { id: "svc-1" });
   assert.equal(await verifyRecord(record), true);
   assert.equal(peerService.appId, "test-app");

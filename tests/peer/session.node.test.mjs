@@ -9,7 +9,7 @@ import {
 } from "../../nos/peer/framing.js";
 import { ReorderBuffer } from "../../nos/peer/reorder-buffer.js";
 import { PeerSession } from "../../nos/peer/session.js";
-import { FakeLink, createFakeLinkPair } from "../../nos/peer/links/fake-link.js";
+import { FakeLink, createFakeLinkPair } from "./helpers/fake-link.js";
 
 class FakeTimers {
   constructor() {

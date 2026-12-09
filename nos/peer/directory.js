@@ -71,14 +71,14 @@ export class PeerDirectory {
     for (const service of services) service.close();
   }
 
-  async open(appId) {
+  async open(appId, options = {}) {
     if (typeof appId !== "string" || !appId) {
       throw new TypeError("open requires an appId");
     }
     let service = this.#services.get(appId);
     if (!service) {
       const { PeerService } = await import("./store.js");
-      service = new PeerService(this.#node, appId);
+      service = new PeerService(this.#node, appId, options);
       this.#services.set(appId, service);
     }
     return service;

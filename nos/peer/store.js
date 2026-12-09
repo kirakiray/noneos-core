@@ -62,15 +62,6 @@ export const MAX_STORE_RESPONSE_BYTES = 512 * 1024;
 const MAX_TIME = 9_999_999_999_999;
 const encoder = new TextEncoder();
 
-let storeAdapter = null;
-
-/** 测试或嵌入环境可注入兼容 nos/storage 的存储实现。 */
-export const setStoreStorage = (adapter) => {
-  storeAdapter = adapter || null;
-};
-
-const db = () => storeAdapter || (storeAdapter = getStorage(STORAGE_ID));
-
 const encodeTime = (time) =>
   String(Math.max(0, Math.min(MAX_TIME, MAX_TIME - time))).padStart(13, "0");
 
@@ -149,6 +140,7 @@ const compareOrderEntries = (a, b) => {
 };
 
 const collectEntriesForPrefix = async ({
+  storage,
   prefix,
   deleted,
   cache,
@@ -158,7 +150,7 @@ const collectEntriesForPrefix = async ({
   entries,
 }) => {
   // keys({ start }) 走键游标；前缀段是连续的，遇到第一个不匹配的键即可停。
-  for await (const key of db().keys({ start: prefix })) {
+  for await (const key of storage.keys({ start: prefix })) {
     if (!key.startsWith(prefix)) break;
     const parsed = parseOrderRest(key.slice(prefix.length), cache);
     if (!parsed) continue;
@@ -174,6 +166,7 @@ const collectEntriesForPrefix = async ({
 };
 
 const collectOrderEntries = async ({
+  storage,
   appId,
   collection,
   includeDeleted = false,
@@ -187,6 +180,7 @@ const collectOrderEntries = async ({
   const entries = [];
 
   await collectEntriesForPrefix({
+    storage,
     prefix: livePrefix,
     deleted: false,
     cache,
@@ -197,6 +191,7 @@ const collectOrderEntries = async ({
   });
   if (includeDeleted) {
     await collectEntriesForPrefix({
+      storage,
       prefix: deletedPrefix,
       deleted: true,
       cache,
@@ -254,49 +249,53 @@ export async function verifyRecord(record) {
 }
 
 /** 旧数据没有顺序索引；首次访问时按记录重建一次。 */
-const ensureLocalOrder = async (appId, collection) => {
-  if (await db().getItem(LOCAL_READY(appId, collection))) return;
+const ensureLocalOrder = async (storage, appId, collection) => {
+  if (await storage.getItem(LOCAL_READY(appId, collection))) return;
   const prefix = `${KEY_PREFIX}${appId}:${collection}:`;
-  for await (const key of db().keys({ start: prefix })) {
+  for await (const key of storage.keys({ start: prefix })) {
     if (!key.startsWith(prefix)) break;
-    const record = await db().getItem(key);
+    const record = await storage.getItem(key);
     const orderKey = orderKeyFor(appId, collection, record);
-    if (orderKey) await db().setItem(orderKey, 1);
+    if (orderKey) await storage.setItem(orderKey, 1);
   }
-  await db().setItem(LOCAL_READY(appId, collection), 1);
+  await storage.setItem(LOCAL_READY(appId, collection), 1);
 };
 
-const ensureCacheOrder = async (appId, collection) => {
-  if (await db().getItem(CACHE_READY(appId, collection))) return;
+const ensureCacheOrder = async (storage, appId, collection) => {
+  if (await storage.getItem(CACHE_READY(appId, collection))) return;
   const prefix = `${CACHE_PREFIX}${appId}:${collection}:`;
-  for await (const key of db().keys({ start: prefix })) {
+  for await (const key of storage.keys({ start: prefix })) {
     if (!key.startsWith(prefix)) break;
-    const record = await db().getItem(key);
+    const record = await storage.getItem(key);
     const orderKey = cacheOrderKeyFor(appId, collection, record);
-    if (orderKey) await db().setItem(orderKey, 1);
+    if (orderKey) await storage.setItem(orderKey, 1);
   }
-  await db().setItem(CACHE_READY(appId, collection), 1);
+  await storage.setItem(CACHE_READY(appId, collection), 1);
 };
 
 /** 缓存被清空/删除后顺序索引可能残留，整体重建比逐条维护更省心。 */
-const resetCacheOrder = async (appId) => {
+const resetCacheOrder = async (storage, appId) => {
   const stale = [];
   for (const prefix of [
     `${CACHE_ORDER_PREFIX}${appId}:`,
     `${CACHE_DEL_PREFIX}${appId}:`,
     `${CACHE_READY_PREFIX}${appId}:`,
   ]) {
-    for await (const key of db().keys({ start: prefix })) {
+    for await (const key of storage.keys({ start: prefix })) {
       if (!key.startsWith(prefix)) break;
       stale.push(key);
     }
   }
-  for (const key of stale) await db().removeItem(key);
+  for (const key of stale) await storage.removeItem(key);
 };
 
 export class StoreCollection {
   #service;
   #name;
+
+  get #storage() {
+    return this.#service.storage;
+  }
 
   constructor(service, name) {
     this.#service = service;
@@ -308,7 +307,7 @@ export class StoreCollection {
   }
 
   async #loadRaw(id) {
-    return db().getItem(
+    return this.#storage.getItem(
       keyFor(this.#service.appId, this.#name, id),
     );
   }
@@ -338,7 +337,7 @@ export class StoreCollection {
     if (raw && raw.authorId !== identity.id) {
       throw new Error(`record id belongs to another author: ${id}`);
     }
-    await ensureLocalOrder(this.#service.appId, this.#name);
+    await ensureLocalOrder(this.#storage, this.#service.appId, this.#name);
 
     const now = new Date().toISOString();
     const record = {
@@ -355,14 +354,14 @@ export class StoreCollection {
     record.signature = await identity.sign(recordPayload(record));
 
     const oldOrderKey = raw ? orderKeyFor(this.#service.appId, this.#name, raw) : null;
-    if (oldOrderKey) await db().removeItem(oldOrderKey);
+    if (oldOrderKey) await this.#storage.removeItem(oldOrderKey);
 
-    await db().setItem(
+    await this.#storage.setItem(
       keyFor(this.#service.appId, this.#name, id),
       record,
     );
     const orderKey = orderKeyFor(this.#service.appId, this.#name, record);
-    if (orderKey) await db().setItem(orderKey, 1);
+    if (orderKey) await this.#storage.setItem(orderKey, 1);
     return record;
   }
 
@@ -377,7 +376,7 @@ export class StoreCollection {
       throw new Error(`record id belongs to another author: ${id}`);
     }
     if (current.deleted) return current;
-    await ensureLocalOrder(this.#service.appId, this.#name);
+    await ensureLocalOrder(this.#storage, this.#service.appId, this.#name);
 
     const record = {
       ...current,
@@ -389,14 +388,14 @@ export class StoreCollection {
     record.signature = await identity.sign(recordPayload(record));
 
     const oldOrderKey = orderKeyFor(this.#service.appId, this.#name, current);
-    if (oldOrderKey) await db().removeItem(oldOrderKey);
+    if (oldOrderKey) await this.#storage.removeItem(oldOrderKey);
 
-    await db().setItem(
+    await this.#storage.setItem(
       keyFor(this.#service.appId, this.#name, id),
       record,
     );
     const orderKey = orderKeyFor(this.#service.appId, this.#name, record);
-    if (orderKey) await db().setItem(orderKey, 1);
+    if (orderKey) await this.#storage.setItem(orderKey, 1);
     return record;
   }
 
@@ -408,11 +407,12 @@ export class StoreCollection {
   } = {}) {
     const appId = this.#service.appId;
     const collection = this.#name;
-    await ensureLocalOrder(appId, collection);
+    await ensureLocalOrder(this.#storage, appId, collection);
 
     const owner = this.#service.node.identity?.id;
     const pageSize = normalizeLimit(limit);
     const entries = await collectOrderEntries({
+      storage: this.#storage,
       appId,
       collection,
       since,
@@ -423,7 +423,7 @@ export class StoreCollection {
     const records = [];
     for (const entry of entries) {
       if (records.length >= pageSize) break;
-      const record = await db().getItem(keyFor(appId, collection, entry.id));
+      const record = await this.#storage.getItem(keyFor(appId, collection, entry.id));
       if (!record) continue;
       if (owner && record.authorId !== owner) continue;
       if (!recordMatches(record, {
@@ -444,6 +444,10 @@ export class StoreCache {
   #shares = new Map();
   #sharesLoaded = false;
 
+  get #storage() {
+    return this.#service.storage;
+  }
+
   constructor(service) {
     this.#service = service;
   }
@@ -453,7 +457,7 @@ export class StoreCache {
   }
 
   async #load(authorId, collection, id) {
-    return db().getItem(cacheKeyFor(this.appId, collection, authorId, id));
+    return this.#storage.getItem(cacheKeyFor(this.appId, collection, authorId, id));
   }
 
   /** 只读版本信息，供查询防回滚使用（不验签，读路径仍会完整校验）。 */
@@ -485,7 +489,7 @@ export class StoreCache {
         record.authorId,
         record.id,
       );
-      const existing = await db().getItem(key);
+      const existing = await this.#storage.getItem(key);
       if (existing && compareFreshness(record, existing) <= 0) {
         skipped++;
         continue;
@@ -494,12 +498,12 @@ export class StoreCache {
       const oldOrderKey = existing
         ? cacheOrderKeyFor(this.appId, record.collection, existing)
         : null;
-      if (oldOrderKey) await db().removeItem(oldOrderKey);
+      if (oldOrderKey) await this.#storage.removeItem(oldOrderKey);
 
       const cached = { ...record, cachedAt: new Date().toISOString() };
-      await db().setItem(key, cached);
+      await this.#storage.setItem(key, cached);
       const orderKey = cacheOrderKeyFor(this.appId, record.collection, cached);
-      if (orderKey) await db().setItem(orderKey, 1);
+      if (orderKey) await this.#storage.setItem(orderKey, 1);
       updated++;
     }
     return { updated, skipped };
@@ -507,7 +511,7 @@ export class StoreCache {
 
   async #loadShares() {
     if (this.#sharesLoaded) return;
-    const saved = await db().getItem(SHARE_KEY(this.appId));
+    const saved = await this.#storage.getItem(SHARE_KEY(this.appId));
     if (saved && typeof saved === "object") {
       for (const [collection, config] of Object.entries(saved)) {
         if (!config || typeof config !== "object") continue;
@@ -525,7 +529,7 @@ export class StoreCache {
     for (const [collection, config] of this.#shares) {
       data[collection] = config;
     }
-    await db().setItem(SHARE_KEY(this.appId), data);
+    await this.#storage.setItem(SHARE_KEY(this.appId), data);
   }
 
   /** 允许其他用户通过本机获取这些作者的缓存记录。 */
@@ -644,9 +648,10 @@ export class StoreCache {
     }
     const authorIds = normalizeAuthorIds(authors ?? from);
     const pageSize = normalizeLimit(limit);
-    await ensureCacheOrder(this.appId, collection);
+    await ensureCacheOrder(this.#storage, this.appId, collection);
 
     const entries = await collectOrderEntries({
+      storage: this.#storage,
       appId: this.appId,
       collection,
       includeDeleted,
@@ -661,7 +666,7 @@ export class StoreCache {
       if (authorIds.size > 0 && !authorIds.has(entry.authorId)) continue;
       if (freshAfter && entry.cachedAt < freshAfter) continue;
 
-      const record = await db().getItem(
+      const record = await this.#storage.getItem(
         cacheKeyFor(this.appId, collection, entry.authorId, entry.id),
       );
       if (!record) continue;
@@ -706,15 +711,15 @@ export class StoreCache {
       ? `${CACHE_PREFIX}${this.appId}:${collection}:`
       : `${CACHE_PREFIX}${this.appId}:`;
     let cleared = 0;
-    for await (const key of db().keys({ start: prefix })) {
+    for await (const key of this.#storage.keys({ start: prefix })) {
       if (!key.startsWith(prefix)) break;
-      const record = await db().getItem(key);
+      const record = await this.#storage.getItem(key);
       if (!record) continue;
       if (authorIds.size > 0 && !authorIds.has(record.authorId)) continue;
-      await db().removeItem(key);
+      await this.#storage.removeItem(key);
       cleared++;
     }
-    if (cleared > 0) await resetCacheOrder(this.appId);
+    if (cleared > 0) await resetCacheOrder(this.#storage, this.appId);
     return cleared;
   }
 }
@@ -722,15 +727,17 @@ export class StoreCache {
 export class ServiceStore {
   #node;
   #appId;
+  #storage;
   #pending = new Map();
   #collections = new Map();
   #cache;
   #requestSeq = 1;
   #unbindMessage;
 
-  constructor(node, appId) {
+  constructor(node, appId, { storage } = {}) {
     this.#node = node;
     this.#appId = appId;
+    this.#storage = storage || getStorage(STORAGE_ID);
     this.#unbindMessage = node.on("message", (message) => {
       this.#handleMessage(message);
     });
@@ -742,6 +749,10 @@ export class ServiceStore {
 
   get node() {
     return this.#node;
+  }
+
+  get storage() {
+    return this.#storage;
   }
 
   get cache() {
@@ -1106,7 +1117,7 @@ export class PeerService {
   #appId;
   #store;
 
-  constructor(node, appId) {
+  constructor(node, appId, options = {}) {
     if (!node || typeof node.on !== "function") {
       throw new TypeError("PeerService requires a PeerNode");
     }
@@ -1115,7 +1126,7 @@ export class PeerService {
     }
     this.#node = node;
     this.#appId = appId;
-    this.#store = new ServiceStore(node, appId);
+    this.#store = new ServiceStore(node, appId, options);
   }
 
   get node() {

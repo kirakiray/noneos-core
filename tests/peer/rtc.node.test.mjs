@@ -4,11 +4,19 @@ import assert from "node:assert/strict";
 import { RtcLeader } from "../../nos/peer/rtc/leader.js";
 import { PeerHub } from "../../nos/peer/hub/hub.js";
 import { RelayMux } from "../../nos/peer/relay/mux.js";
-import { decodeFrame, encodeFrame, FrameType } from "../../nos/peer/framing.js";
+import { createIdentity } from "../../nos/peer/identity.js";
 
 const bytes = (s) => new TextEncoder().encode(s);
 const text = (b) => new TextDecoder().decode(b);
 const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+const waitFor = async (predicate, timeout = 3000) => {
+  const startedAt = Date.now();
+  while (!predicate()) {
+    if (Date.now() - startedAt > timeout) throw new Error("waitFor timeout");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+};
 
 class FakeChannel {
   constructor() {
@@ -132,6 +140,7 @@ class FakePort {
     this.messages.push(message);
   }
   start() {}
+  close() {}
   receive(message) {
     this.onmessage?.({ data: message });
   }
@@ -139,68 +148,120 @@ class FakePort {
 
 class FakeTransport {
   constructor() {
+    this.state = "open";
     this.messageHandler = null;
+    this.closeHandler = null;
+    this.peer = null;
     this.sent = [];
+  }
+  attach(peer) {
+    this.peer = peer;
   }
   onMessage(handler) {
     this.messageHandler = handler;
-    return () => {};
+    return () => {
+      if (this.messageHandler === handler) this.messageHandler = null;
+    };
   }
-  onClose() {
-    return () => {};
+  onClose(handler) {
+    this.closeHandler = handler;
+    return () => {
+      if (this.closeHandler === handler) this.closeHandler = null;
+    };
   }
   async send(data) {
     this.sent.push(data);
+    this.peer?.deliver(data);
   }
   deliver(data) {
-    this.messageHandler?.(data);
+    this.messageHandler?.(data.slice());
   }
-  close() {}
+  close() {
+    if (this.state === "closed") return;
+    this.state = "closed";
+    this.closeHandler?.();
+  }
 }
 
-test("PeerHub switches to RTC proxy on connected and back on closed", async () => {
-  const transport = new FakeTransport();
-  const mux = new RelayMux({ transport, localId: "alice" });
-  const hub = new PeerHub({ mux });
-  const leader = new FakePort();
-  hub.registerPort(leader);
+const createTransportPair = () => {
+  const a = new FakeTransport();
+  const b = new FakeTransport();
+  a.attach(b);
+  b.attach(a);
+  return [a, b];
+};
 
-  const pending = hub.send("bob", bytes("first")).catch(() => {});
-  await tick();
-  assert.ok(leader.messages.some((m) => m.type === "rtc-open" && m.peerId === "bob"));
+/** 把 A 的 leader 发出的 rtc-frame 投递到 B 的 hub，模拟 leader 标签页。 */
+const bridgeRtcFrames = (fromPort, toPort, fromPeerId) => {
+  const original = fromPort.postMessage.bind(fromPort);
+  fromPort.postMessage = (message) => {
+    original(message);
+    if (message.type === "rtc-frame") {
+      toPort.receive({ type: "rtc-frame", peerId: fromPeerId, frame: message.frame });
+    }
+  };
+};
 
-  leader.receive({ type: "rtc-state", peerId: "bob", state: "connected" });
-  await tick();
-  const rtcFrames = leader.messages.filter((m) => m.type === "rtc-frame");
-  assert.ok(rtcFrames.length >= 1);
+test("PeerHub switches to RTC proxy and back on close", async () => {
+  const alice = await createIdentity();
+  const bob = await createIdentity();
+  const keys = new Map([
+    [alice.userId, alice.publicKey],
+    [bob.userId, bob.publicKey],
+  ]);
+  const [ta, tb] = createTransportPair();
+  const muxA = new RelayMux({ transport: ta, localId: alice.userId });
+  const muxB = new RelayMux({ transport: tb, localId: bob.userId });
+  const resolvePublicKey = async (id) => keys.get(id);
+  const hubA = new PeerHub({ mux: muxA, identity: alice, resolvePublicKey });
+  const hubB = new PeerHub({ mux: muxB, identity: bob, resolvePublicKey });
 
-  const before = leader.messages.filter((m) => m.type === "rtc-frame").length;
-  hub.send("bob", bytes("over-rtc")).catch(() => {});
-  await tick();
-  const after = leader.messages.filter((m) => m.type === "rtc-frame");
-  assert.equal(after.length, before + 1);
-  const decoded = decodeFrame(after.at(-1).frame);
-  assert.equal(text(decoded.payload.subarray(1)), "over-rtc"); // [APP, ...]
+  const leaderA = new FakePort();
+  const leaderB = new FakePort();
+  hubA.registerPort(leaderA);
+  hubB.registerPort(leaderB);
 
-  // leader 侧注入帧，hub 应交给 PeerSession 并广播给标签页
-  const frame = encodeFrame({
-    type: FrameType.DATA,
-    seq: 1,
-    ack: 0,
-    payload: new Uint8Array([0, ...bytes("x")]),
-  });
-  leader.receive({ type: "rtc-frame", peerId: "bob", frame });
-  await tick();
-  assert.ok(leader.messages.some((m) => m.type === "message" && text(m.payload) === "x"));
+  await hubA.send(bob.userId, bytes("relay-first"));
+  await waitFor(() =>
+    leaderA.messages.some((m) => m.type === "rtc-open" && m.peerId === bob.userId) &&
+    leaderB.messages.some((m) => m.type === "rtc-open" && m.peerId === alice.userId),
+  );
 
-  leader.receive({ type: "rtc-state", peerId: "bob", state: "closed" });
+  bridgeRtcFrames(leaderA, leaderB, alice.userId);
+  bridgeRtcFrames(leaderB, leaderA, bob.userId);
+  leaderA.receive({ type: "rtc-state", peerId: bob.userId, state: "connected" });
+  leaderB.receive({ type: "rtc-state", peerId: alice.userId, state: "connected" });
   await tick();
-  const relayBefore = transport.sent.length;
-  hub.send("bob", bytes("back-relay")).catch(() => {});
+
+  const relayBeforeRtc = ta.sent.length;
+  const receipt = await hubA.send(bob.userId, bytes("over-rtc"));
+  assert.equal(receipt.acked, true);
+  await waitFor(() =>
+    leaderB.messages.some((m) => m.type === "message" && text(m.payload) === "over-rtc"),
+  );
+  // 切换后不应再走 Relay
+  assert.equal(ta.sent.length, relayBeforeRtc);
+  assert.ok(leaderA.messages.some((m) => m.type === "rtc-frame"));
+
+  // B 侧也走 RTC 回一帧
+  await hubB.send(alice.userId, bytes("rtc-reply"));
+  await waitFor(() =>
+    leaderA.messages.some((m) => m.type === "message" && text(m.payload) === "rtc-reply"),
+  );
+
+  // 关闭 RTC，回到 Relay
+  leaderA.receive({ type: "rtc-state", peerId: bob.userId, state: "closed" });
+  leaderB.receive({ type: "rtc-state", peerId: alice.userId, state: "closed" });
   await tick();
-  assert.ok(transport.sent.length > relayBefore || transport.sent.length === relayBefore);
-  pending.catch(() => {});
-  hub.close();
+  const relayBeforeBack = ta.sent.length;
+  await hubA.send(bob.userId, bytes("back-relay"));
+  assert.ok(ta.sent.length > relayBeforeBack);
+  await waitFor(() =>
+    leaderB.messages.some((m) => m.type === "message" && text(m.payload) === "back-relay"),
+  );
+
+  hubA.close();
+  hubB.close();
 });
 
 test("RtcLeader drops a closed peer so a later open creates a fresh PC", async () => {

@@ -108,7 +108,7 @@
           {
             const { PeerSession } = await import("/nos/peer/session.js");
             const { createFakeLinkPair } = await import(
-              "/nos/peer/links/fake-link.js"
+              "/tests/peer/helpers/fake-link.js"
             );
 
             const [linkA, linkB] = createFakeLinkPair();
@@ -143,7 +143,7 @@
           {
             const { PeerSession } = await import("/nos/peer/session.js");
             const { createFakeLinkPair } = await import(
-              "/nos/peer/links/fake-link.js"
+              "/tests/peer/helpers/fake-link.js"
             );
 
             class FakeTimers {
@@ -219,7 +219,7 @@
         <script type="module">
           {
             const { PeerSession } = await import("/nos/peer/session.js");
-            const { FakeLink } = await import("/nos/peer/links/fake-link.js");
+            const { FakeLink } = await import("/tests/peer/helpers/fake-link.js");
 
             class FakeTimers {
               constructor() {

@@ -50,6 +50,12 @@ export class PeerHub {
     sessionOptions = {},
   } = {}) {
     if (!mux) throw new TypeError("PeerHub requires a mux");
+    if (!identity?.userId || typeof identity.sign !== "function") {
+      throw new TypeError("PeerHub requires an identity with a private key");
+    }
+    if (typeof resolvePublicKey !== "function") {
+      throw new TypeError("PeerHub requires resolvePublicKey");
+    }
     this.#mux = mux;
     this.#transport = transport;
     this.#identity = identity;
@@ -90,7 +96,7 @@ export class PeerHub {
     }
     for (const peerId of this.#sessions.keys()) {
       this.#sendCard(peerId).catch((err) => {
-        console.warn("[PeerHub] send card failed:", err);
+        if (!this.#closed) console.warn("[PeerHub] send card failed:", err);
       });
     }
     return this.#identity.card.toJSON();
@@ -183,10 +189,13 @@ export class PeerHub {
     let session = this.#sessions.get(peerId);
     if (session) return session;
 
-    // 有长期身份 + 公钥查询能力时启用链路层握手与整帧加密；
-    // 缺一不可，否则保留裸链路（仅用于底层测试/嵌入）。
-    const secureLink = this.#createSecureLink(peerId, link);
-    if (secureLink !== link) this.#secureLinks.set(peerId, secureLink);
+    const secureLink = new SecureLink({
+      link,
+      identity: this.#identity,
+      remoteId: peerId,
+      resolvePublicKey: this.#resolvePublicKey,
+    });
+    this.#secureLinks.set(peerId, secureLink);
 
     session = new PeerSession({
       link: secureLink,
@@ -200,20 +209,9 @@ export class PeerHub {
     this.#broadcast({ type: "peer-open", peerId });
     this.#requestRtc(peerId);
     this.#sendCard(peerId).catch((err) => {
-      console.warn("[PeerHub] send card failed:", err);
+      if (!this.#closed) console.warn("[PeerHub] send card failed:", err);
     });
     return session;
-  }
-
-  #createSecureLink(peerId, link) {
-    if (!this.#identity || typeof this.#identity.sign !== "function") return link;
-    if (typeof this.#resolvePublicKey !== "function") return link;
-    return new SecureLink({
-      link,
-      identity: this.#identity,
-      remoteId: peerId,
-      resolvePublicKey: this.#resolvePublicKey,
-    });
   }
 
   #wrapApp(data) {
@@ -276,9 +274,7 @@ export class PeerHub {
       },
     });
     this.#rtcLinks.set(peerId, proxy);
-    const secure = this.#secureLinks.get(peerId);
-    if (secure) secure.replaceLink(proxy);
-    else session.replaceLink(proxy);
+    this.#secureLinks.get(peerId)?.replaceLink(proxy);
     this.#leaderPort.postMessage({ type: "rtc-enabled", peerId });
   }
 
@@ -288,12 +284,7 @@ export class PeerHub {
     const proxy = this.#rtcLinks.get(peerId);
     if (!proxy) return;
     this.#rtcLinks.delete(peerId);
-    const session = this.#sessions.get(peerId);
-    if (session) {
-      const secure = this.#secureLinks.get(peerId);
-      if (secure) secure.replaceLink(this.#mux.link(peerId));
-      else session.replaceLink(this.#mux.link(peerId));
-    }
+    this.#secureLinks.get(peerId)?.replaceLink(this.#mux.link(peerId));
     this.#leaderPort?.postMessage({ type: "rtc-close", peerId });
   }
 

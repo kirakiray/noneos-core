@@ -14,7 +14,6 @@
 | `reorder-buffer.js` | 接收端重排、去重、窗口控制 |
 | `outbox.js` | 发送端未确认队列（当前内存实现） |
 | `session.js` | `PeerSession`：seq/ACK/重传/交付 |
-| `links/fake-link.js` | 内存双端链路，供测试使用 |
 | `links/secure-link.js` | 链路层握手 + 整帧 AEAD（临时 ECDH、HKDF、防重放） |
 | `relay/mux.js` | 一条 Relay 连接上按 from/to 复用多个 peer 帧 |
 | `relay/websocket-transport.js` | WebSocket 二进制传输（WebTransport 后续实现同一接口） |
@@ -42,7 +41,8 @@
 
 ```js
 import { PeerSession } from "/nos/peer/session.js";
-import { createFakeLinkPair } from "/nos/peer/links/fake-link.js";
+// FakeLink 只在测试里使用，放在 tests/peer/helpers 下，不随 nos 发布
+import { createFakeLinkPair } from "/tests/peer/helpers/fake-link.js";
 
 const [a, b] = createFakeLinkPair();
 const sender = new PeerSession({ link: a }).start();
@@ -156,7 +156,7 @@ await node.updateCard({ name: "新的名字" });
 - **链路层握手**：每个远端 peer 的链路包一层 `SecureLink`。双方各生成一次性 ECDH P-256 临时密钥 + 16 字节 nonce，hello 用长期身份私钥签名；会话密钥 = `HKDF(ECDH(临时密钥), salt=双方 nonce, info=双方临时公钥)`。
 - **整帧加密**：`PeerSession` 的完整帧（含 16 字节 seq/ack/type 头）一起做 AES-GCM。中继只能看到 mux 的 `from/to` 和密文，改头、伪造 ACK、改 seq 都会解密失败；旧会话的帧在新会话也解不开。
 - **公钥自证 + pin**：`public-keys.js` 校验 `userId == sha256(publicKey)`；SharedWorker 在 `nos-peer-pins` 空间做 TOFU pin，中继之后返回不同公钥直接拒绝。
-- **低层用法**：只有同时传入 `identity` 和 `resolvePublicKey` 时才启用 SecureLink；直接 new `PeerHub` 且缺任一项会保留裸链路，仅用于底层测试。业务请用 `PeerUser` / `PeerNode`。
+- **低层用法**：`PeerHub` 强制要求 `identity`（含私钥）和 `resolvePublicKey`，不存在裸链路模式。业务请用 `PeerUser` / `PeerNode`。
 - **发现层仍可被中继操纵**：服务发现（appId → userIds）仍由中继应答，恶意中继可以把结果换成自己的 userId。拿到 userId 后的链路是自证的（hash + 签名），但“这个 userId 是不是你要找的人”需要应用层或带外确认。
 - **会话绑定的副作用**：中继信箱里上一会话的密文帧在新会话里无法解密，会被丢弃；离线实时消息暂不保证。离线数据请用 Store（签名记录 + cache），持久化 Outbox / 信箱信封留待后续。
 - **仍然做不到**：中继可以拒绝服务、延迟、只转发一部分；也能看到谁和谁通信、时间与大小。单中继无法根治审查，匿名性不在模型内。
