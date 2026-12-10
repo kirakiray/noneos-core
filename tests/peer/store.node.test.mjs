@@ -665,6 +665,158 @@ test("rollback filtering does not stop pagination early", async () => {
   assert.equal(page3.nextCursor, null);
 });
 
+test("queryPage reports failed authors as partial errors", async () => {
+  const storage = new MemoryStorage();
+  const alice = await makeIdentity();
+  const record = await signRecord(alice, {
+    collection: "notes",
+    id: "ok",
+    payload: { ok: true },
+  });
+
+  const requester = createFakeNode(alice);
+  requester.peer("good-peer");
+  const bad = requester.peer("bad-peer");
+  bad.sendJson = async () => {
+    throw new Error("peer offline");
+  };
+  requester.onSend = (peerId, request) => {
+    if (peerId === "good-peer" && request.type === "query") {
+      respondRecords(requester, peerId, request, [record]);
+    }
+  };
+  // 禁止 #requestFrom 换 peer 重试，确保失败会进入 errors
+  requester.peers.length = 0;
+
+  const store = new ServiceStore(requester, "test-app", { storage });
+  const page = await store.queryPage({
+    from: ["good-peer", "bad-peer"],
+    authors: [alice.userId],
+    collection: "notes",
+    timeout: 100,
+  });
+
+  assert.deepEqual(page.records.map((item) => item.id), ["ok"]);
+  assert.equal(page.errors.length, 1);
+  assert.equal(page.errors[0].peerId, "bad-peer");
+  assert.equal(page.partial, true);
+});
+
+test("queryPage caps concurrent author requests", async () => {
+  const storage = new MemoryStorage();
+  const alice = await makeIdentity();
+  const requester = createFakeNode(alice);
+  const ids = Array.from({ length: 6 }, (_, index) => `peer-${index}`);
+  let active = 0;
+  let maxActive = 0;
+
+  for (const id of ids) {
+    const peer = requester.peer(id);
+    peer.sendJson = async (request) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await delay(10);
+      active -= 1;
+      respondRecords(requester, id, request, []);
+    };
+  }
+  requester.peers.length = 0;
+
+  const store = new ServiceStore(requester, "test-app", { storage });
+  const page = await store.queryPage({
+    from: ids,
+    authors: [alice.userId],
+    collection: "notes",
+    concurrency: 2,
+  });
+
+  assert.equal(maxActive <= 2, true);
+  assert.equal(page.records.length, 0);
+  assert.equal(page.errors.length, 0);
+});
+
+test("queryPage enforces a total response budget", async () => {
+  const storage = new MemoryStorage();
+  const alice = await makeIdentity();
+  const record = await signRecord(alice, {
+    collection: "notes",
+    id: "big",
+    payload: { body: "x".repeat(500) },
+  });
+  const requester = createFakeNode(alice);
+  requester.onSend = (peerId, request) => {
+    if (request.type === "query") {
+      respondRecords(requester, peerId, request, [record]);
+    }
+  };
+
+  const store = new ServiceStore(requester, "test-app", { storage });
+  await assert.rejects(
+    store.queryPage({
+      from: ["author-peer"],
+      authors: [alice.userId],
+      collection: "notes",
+      limit: 4,
+      maxResponseBytes: 50,
+    }),
+    (err) => err.code === "response-too-large",
+  );
+});
+
+test("StoreCache prunes by count and age", async () => {
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
+  const collection = new StoreCollection(service, "notes");
+  const cache = new StoreCache(service);
+
+  const first = await collection.put({ n: 1 }, { id: "c1" });
+  await delay(3);
+  const second = await collection.put({ n: 2 }, { id: "c2" });
+  await delay(3);
+  const third = await collection.put({ n: 3 }, { id: "c3" });
+  await cache.remember([first, second, third]);
+
+  const byCount = await cache.prune({
+    maxRecords: 1,
+    maxAgeMs: 365 * 24 * 60 * 60 * 1000,
+  });
+  assert.equal(byCount.removed, 2);
+  let page = await cache.queryPage({ collection: "notes" });
+  assert.deepEqual(page.records.map((record) => record.id), ["c3"]);
+
+  const byAge = await cache.prune({ maxAgeMs: 0, now: Date.now() + 1000 });
+  assert.equal(byAge.removed, 1);
+  page = await cache.queryPage({ collection: "notes" });
+  assert.equal(page.records.length, 0);
+});
+
+test("StoreCollection prunes old tombstones", async () => {
+  const storage = new MemoryStorage();
+  const service = makeService(storage);
+  const collection = new StoreCollection(service, "notes");
+
+  await collection.put({ n: 1 }, { id: "t1" });
+  await collection.delete("t1");
+
+  // 同一浏览器下的另一个身份，不能被当前身份的 prune 清掉
+  const other = await makeIdentity();
+  const otherCollection = new StoreCollection(makeService(storage, other), "notes");
+  await otherCollection.put({ n: 2 }, { id: "t2" });
+  await otherCollection.delete("t2");
+
+  assert.equal((await collection.listLocal({ includeDeleted: true })).length, 1);
+  const result = await collection.pruneTombstones({
+    olderThanMs: 0,
+    now: Date.now() + 1000,
+  });
+  assert.equal(result.removed, 1);
+  assert.equal((await collection.listLocal({ includeDeleted: true })).length, 0);
+  assert.equal(
+    (await otherCollection.listLocal({ includeDeleted: true })).length,
+    1,
+  );
+});
+
 test("PeerService exposes the hardened store", async () => {
   const storage = new MemoryStorage();
   const service = makeService(storage);

@@ -41,6 +41,7 @@ export class PeerSession {
   #reorder;
   #outbox = new Outbox();
   #handlers = new Set();
+  #closeHandlers = new Set();
   #unbindFrame = null;
   #unbindClose = null;
   #nextSeq = 1;
@@ -152,6 +153,17 @@ export class PeerSession {
     if (typeof handler !== "function") throw new TypeError("handler must be a function");
     this.#handlers.add(handler);
     return () => this.#handlers.delete(handler);
+  }
+
+  /** 会话关闭（心跳超时、链路关闭、主动 close）时触发一次。 */
+  onClose(handler) {
+    if (typeof handler !== "function") throw new TypeError("handler must be a function");
+    if (this.#state === "closed") {
+      handler({ reason: this.#closedReason });
+      return () => {};
+    }
+    this.#closeHandlers.add(handler);
+    return () => this.#closeHandlers.delete(handler);
   }
 
   /**
@@ -271,6 +283,16 @@ export class PeerSession {
     } catch {
       // 忽略 Link 关闭异常
     }
+
+    const closeHandlers = [...this.#closeHandlers];
+    this.#closeHandlers.clear();
+    for (const handler of closeHandlers) {
+      try {
+        handler({ reason });
+      } catch (err) {
+        this.#onError(err);
+      }
+    }
   }
 
   #transmit(entry) {
@@ -294,7 +316,8 @@ export class PeerSession {
     Promise.resolve()
       .then(() => this.#link.send(frame))
       .catch((err) => {
-        this.#onError(err);
+        // 会话已关闭时的链路拒绝不再上报，避免关闭后刷屏。
+        if (this.#state === "open") this.#onError(err);
       });
   }
 

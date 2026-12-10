@@ -126,6 +126,21 @@ test("PeerNode resolves one Peer instance and sends through it", async () => {
   assert.deepEqual(states, ["connecting", "open"]);
 });
 
+test("Peer can reopen after its session closes", async () => {
+  const { hub, node } = await createNode();
+  const bob = node.peer("bob");
+
+  await bob.sendText("first");
+  assert.equal(bob.state, "open");
+
+  hub.peerHandler?.({ peerId: "bob", state: "closed", reason: "heartbeat timeout" });
+  assert.equal(bob.state, "closed");
+
+  await bob.sendText("second");
+  assert.equal(text(hub.sent.at(-1).data), "second");
+  assert.equal(bob.state, "open");
+});
+
 test("PeerNode routes incoming messages and node events", async () => {
   const { hub, node } = await createNode();
   const alice = node.peer("alice");

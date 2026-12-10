@@ -115,10 +115,10 @@ export class Peer {
   }
 
   send(data, options = {}) {
-    if (this.#state === "closed") {
-      return Promise.reject(new Error(`peer ${this.#id} is closed`));
+    // 会话可能因心跳/链路抖动关闭；再次发送时允许重新建立会话。
+    if (this.#state === "idle" || this.#state === "closed") {
+      this.#setState("connecting");
     }
-    if (this.#state === "idle") this.#setState("connecting");
     return this.#node
       .send(this.#id, data, options)
       .then((receipt) => {
@@ -154,7 +154,7 @@ export class Peer {
 
   /** @internal 由 PeerNode 在 Hub 报告会话建立时调用 */
   _markOpen() {
-    if (this.#state !== "closed") this.#setState("open");
+    this.#setState("open");
   }
 
   /** @internal */

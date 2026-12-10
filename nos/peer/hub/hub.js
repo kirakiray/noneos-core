@@ -150,10 +150,8 @@ export class PeerHub {
   }
 
   notifyTransportClose(reason = "transport closed") {
-    for (const [peerId, session] of this.#sessions) {
-      this.#broadcast({ type: "peer-close", peerId, reason });
-      session.close(reason);
-    }
+    // session.close() 会走 #handleSessionClose：删除会话、关闭 RTC 代理并广播 peer-close。
+    for (const session of [...this.#sessions.values()]) session.close(reason);
     this.#sessions.clear();
     this.#secureLinks.clear();
     for (const port of this.#ports) {
@@ -204,14 +202,45 @@ export class PeerHub {
     session.onMessage((payload, meta) => {
       this.#handleSessionMessage(peerId, payload, meta);
     });
+    session.onClose(({ reason }) => {
+      this.#handleSessionClose(peerId, session, reason);
+    });
     session.start();
     this.#sessions.set(peerId, session);
     this.#broadcast({ type: "peer-open", peerId });
     this.#requestRtc(peerId);
     this.#sendCard(peerId).catch((err) => {
-      if (!this.#closed) console.warn("[PeerHub] send card failed:", err);
+      if (!this.#closed && this.#sessions.get(peerId) === session) {
+        console.warn("[PeerHub] send card failed:", err);
+      }
     });
     return session;
+  }
+
+  #handleSessionClose(peerId, session, reason) {
+    if (this.#sessions.get(peerId) !== session) return;
+    this.#sessions.delete(peerId);
+    this.#secureLinks.delete(peerId);
+
+    const proxy = this.#rtcLinks.get(peerId);
+    if (proxy) {
+      this.#rtcLinks.delete(peerId);
+      try {
+        proxy.close();
+      } catch {
+        // 代理可能已经关闭
+      }
+      try {
+        this.#leaderPort?.postMessage({ type: "rtc-close", peerId });
+      } catch {
+        // leader 端口可能已销毁
+      }
+    }
+
+    // 会话关闭（心跳超时/链路关闭）要让上层知道，并允许下一次 send 重建。
+    if (!this.#closed) {
+      this.#broadcast({ type: "peer-close", peerId, reason });
+    }
   }
 
   #wrapApp(data) {

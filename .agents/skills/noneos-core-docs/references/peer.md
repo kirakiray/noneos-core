@@ -158,12 +158,15 @@ const feed = await blog.store.query({
 - `put` 写入本地 `nos/storage` 并签名，记录带单调 `version`
 - `query` 拉取、验签、合并；首次拉取需要作者在线，`store.cache` 后可离线读取
 - `queryPage` 支持 `cursor` / `nextCursor`、多作者归并、稳定排序
+- `queryPage` 返回 `{ records, nextCursor, errors, partial }`；`errors` 是失败作者列表，`partial` 表示结果不完整
+- `queryPage({ concurrency, maxResponseBytes })` 限制并发作者数与总响应预算（默认 8 / 4MB）
 - `queryPage({ from, authors })`：`from` 是"向谁要"，`authors` 是"只接受谁的签名"（默认 = `from`）。转发场景用 `from: [缓存节点], authors: [原作者]`
 - 返回记录必须验签通过且 `authorId ∈ authors`；响应只接受请求目标 peer，第三方无法抢先应答
 - `version` 优先、`updatedAt` 其次做合并与防回滚；`updatedAt` 非法或超前 24h 的记录会被丢弃
 - 单条响应超过 512KB 返回 `response-too-large`，`queryPage` 自动降低 `limit` 重试
 - `delete` 写入 tombstone；默认查询过滤，`includeDeleted: true` 用于同步
-- `store.cache.sync` / `cache.queryPage` 提供显式读者缓存和离线读取
+- `store.cache.sync` / `cache.queryPage` 提供显式读者缓存和离线读取；`sync` 返回 `errors/partial/removed`，默认清理本 collection 超过 30 天/1 万条的缓存（`autoPrune: false` 关闭）
+- `cache.prune({ maxAgeMs, maxRecords })` 清理读者缓存；`collection.pruneTombstones({ olderThanMs })` 清理作者侧旧 tombstone（默认 90 天）
 - `cache.share({ from, collection, ttl })` 允许 B 转发 A 的缓存记录；C 仍验证 A 的签名
 - 写入需要带私钥的身份
 - 暂不包含实时订阅和删除恢复
@@ -211,6 +214,7 @@ const mux = new RelayMux({ transport, localId: identity.userId });
 const session = new PeerSession({ link: mux.link(remoteUserId) }).start();
 
 const result = await session.send(bytes); // { seq, acked, attempts }
+session.onClose(({ reason }) => console.log("closed:", reason));
 session.onMessage((payload, meta) => {});
 session.replaceLink(nextLink); // 换链路时重发未确认消息
 session.close();

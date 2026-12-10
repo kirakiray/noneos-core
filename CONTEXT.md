@@ -117,7 +117,7 @@
 > **5.0 用户互联已完成重写**：`nos/user`、`nos/publish`、`server/handshake`、`server/client` 及旧用例已移除；新实现为 `PeerUser + PeerNode + Peer + PeerIdentity + PeerSession + Link`：SecureLink（握手 + 整帧加密）→ WS Relay → RTC → SharedWorker 多标签，配合 Rust 中继、ECDSA 身份、服务发现与离线信箱。
 
 - `nos/peer/`（PeerUser + PeerRuntime + PeerNode + Peer + PeerIdentity + PeerCard + PeerProfile Store + Relay reconnect + PeerCredential + PeerSession + Store + Link（SecureLink）+ RelayMux + Hub + RTC，见 [nos/peer/README.md](nos/peer/README.md)）
-  - `store.js` 提供签名记录、`queryPage` cursor 分页（`from` 询问对象 / `authors` 作者白名单）、`delete` tombstone、`includeDeleted` 同步、`store.cache` 离线缓存和 `cache.share` 缓存转发；记录带单调 `version` 防回滚，单条响应超 512KB 返回 `response-too-large` 并由客户端降 `limit` 重试
+  - `store.js` 提供签名记录、`queryPage` cursor 分页（`from` 询问对象 / `authors` 作者白名单）、`delete` tombstone、`includeDeleted` 同步、`store.cache` 离线缓存和 `cache.share` 缓存转发；记录带单调 `version` 防回滚，单条响应超 512KB 返回 `response-too-large` 并由客户端降 `limit` 重试；查询返回 `errors/partial`、支持并发/总预算，缓存与 tombstone 提供 `prune`
 
 ### 暂无 CONTEXT.md 的模块
 

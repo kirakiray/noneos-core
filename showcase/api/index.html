@@ -148,7 +148,7 @@
         ServiceStore: {
           desc: "远端记录读取层：查询、分页和单条读取。",
           meta: "query({ from, authors }) · queryPage({ cursor }) · get(authorId, collection, id)",
-          detail: "负责找 Peer、发请求、验签、按版本/updatedAt 合并和 cursor 分页。from 是向谁要，authors 是只接受谁的签名；响应只接受目标 peer，记录带 version 防回滚。",
+          detail: "负责找 Peer、发请求、验签、按版本/updatedAt 合并和 cursor 分页。from 是向谁要，authors 是只接受谁的签名；响应只接受目标 peer，记录带 version 防回滚；失败作者进 errors，partial 表示结果不完整。",
         },
         StoreCollection: {
           desc: "作者自己的本地记录集合。",
@@ -157,7 +157,7 @@
         },
         StoreCache: {
           desc: "读者的本地缓存和缓存转发配置。",
-          meta: "cache.sync() · cache.queryPage() · cache.share({ from, collection, ttl }) · cache.unshare() · cache.clear()",
+          meta: "cache.sync() · cache.queryPage() · cache.prune() · cache.share({ from, collection, ttl }) · cache.unshare() · cache.clear()",
           detail: "缓存按 authorId + collection + id 保存；sync 从远端拉取并验签，share 允许其他读者通过本机读取这些作者的缓存。",
         },
         PeerRuntime: {

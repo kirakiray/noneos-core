@@ -220,6 +220,30 @@ const normalizeLimit = (limit, fallback = 20, max = 200) => {
   return Math.min(Math.max(value, 1), max);
 };
 
+/** 限并发执行，返回 allSettled 形状的结果数组。 */
+const runPool = async (items, concurrency, worker) => {
+  const results = new Array(items.length);
+  const requested = Number.isInteger(concurrency) && concurrency > 0 ? concurrency : 8;
+  const size = Math.max(1, Math.min(requested, items.length));
+  let next = 0;
+  const runners = Array.from({ length: size }, async () => {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      try {
+        results[index] = {
+          status: "fulfilled",
+          value: await worker(items[index], index),
+        };
+      } catch (reason) {
+        results[index] = { status: "rejected", reason };
+      }
+    }
+  });
+  await Promise.all(runners);
+  return results;
+};
+
 const recordMatches = (
   record,
   { appId, collection, since, cursor, includeDeleted = false },
@@ -437,6 +461,44 @@ export class StoreCollection {
     }
     return records;
   }
+
+  /**
+   * 清理本地 tombstone（作者侧删除日志）。
+   *
+   * 默认保留 90 天；删得太早会让还没同步过删除的读者"复活"旧记录，
+   * 所以默认值偏保守，且不自动执行。
+   */
+  async pruneTombstones({
+    olderThanMs = 90 * 24 * 60 * 60 * 1000,
+    now = Date.now(),
+  } = {}) {
+    const appId = this.#service.appId;
+    const collection = this.#name;
+    const owner = this.#service.node.identity?.id;
+    await ensureLocalOrder(this.#storage, appId, collection);
+
+    const prefix = `${DEL_PREFIX}${appId}:${collection}:`;
+    let removed = 0;
+    for await (const key of this.#storage.keys({ start: prefix })) {
+      if (!key.startsWith(prefix)) break;
+      const entry = parseOrderRest(key.slice(prefix.length), false);
+      if (!entry) continue;
+      if (entry.time >= now - olderThanMs) continue;
+
+      const recordKey = keyFor(appId, collection, entry.id);
+      const record = await this.#storage.getItem(recordKey);
+      if (!record) {
+        await this.#storage.removeItem(key);
+        continue;
+      }
+      // 同一浏览器可能有多个本地身份，只清理当前身份自己的 tombstone。
+      if (owner && record.authorId !== owner) continue;
+      await this.#storage.removeItem(recordKey);
+      await this.#storage.removeItem(key);
+      if (record.deleted) removed++;
+    }
+    return { removed };
+  }
 }
 
 export class StoreCache {
@@ -590,6 +652,11 @@ export class StoreCache {
     limit = 50,
     timeout = 3000,
     maxPages = 1000,
+    concurrency = 8,
+    maxResponseBytes = 4 * 1024 * 1024,
+    autoPrune = true,
+    maxCacheAgeMs = 30 * 24 * 60 * 60 * 1000,
+    maxCacheRecords = 10000,
   } = {}) {
     if (typeof collection !== "string" || !collection) {
       throw new TypeError("cache.sync requires a collection");
@@ -600,6 +667,7 @@ export class StoreCache {
     let fetched = 0;
     let updated = 0;
     let skipped = 0;
+    const errors = [];
 
     while (pages < maxPages) {
       const page = await this.#service.queryPage({
@@ -611,9 +679,14 @@ export class StoreCache {
         cursor,
         includeDeleted: true,
         timeout,
+        concurrency,
+        maxResponseBytes,
       });
       pages++;
       fetched += page.records.length;
+      if (Array.isArray(page.errors) && page.errors.length > 0) {
+        errors.push(...page.errors);
+      }
 
       const saved = await this.remember(page.records);
       updated += saved.updated;
@@ -630,7 +703,26 @@ export class StoreCache {
       cursor = page.nextCursor;
     }
 
-    return { fetched, updated, skipped, pages, cursor };
+    let removed = 0;
+    if (autoPrune) {
+      const pruned = await this.prune({
+        maxAgeMs: maxCacheAgeMs,
+        maxRecords: maxCacheRecords,
+        collection,
+      });
+      removed = pruned.removed;
+    }
+
+    return {
+      fetched,
+      updated,
+      skipped,
+      pages,
+      cursor,
+      errors,
+      partial: errors.length > 0,
+      removed,
+    };
   }
 
   async queryPage({
@@ -703,6 +795,53 @@ export class StoreCache {
     if (!record || !(await verifyRecord(record))) return null;
     if (record.deleted && !includeDeleted) return null;
     return record;
+  }
+
+  /**
+   * 按年龄和总条数清理读者缓存（包含缓存里的 tombstone）。
+   * 返回 { removed }。
+   */
+  async prune({
+    maxAgeMs = 30 * 24 * 60 * 60 * 1000,
+    maxRecords = 10000,
+    now = Date.now(),
+    collection,
+  } = {}) {
+    const prefix = collection
+      ? `${CACHE_PREFIX}${this.appId}:${collection}:`
+      : `${CACHE_PREFIX}${this.appId}:`;
+    const survivors = [];
+    let removed = 0;
+
+    for await (const key of this.#storage.keys({ start: prefix })) {
+      if (!key.startsWith(prefix)) break;
+      const record = await this.#storage.getItem(key);
+      if (!record) continue;
+      const cachedAt = parseTime(record.cachedAt ?? record.updatedAt);
+      const expired = cachedAt === null
+        || (Number.isFinite(maxAgeMs) && maxAgeMs >= 0 && cachedAt < now - maxAgeMs);
+      if (expired) {
+        await this.#storage.removeItem(key);
+        const orderKey = cacheOrderKeyFor(this.appId, record.collection, record);
+        if (orderKey) await this.#storage.removeItem(orderKey);
+        removed++;
+        continue;
+      }
+      survivors.push({ key, record, cachedAt });
+    }
+
+    if (Number.isFinite(maxRecords) && maxRecords >= 0 && survivors.length > maxRecords) {
+      survivors.sort((a, b) => a.cachedAt - b.cachedAt);
+      for (let index = 0; index < survivors.length - maxRecords; index++) {
+        const { key, record } = survivors[index];
+        await this.#storage.removeItem(key);
+        const orderKey = cacheOrderKeyFor(this.appId, record.collection, record);
+        if (orderKey) await this.#storage.removeItem(orderKey);
+        removed++;
+      }
+    }
+
+    return { removed };
   }
 
   async clear({ from = [], collection } = {}) {
@@ -778,7 +917,9 @@ export class ServiceStore {
    * - from：要询问的 peer（缓存转发场景传转发者）
    * - authors：可接受的作者集合，默认等于 from；返回记录必须由集合内作者签名
    *
-   * 返回 { records, nextCursor }；cursor 为 { updatedAt, id }。
+   * 返回 { records, nextCursor, errors, partial }；cursor 为 { updatedAt, id }。
+   * errors 记录失败作者（{ peerId, message, code }），partial 表示结果不完整。
+   * concurrency 限制同时请求的作者数；maxResponseBytes 限制本页总响应预算。
    */
   async queryPage({
     from = [],
@@ -789,6 +930,8 @@ export class ServiceStore {
     cursor = null,
     includeDeleted = false,
     timeout = 3000,
+    concurrency = 8,
+    maxResponseBytes = 4 * 1024 * 1024,
   } = {}) {
     if (typeof collection !== "string" || !collection) {
       throw new TypeError("queryPage requires a collection");
@@ -798,7 +941,7 @@ export class ServiceStore {
       ? new Set(peers.map((peer) => peer.id))
       : normalizeAuthorIds(authors);
     if (peers.length === 0 || authorIds.size === 0) {
-      return { records: [], nextCursor: null };
+      return { records: [], nextCursor: null, errors: [], partial: false };
     }
 
     let pageSize = normalizeLimit(limit);
@@ -813,6 +956,8 @@ export class ServiceStore {
           cursor,
           includeDeleted,
           timeout,
+          concurrency,
+          maxResponseBytes,
         });
       } catch (err) {
         // 响应超出帧预算时，整页降低 limit 重试，保证分页边界不错位。
@@ -876,9 +1021,16 @@ export class ServiceStore {
     cursor,
     includeDeleted,
     timeout,
+    concurrency,
+    maxResponseBytes,
   }) {
-    const results = await Promise.allSettled(
-      peers.map((peer) => this.#requestFrom(peer, {
+    const budget = Number.isFinite(maxResponseBytes) && maxResponseBytes > 0
+      ? maxResponseBytes
+      : 4 * 1024 * 1024;
+    let usedBytes = 0;
+
+    const results = await runPool(peers, Math.max(1, concurrency), async (peer) => {
+      const response = await this.#requestFrom(peer, {
         type: "query",
         collection,
         authors: [...authorIds],
@@ -886,13 +1038,31 @@ export class ServiceStore {
         limit: pageSize,
         cursor,
         includeDeleted,
-      }, timeout)),
-    );
+      }, timeout);
 
-    for (const result of results) {
-      if (result.status === "rejected" && result.reason?.code === "response-too-large") {
-        throw result.reason;
+      const records = response?.records;
+      if (Array.isArray(records)) {
+        usedBytes += encoder.encode(JSON.stringify(records)).byteLength;
+        if (usedBytes > budget) {
+          const error = new Error(
+            `store response budget exceeded: ${usedBytes} > ${budget} bytes`,
+          );
+          error.code = "response-too-large";
+          throw error;
+        }
       }
+      return response;
+    });
+
+    const errors = [];
+    for (const [index, result] of results.entries()) {
+      if (result.status === "fulfilled") continue;
+      if (result.reason?.code === "response-too-large") throw result.reason;
+      errors.push({
+        peerId: peers[index]?.id ?? null,
+        message: result.reason?.message || String(result.reason),
+        code: result.reason?.code || null,
+      });
     }
 
     const recordsByKey = new Map();
@@ -934,6 +1104,8 @@ export class ServiceStore {
       nextCursor: candidates.length >= pageSize && window.length > 0
         ? cursorOf(window.at(-1))
         : null,
+      errors,
+      partial: errors.length > 0,
     };
   }
 

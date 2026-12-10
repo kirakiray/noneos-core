@@ -89,7 +89,7 @@ class FakePort {
   }
 }
 
-const createHubPair = async () => {
+const createHubPair = async (sessionOptions = {}) => {
   const alice = await createIdentity();
   const bob = await createIdentity();
   const keys = new Map([
@@ -100,8 +100,8 @@ const createHubPair = async () => {
   const muxA = new RelayMux({ transport: ta, localId: alice.userId });
   const muxB = new RelayMux({ transport: tb, localId: bob.userId });
   const resolvePublicKey = async (id) => keys.get(id);
-  const hubA = new PeerHub({ mux: muxA, identity: alice, resolvePublicKey });
-  const hubB = new PeerHub({ mux: muxB, identity: bob, resolvePublicKey });
+  const hubA = new PeerHub({ mux: muxA, identity: alice, resolvePublicKey, sessionOptions });
+  const hubB = new PeerHub({ mux: muxB, identity: bob, resolvePublicKey, sessionOptions });
   return { alice, bob, keys, hubA, hubB, ta, tb };
 };
 
@@ -175,6 +175,41 @@ test("PeerHub broadcasts to all tabs and accepts sends from any tab", async () =
   );
   assert.ok(
     tabA2.messages.some((m) => m.type === "message" && text(m.payload) === "from-b"),
+  );
+
+  hubA.close();
+  hubB.close();
+});
+
+test("PeerHub recovers after a peer session closes", async () => {
+  const { bob, hubA, hubB, tb } = await createHubPair({
+    heartbeatInterval: 20,
+    heartbeatTimeout: 8,
+    ackTimeout: 40,
+    maxRetries: 1,
+  });
+  const tabA = new FakePort("a");
+  const tabB = new FakePort("b");
+  hubA.registerPort(tabA);
+  hubB.registerPort(tabB);
+
+  await hubA.send(bob.userId, bytes("first"));
+  await waitFor(() => tabB.messages.some((m) => m.type === "message"));
+
+  // 丢掉 B 的所有响应，让 A 的心跳超时
+  const originalSend = tb.send.bind(tb);
+  tb.send = async () => {};
+  await waitFor(() =>
+    tabA.messages.some((m) => m.type === "peer-close" && m.peerId === bob.userId),
+  );
+  const closed = tabA.messages.find((m) => m.type === "peer-close");
+  assert.match(closed.reason, /heartbeat timeout/);
+
+  // 恢复链路后，下一次 send 应自动重建会话
+  tb.send = originalSend;
+  await hubA.send(bob.userId, bytes("second"));
+  await waitFor(() =>
+    tabB.messages.some((m) => m.type === "message" && text(m.payload) === "second"),
   );
 
   hubA.close();

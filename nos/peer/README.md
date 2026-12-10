@@ -56,6 +56,7 @@ await sender.send(new TextEncoder().encode("hello"));
 
 `ping({ timeout })`：发送 PING/PONG，返回当前链路 RTT；`session.rtt` 保存最近一次结果。
 `replaceLink(link)`：切换底层链路，并按原 seq 重发所有未确认消息；接收端按 seq 去重。
+`onClose(handler)`：会话关闭（心跳超时/链路关闭/主动 close）时触发一次，`handler({ reason })`。
 
 ## PeerUser（推荐入口）
 
@@ -84,6 +85,7 @@ await blog.collection("posts").put(payload, { id });
 - `user.disconnect(relay)` 关闭单条 Relay；`user.reconnect(relay)` 手动重连（返回新的 `PeerNode`）
 - Relay 意外关闭时，Runtime 按指数退避自动重连（500ms 起，最大 30s），重连后重新声明 `serve()` 过的 appId
 - `peer.ping()` 通过当前 PeerSession 测端到端 RTT；`peer.rtt` / `peer.transport`（relay / rtc）
+- 会话因心跳/链路抖动关闭后，Hub 会清理 session/link 并广播 `peer-close`；下一次 `send` 自动重建会话，`Peer` 会从 closed 重新打开
 - RTC 默认使用 Google（`stun.l.google.com:19302`）和 Cloudflare（`stun.cloudflare.com:3478`）STUN；可通过 `hubOptions.rtcConfig` 替换或追加 TURN
 - Store 请求失败会在另一条可用 Relay 的 Peer 上重试一次
 
@@ -335,7 +337,9 @@ await blogB.store.cache.share({
 - `services.open(appId)` 返回 `PeerService`，不会自动声明；提供者调用 `serve()`。多次 `serve()` 会累积声明（Relay 端是整体替换，客户端每次发送全集）
 - `store.collection(name).put(payload, { id })` 写入本地并自动签名
 - `store.query({ from, collection, limit, since })` 从多个作者拉取、验签、合并
-- `store.queryPage({ from, authors, collection, limit, cursor, includeDeleted })` 稳定分页，返回 `{ records, nextCursor }`
+- `store.queryPage({ from, authors, collection, limit, cursor, includeDeleted, concurrency, maxResponseBytes })` 稳定分页，返回 `{ records, nextCursor, errors, partial }`
+  - `errors` 是失败作者列表（`{ peerId, message, code }`），`partial` 表示本页结果不完整；不再静默吞掉失败
+  - `concurrency` 限制同时请求的作者数（默认 8）；`maxResponseBytes` 限制本页总响应预算（默认 4MB），超限按 `response-too-large` 降 `limit` 重试
   - `from` 是"向谁要"（peer），`authors` 是"只接受谁签名的记录"（默认等于 `from`）
   - 转发/离线场景：`from: [缓存节点 B], authors: [原作者 A]`
   - 返回记录必须验签通过且 `authorId ∈ authors`；响应只接受本次请求目标 peer，第三方无法抢先应答
@@ -343,7 +347,10 @@ await blogB.store.cache.share({
 - 每条记录带单调 `version`（put/delete 递增）；同步/缓存合并时版本优先、其次 `updatedAt`，读者缓存过更高版本后拒绝回滚
 - `updatedAt` 非法或超前本地时钟 24h 以上的记录会被丢弃，避免排序与分页被污染
 - 单条响应超过 512KB（`MAX_STORE_RESPONSE_BYTES`）时返回 `error/response-too-large`，`queryPage` 会自动整页降低 `limit` 重试；不会静默截断分页
-- `store.cache.sync()` 拉取并缓存记录/tombstone
+- `store.cache.sync()` 拉取并缓存记录/tombstone；返回 `{ fetched, updated, skipped, pages, cursor, errors, partial, removed }`
+  - 默认在结束时清理本 collection 超过 30 天或超过 1 万条的缓存；`autoPrune: false` 可关闭
+- `cache.prune({ maxAgeMs, maxRecords, collection })` 手动清理读者缓存（含缓存 tombstone）
+- `collection.pruneTombstones({ olderThanMs })` 手动清理作者侧旧 tombstone（默认保留 90 天；删太早会让未同步的读者复活旧记录）
 - `cache.queryPage()` / `cache.get()` 只读缓存，可离线使用；读取时重新验签
 - `cache.clear()` 清理读者副本
 - `cache.share({ from, collection, ttl })` 允许其他用户通过本机读取这些作者的缓存
