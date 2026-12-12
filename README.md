@@ -22,7 +22,7 @@ Browser
 ├─ ofa.js app (Web Components / routing)
 ├─ nos/fs       OPFS virtual filesystem
 ├─ nos/storage  IndexedDB key-value storage
-├─ nos/peer     PeerNode + PeerSession + Link (5.0)
+├─ nos/peer     PeerUser / PeerRuntime / RelayNode + PeerSession + Link (5.0)
 │    ├─ RTC Link   leader tab owns RTCPeerConnection
 │    └─ WS Relay   SharedWorker owns the persistent relay connection
 └─ sw/          resource virtualization (/nos, /nos-lib, /gh, /npm, /$, /$mount-*)
@@ -100,7 +100,8 @@ Older granular Store demos remain in `showcase/cases/` as references, but are no
 - Files accessible via `/$dirName/path` HTTP-style URLs
 
 ### Peer Interconnect (`nos/peer/`)
-- `PeerNode` — domain entry: local identity, one relay connection, remote `Peer` handles, service discovery and lifecycle
+- `PeerRuntime` — identity-level runtime: multiple relay connections, peer handles, RTT routing, reconnect and service aggregation
+- `RelayNode` — one relay connection: auth, mux, service discovery and relay data
 - `PeerCard` — self-signed public profile card (userId, publicKey, profile, signature) stored with the identity and exchanged automatically between peers
 - `Store` — MVP for durable peer records: write locally, discover authors, pull and verify signed records on demand
 - `PeerSession` — transport-agnostic reliability: sequence numbers, cumulative ACK, retransmit, reorder buffer and dedup

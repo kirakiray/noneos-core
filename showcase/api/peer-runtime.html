@@ -25,7 +25,7 @@
       <div class="api-layout">
         <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html" aria-current="page">PeerRuntime</a><a href="/showcase/api/peer-node.html">PeerNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
+          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html" aria-current="page">PeerRuntime</a><a href="/showcase/api/relay-node.html">RelayNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
         </nav>
         <article class="api-doc">
           <st-markdown>
@@ -50,7 +50,7 @@ await blog.serve();
 
 - `serve()` 向所有连接声明
 - `find()` 合并去重
-- `peer(id)` 选择可用连接
+- `peer(id)` 返回 runtime 级句柄；`send()` 负责选路
 
 ## 属性
 
@@ -65,11 +65,13 @@ await runtime.probeNow(); // 立即探测
 
 默认每 15 秒做一次轻量 RTT 探测。延迟使用 EWMA 平滑，评分约为：
 
+RTC 由 runtime 内部的 `RtcNode` 协调：每个 peer 只向一条 Relay 请求 RTC，避免多 Relay 重复建 PC；真正的 PC 在 leader 标签页。
+
 ```text
 rtt * (1 + failureRate * 4)
 ```
 
-`peer()` 会优先选择评分更好的连接。
+`send()` / `ping()` 会在多条连接间优先选择评分更好的路径；`peer(id)` 返回的是 runtime 级句柄，不绑定某条 Relay。
 
 ## Relay 生命周期
 
@@ -78,7 +80,8 @@ await runtime.disconnect("ws://localhost:8081");
 await runtime.reconnect("ws://localhost:8081");
 
 runtime.state;             // open / reconnecting / closed
-runtime.peers(remoteId);   // 所有可用 Relay 上的 Peer
+runtime.peers(remoteId);   // runtime 级 Peer（一个远端一个）
+runtime.relayNodes;        // 同 runtime.nodes
 ```
 
 ## 关闭

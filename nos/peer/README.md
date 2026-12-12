@@ -1,6 +1,6 @@
-# nos/peer（Stage 1 / Stage 2 / Stage 4）
+# nos/peer（5.0）
 
-5.0 用户互联重写：业务入口 `PeerNode` + 传输无关的 `PeerSession` + Relay 多路复用 + SharedWorker Hub + leader 标签页 RTC。
+5.0 用户互联重写：业务入口 `PeerUser` + `PeerRuntime`（多 Relay）+ `Peer`（远端用户）+ `RelayNode`（单条 Relay）；`RtcNode` / `PeerSession` 是内部实现。
 
 ## 文件
 
@@ -22,13 +22,14 @@
 | `hub/client.js` | 页面侧 `PeerHubClient`（MessagePort RPC + leader RTC 绑定） |
 | `hub/rtc-proxy-link.js` | SharedWorker 内把帧代理给 leader 标签页 |
 | `rtc/leader.js` | leader 标签页内的 RTC：每个 peer 一个 RTCPeerConnection、DataChannel、SDP/ICE |
+| `rtc/node.js` | `RtcNode`：runtime 内部 RTC 协调器，每个 peer 只向一条 Relay 请求 RTC |
 | `identity.js` | ECDSA P-256 身份；`userId = SHA-256(publicKey)` |
 | `peer-identity.js` | `PeerIdentity`：身份领域对象（密钥 / 账号 / 卡片） |
 | `peer.js` | `Peer` / `PeerMessage` / `MessageReceipt`：远端用户句柄 |
 | `directory.js` | `PeerDirectory`：appId 服务发现，返回 `Peer` 对象 |
-| `node.js` | `PeerNode`：单条 Relay 连接（身份 + peers + 服务发现） |
+| `relay-node.js` | `RelayNode`：一条 Relay 连接（认证 / mux / 服务发现），不持有 Peer |
 | `user.js` | `PeerUser`：本地用户聚合根（identity + store + cache + 多连接） |
-| `runtime.js` | `PeerRuntime`：高级多连接运行时（多 Relay + 共享服务） |
+| `runtime.js` | `PeerRuntime`：多 Relay、Peer 句柄、选路/重连、服务聚合，内部 RtcNode |
 | `store.js` | `ServiceStore` / `PeerService`：存量数据记录、签名、拉取（Store MVP） |
 | `store-record.js` | Store 记录公共工具：签名载荷、版本/时间比较、时钟偏差校验 |
 | `store-share.js` | 缓存转发合并（版本优先去重、TTL 新鲜度） |
@@ -65,7 +66,7 @@ await sender.send(new TextEncoder().encode("hello"));
 ```js
 import { PeerUser } from "/nos/peer/index.js";
 
-const user = await PeerUser.ensure();
+const user = await PeerUser.ensure("my-app");
 await user.connect("ws://localhost:8081");
 await user.connect("ws://localhost:8082");
 
@@ -80,16 +81,16 @@ await blog.collection("posts").put(payload, { id });
 - `user.services.find(appId, { limit })` 合并多条 Relay 并去重；默认最多返回 10 个，Relay 端也会按 limit 截断
 - `user.connect()` 可以连接多条 Relay
 - Relay 会定期做轻量 RTT 探测；`user.relayStats` 查看延迟/失败率，`user.probeNow()` 立即探测
-- `peer()` 在多个连接间优先选择评分更好的路径；评分是 Relay RTT 的 EWMA，不是 RTC 往返延迟
-- 多个 `appId` 的 `user.store.open(appId)` 只创建应用服务，不会各建连接；底层共用同一个 `PeerNode` / `PeerSession`，消息按 appId 分流
-- `user.disconnect(relay)` 关闭单条 Relay；`user.reconnect(relay)` 手动重连（返回新的 `PeerNode`）
+- `send()` / `ping()` 在多个连接间优先选择评分更好的路径；`peer(id)` 返回 runtime 级句柄，不绑定某条 Relay；评分是 Relay RTT 的 EWMA，不是 RTC 往返延迟
+- 多个 `appId` 的 `user.store.open(appId)` 只创建应用服务，不会各建连接；底层共用同一个 `PeerRuntime` / `PeerSession`，消息按 appId 分流
+- `user.disconnect(relay)` 关闭单条 Relay；`user.reconnect(relay)` 手动重连（返回新的 `RelayNode`）
 - Relay 意外关闭时，Runtime 按指数退避自动重连（500ms 起，最大 30s），重连后重新声明 `serve()` 过的 appId
 - `peer.ping()` 通过当前 PeerSession 测端到端 RTT；`peer.rtt` / `peer.transport`（relay / rtc）
 - 会话因心跳/链路抖动关闭后，Hub 会清理 session/link 并广播 `peer-close`；下一次 `send` 自动重建会话，`Peer` 会从 closed 重新打开
 - RTC 默认使用 Google（`stun.l.google.com:19302`）和 Cloudflare（`stun.cloudflare.com:3478`）STUN；可通过 `hubOptions.rtcConfig` 替换或追加 TURN
 - Store 请求失败会在另一条可用 Relay 的 Peer 上重试一次
 
-`PeerIdentity` 只负责加密身份；`PeerNode` 是单连接底层；`PeerRuntime` 是高级运行时。普通业务优先用 `PeerUser`。
+`PeerIdentity` 只负责加密身份；`RelayNode` 是一条 Relay 连接；`PeerRuntime` 管理多条 Relay 和 Peer 句柄。普通业务优先用 `PeerUser`。
 
 ## 三个概念
 
@@ -142,15 +143,15 @@ await PeerCard.verify(card); // true
 卡片只包含公开资料，不包含私钥。PeerSession 建立后（通常首次发送消息时）会自动交换卡片；Hub 收到卡片后会校验签名和 `userId`，不通过则丢弃：
 
 ```js
-const node = await PeerNode.connect({ relay, account: "work" });
-const bob = node.peer(remoteId);
+const me = await PeerUser.ensure("work");
+const bob = me.peer(remoteId);
 
 bob.card;                    // 对方的 PeerCard，可能先为 null
 bob.on("card", (card) => {   // 收到/更新时触发
   console.log(card.name);
 });
 
-await node.updateCard({ name: "新的名字" });
+await me.updateCard({ name: "新的名字" });
 ```
 
 ## 安全模型（v2 链路）
@@ -158,7 +159,7 @@ await node.updateCard({ name: "新的名字" });
 - **链路层握手**：每个远端 peer 的链路包一层 `SecureLink`。双方各生成一次性 ECDH P-256 临时密钥 + 16 字节 nonce，hello 用长期身份私钥签名；会话密钥 = `HKDF(ECDH(临时密钥), salt=双方 nonce, info=双方临时公钥)`。
 - **整帧加密**：`PeerSession` 的完整帧（含 16 字节 seq/ack/type 头）一起做 AES-GCM。中继只能看到 mux 的 `from/to` 和密文，改头、伪造 ACK、改 seq 都会解密失败；旧会话的帧在新会话也解不开。
 - **公钥自证 + pin**：`public-keys.js` 校验 `userId == sha256(publicKey)`；SharedWorker 在 `nos-peer-pins` 空间做 TOFU pin，中继之后返回不同公钥直接拒绝。
-- **低层用法**：`PeerHub` 强制要求 `identity`（含私钥）和 `resolvePublicKey`，不存在裸链路模式。业务请用 `PeerUser` / `PeerNode`。
+- **低层用法**：`PeerHub` 强制要求 `identity`（含私钥）和 `resolvePublicKey`，不存在裸链路模式。业务请用 `PeerUser` / `PeerRuntime` / `RelayNode`。
 - **发现层仍可被中继操纵**：服务发现（appId → userIds）仍由中继应答，恶意中继可以把结果换成自己的 userId。拿到 userId 后的链路是自证的（hash + 签名），但“这个 userId 是不是你要找的人”需要应用层或带外确认。
 - **会话绑定的副作用**：中继信箱里上一会话的密文帧在新会话里无法解密，会被丢弃；离线实时消息暂不保证。离线数据请用 Store（签名记录 + cache），持久化 Outbox / 信箱信封留待后续。
 - **仍然做不到**：中继可以拒绝服务、延迟、只转发一部分；也能看到谁和谁通信、时间与大小。单中继无法根治审查，匿名性不在模型内。
@@ -224,44 +225,30 @@ await PeerCredential.verify(credential); // true
 
 `verify()` 只检查公钥归属、签名和是否被篡改，不解释 `data` 中的权限、过期时间等业务字段；这些由应用层判断。
 
-## PeerNode（应用推荐入口）
+## RelayNode 与 PeerRuntime（底层/单连接）
 
 ```js
-import { PeerNode } from "/nos/peer/index.js";
+import { PeerUser, RelayNode } from "/nos/peer/index.js";
 
-const node = await PeerNode.connect({ relay: "ws://localhost:8081" });
+const me = await PeerUser.ensure("my-app");
 
-node.on("message", (message) => {
-  console.log(message.from, message.text);
-});
+const relayNode = new RelayNode(me);
+await relayNode.connect({ relay: "ws://localhost:8081" });
 
-const bob = node.peer("bob-user-id");
-bob.on("message", (message) => console.log("bob:", message.text));
-bob.on("state", ({ state }) => console.log("bob state:", state));
-
-await bob.sendText("hello");
-await bob.sendJson({ type: "ping" });
-
-await node.services.serve("chat-v1");
-const peers = await node.services.find("chat-v1"); // Peer[]
-console.log(peers.map((peer) => peer.id));
+const bob = me.peer(bobId);       // Peer 归 runtime 管
+await bob.sendText("hello");      // 自动用这条 Relay，必要时升级 RTC
 ```
 
-- `PeerNode.connect()` 省略 `identity` 时由 SharedWorker 从 `nos/storage` 加载/创建身份，页面只拿到公钥（`node.identity.hasPrivateKey === false`）；传入 `identity` 则页面持有私钥，可直接签名
-- 账号名通过 `account` 指定，省略时为 `"default"`；同一域名下可以保存多个用户：
-  ```js
-  const me = await PeerNode.connect({ relay, account: "default" });
-  const work = await PeerNode.connect({ relay, account: "work" });
-  ```
-- 身份层同样按账号名加载：`PeerIdentity.ensure()`（default）或 `PeerIdentity.ensure("work")`；有则复用，没有才创建
-- 传入 `identity` 时 `account` 会自动取 `identity.account`，不需要重复传；只有让 `PeerNode` 自己加载身份时才用 `account` 选择账号
-- `name` 是 SharedWorker 通道名，不是卡片昵称；默认是 `noneos-peer-<account>`，普通多账号场景不需要传。只有要自定义多标签页共享边界时才手动指定 `name`
-- `node.peer(id)` 对同一 `userId` 返回同一个 `Peer` 实例
-- `node.updateCard(patch)` 更新本机卡片并同步给已连接的对端
-- `peer.card` 是对端的公开卡片（会话建立后才有）；`peer.on("card", handler)` 监听卡片到达/更新
-- `Peer.state`：`idle` → `connecting` → `open` → `closed`
-- `PeerNode.close()` 会关闭所有 Peer 和底层 Hub
-- Event：`PeerNode` 的 `peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 的 `message` / `card` / `state` / `error`
+- `new RelayNode(me)` 会自动纳入 `me.nodes`，`me.peer/updateCard/close` 都能管到它；
+- `relayNode.send(peerId, data)` **数据帧强制走这条 Relay**（即使该 peer 的会话已经升级 RTC）；业务优先用 `me.peer(peerId).send...`，由 runtime 自动选 Relay/RTC
+- `RelayNode` 只负责一条 Relay：认证、mux、服务发现、Relay 数据；不持有 Peer；
+- `PeerRuntime` 管理多条 Relay、Peer 句柄、按 RTT 选路、断线重连和服务聚合；
+- `RtcNode` 是 runtime 内部单例：每个 peer 只向一条 Relay 请求 RTC，避免多 Relay 重复建 PC；真正的 PC 在 leader 标签页；
+- `me.connect({ relay })` 是 `new RelayNode(me).connect(...)` 的托管语法糖，返回 `RelayNode`；
+- `PeerRuntime` Event：`peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 的 event：`message` / `card` / `state` / `error`；
+- `Peer.state`：`idle` → `connecting` → `open` → `closed`；
+- 账号由 `PeerUser.ensure(account)` 决定，`RelayNode` 从 owner 继承，不再有默认账号；
+- 同一账号下可用不同 `name` 创建多个独立 RelayNode；`me.connect` 会自动带序号。
 
 ## Store（存量数据 MVP）
 
@@ -370,7 +357,7 @@ MVP 限制：
 
 ## Hub（低层）
 
-`PeerNode` 内部使用 `PeerHubClient`。只有需要直接操作 MessagePort / 多标签页广播时才使用它。
+`PeerRuntime` / `RelayNode` 内部使用 `PeerHubClient`。只有需要直接操作 MessagePort / 多标签页广播时才使用它。
 
 ```js
 import { PeerHubClient } from "/nos/peer/hub/client.js";
@@ -384,7 +371,7 @@ hub.onPeer(({ peerId, state }) => console.log(peerId, state));
 await hub.send("bob", new TextEncoder().encode("hello"));
 ```
 
-同名 `PeerHubClient` 会复用同一个 SharedWorker；一个 Hub 只能绑定一个账号，需要多账号时用 `PeerNode`（它会自动区分账号）。
+同名 `PeerHubClient` 会复用同一个 SharedWorker；一个 Hub 只能绑定一个账号，需要多账号时用 `PeerUser.ensure(account)`（每个账号独立 runtime）。
 
 ## 测试
 

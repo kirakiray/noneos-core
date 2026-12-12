@@ -32,7 +32,9 @@ export class PeerHub {
   #leaderPort = null;
   #rtcLinks = new Map();
   #rtcRequested = new Set();
+  #rtcWanted = new Set();
   #secureLinks = new Map();
+  #relayListeners = new Map();
   #resolvePublicKey = null;
   #identity = null;
   #account;
@@ -143,10 +145,38 @@ export class PeerHub {
     };
   }
 
-  async send(peerId, data, { reliable = true } = {}) {
+  async send(peerId, data, { reliable = true, relayOnly = false } = {}) {
     if (this.#closed) throw new Error("PeerHub is closed");
     const session = this.#ensureSession(peerId);
-    return session.send(this.#wrapApp(data), { reliable });
+    const payload = this.#wrapApp(data);
+    if (!relayOnly) return session.send(payload, { reliable });
+
+    // RelayNode 的语义：这条发送必须经过 Relay，即使会话已升级到 RTC。
+    const secure = this.#secureLinks.get(peerId);
+    const relayLink = this.#mux.link(peerId);
+    return session.send(payload, {
+      reliable,
+      via: (frame) => secure.sendThrough(relayLink, frame),
+    });
+  }
+
+  /** RTC 激活时保留 Relay 监听，保证 Relay-only 帧仍能收到。 */
+  #listenRelay(peerId, secure) {
+    if (this.#relayListeners.has(peerId)) return;
+    const relayLink = this.#mux.link(peerId);
+    const unbind = relayLink.onFrame((frame) => secure.receive(frame));
+    this.#relayListeners.set(peerId, unbind);
+  }
+
+  #stopRelayListener(peerId) {
+    const unbind = this.#relayListeners.get(peerId);
+    if (!unbind) return;
+    this.#relayListeners.delete(peerId);
+    try {
+      unbind();
+    } catch {
+      // 链路可能已经关闭
+    }
   }
 
   notifyTransportClose(reason = "transport closed") {
@@ -154,6 +184,7 @@ export class PeerHub {
     for (const session of [...this.#sessions.values()]) session.close(reason);
     this.#sessions.clear();
     this.#secureLinks.clear();
+    for (const peerId of [...this.#relayListeners.keys()]) this.#stopRelayListener(peerId);
     for (const port of this.#ports) {
       try {
         port.postMessage({ type: "hub-close", reason });
@@ -173,6 +204,7 @@ export class PeerHub {
       session.close(reason);
     }
     this.#sessions.clear();
+    for (const peerId of [...this.#relayListeners.keys()]) this.#stopRelayListener(peerId);
     for (const proxy of this.#rtcLinks.values()) proxy.close();
     this.#rtcLinks.clear();
     for (const secure of this.#secureLinks.values()) secure.close?.();
@@ -208,7 +240,6 @@ export class PeerHub {
     session.start();
     this.#sessions.set(peerId, session);
     this.#broadcast({ type: "peer-open", peerId });
-    this.#requestRtc(peerId);
     this.#sendCard(peerId).catch((err) => {
       if (!this.#closed && this.#sessions.get(peerId) === session) {
         console.warn("[PeerHub] send card failed:", err);
@@ -221,6 +252,9 @@ export class PeerHub {
     if (this.#sessions.get(peerId) !== session) return;
     this.#sessions.delete(peerId);
     this.#secureLinks.delete(peerId);
+    this.#stopRelayListener(peerId);
+    this.#rtcWanted.delete(peerId);
+    this.#rtcRequested.delete(peerId);
 
     const proxy = this.#rtcLinks.get(peerId);
     if (proxy) {
@@ -279,13 +313,24 @@ export class PeerHub {
     this.#leaderPort = port;
     port.postMessage({ type: "leader" });
     this.#rtcRequested.clear();
-    for (const peerId of this.#sessions.keys()) this.#requestRtc(peerId);
+    for (const peerId of this.#rtcWanted) this.#requestRtc(peerId);
+  }
+
+  /**
+   * 由 PeerRuntime 的 RtcNode 调用：只对明确想要的 peer 尝试 RTC，
+   * 避免每条 Relay 都自动建一条 PC。
+   */
+  requestRtc(peerId) {
+    if (!peerId || this.#closed) return false;
+    this.#rtcWanted.add(peerId);
+    return this.#requestRtc(peerId);
   }
 
   #requestRtc(peerId) {
-    if (!this.#leaderPort || this.#rtcLinks.has(peerId) || this.#rtcRequested.has(peerId)) return;
+    if (!this.#leaderPort || this.#rtcLinks.has(peerId) || this.#rtcRequested.has(peerId)) return false;
     this.#rtcRequested.add(peerId);
     this.#leaderPort.postMessage({ type: "rtc-open", peerId });
+    return true;
   }
 
   #switchToRtc(peerId) {
@@ -303,7 +348,12 @@ export class PeerHub {
       },
     });
     this.#rtcLinks.set(peerId, proxy);
-    this.#secureLinks.get(peerId)?.replaceLink(proxy);
+    const secure = this.#secureLinks.get(peerId);
+    if (secure) {
+      secure.replaceLink(proxy);
+      // RTC 激活后仍保留 Relay 监听，RelayNode 的强制 Relay 帧才能被收到。
+      this.#listenRelay(peerId, secure);
+    }
     this.#leaderPort.postMessage({ type: "rtc-enabled", peerId });
   }
 
@@ -313,6 +363,7 @@ export class PeerHub {
     const proxy = this.#rtcLinks.get(peerId);
     if (!proxy) return;
     this.#rtcLinks.delete(peerId);
+    this.#stopRelayListener(peerId);
     this.#secureLinks.get(peerId)?.replaceLink(this.#mux.link(peerId));
     this.#leaderPort?.postMessage({ type: "rtc-close", peerId });
   }
@@ -380,6 +431,10 @@ export class PeerHub {
       this.#rtcLinks.get(message.peerId)?.receive(toBytes(message.frame));
       return;
     }
+    if (message.type === "rtc-request") {
+      this.requestRtc(message.peerId);
+      return;
+    }
     if (message.type === "rtc-state") {
       if (message.state === "connected") this.#switchToRtc(message.peerId);
       else this.#switchToRelay(message.peerId);
@@ -444,6 +499,7 @@ export class PeerHub {
     if (message.type === "send") {
       this.send(message.peerId, message.data, {
         reliable: message.reliable !== false,
+        relayOnly: message.relayOnly === true,
       })
         .then((result) => {
           port.postMessage({ type: "sent", id: message.id, result });

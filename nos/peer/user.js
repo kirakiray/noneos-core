@@ -37,7 +37,14 @@ export class PeerUser {
     this.#store = new UserStore(this);
   }
 
-  static async ensure(account = "default") {
+  /**
+   * 加载/创建指定账号的本地用户。
+   * account 必填：同一 origin 下不显式指定会容易让多个功能共用身份槽。
+   */
+  static async ensure(account) {
+    if (typeof account !== "string" || !account.trim()) {
+      throw new TypeError("PeerUser.ensure requires an account name");
+    }
     return new PeerUser(await PeerIdentity.ensure(account));
   }
 
@@ -71,6 +78,10 @@ export class PeerUser {
 
   get nodes() {
     return this.#runtime.nodes;
+  }
+
+  get relayNodes() {
+    return this.#runtime.relayNodes;
   }
 
   get runtime() {

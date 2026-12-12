@@ -188,7 +188,7 @@
 
       async function connect() {
         await closeNodes();
-        userA = await PeerUser.ensure();
+        userA = await PeerUser.ensure("delete-user");
         userB = await PeerUser.ensure("delete-author");
         await userA.updateCard({ name: "读者 A", bio: "查看删除" });
         await userB.updateCard({ name: "作者 B", bio: "测试 tombstone" });
@@ -296,7 +296,7 @@
 const RELAY_URL = "ws://localhost:8081";
 const SERVICE_ID = "noneos-case-blog-delete";
 
-const userA = await PeerUser.ensure();
+const userA = await PeerUser.ensure("delete-user");
 const userB = await PeerUser.ensure("delete-author");
 
 await userA.connect(RELAY_URL);

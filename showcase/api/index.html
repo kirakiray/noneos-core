@@ -71,7 +71,7 @@
                 <div class="api-fork">
                   <div class="api-fork-branch">
                     <span class="api-arrow">→</span>
-                    <a class="api-chip" href="/showcase/api/peer-node.html">PeerNode</a>
+                    <a class="api-chip" href="/showcase/api/relay-node.html">RelayNode</a>
                     <span class="api-arrow">→</span>
                     <a class="api-chip" href="/showcase/api/peer.html">Peer</a>
                     <span class="api-arrow">→</span>
@@ -94,7 +94,7 @@
           <div class="api-links">
             <a href="/showcase/api/peer-user.html">PeerUser</a>
             <a href="/showcase/api/peer-runtime.html">PeerRuntime</a>
-            <a href="/showcase/api/peer-node.html">PeerNode</a>
+            <a href="/showcase/api/relay-node.html">RelayNode</a>
             <a href="/showcase/api/peer-identity.html">PeerIdentity</a>
             <a href="/showcase/api/peer-card.html">PeerCard</a>
             <a href="/showcase/api/peer-credential.html">PeerCredential</a>
@@ -107,7 +107,7 @@
 
           <div class="api-note">
             推荐入口是 <code>PeerUser</code>。只有在需要单连接细节时才使用
-            <code>PeerNode</code>；<code>PeerSession</code> 属于底层实现。
+            <code>RelayNode</code>；<code>PeerSession</code> 属于底层实现。
           </div>
         </div>
       </section>
@@ -117,8 +117,8 @@
       const API_INFO = {
         PeerUser: {
           desc: "本地用户聚合根，业务层的默认入口。",
-          meta: "PeerUser.ensure() · fromIdentity() · connect() · store.open() · services.find() · peer() · send() · close()",
-          detail: "拥有 identity、Store、缓存、服务发现和多条 Relay 连接。普通应用只需要面对 PeerUser，不需要直接管理 PeerNode 或 PeerRuntime。",
+          meta: "PeerUser.ensure(account) · fromIdentity() · connect() · store.open() · services.find() · peer() · send() · close()",
+          detail: "拥有 identity、Store、缓存、服务发现和多条 Relay 连接。普通应用只需要面对 PeerUser，不需要直接管理 RelayNode 或 PeerRuntime。",
         },
         PeerIdentity: {
           desc: "ECDSA P-256 密钥、账号、userId、签名和公开卡片。",
@@ -163,17 +163,17 @@
         PeerRuntime: {
           desc: "身份级多连接运行时。",
           meta: "PeerRuntime.create(identity) · connect(relay) · services · peer(id) · close()",
-          detail: "一个 identity 可以同时连接多条 Relay；services.serve 会声明到所有连接，find 会合并去重，peer 会优先选择可用连接。",
+          detail: "一个 identity 可以同时连接多条 Relay；services.serve 会声明到所有连接，find 会合并去重，send 会按 RTT 选择路径；RTC 由内部 RtcNode 统一协调。",
         },
-        PeerNode: {
-          desc: "单条 Relay 连接。",
-          meta: "PeerNode.connect({ relay, identity }) · peer(id) · send() · services · close()",
-          detail: "底层连接 API。每条 PeerNode 有自己的 Hub 和 RTC；多 Relay 业务优先使用 PeerUser。",
+        RelayNode: {
+          desc: "一条 Relay 连接，绑定一个 PeerUser。",
+          meta: "new RelayNode(me) · connect({ relay }) · send(peerId, data) · registerServices() · lookupService() · close()",
+          detail: "只负责一条 Relay 的认证、mux、服务发现和 Relay 数据，不持有 Peer；send() 强制走 Relay，不会因会话升级 RTC 而改变。Peer 由 PeerRuntime 管理，RTC 由内部 RtcNode 协调。",
         },
         Peer: {
           desc: "远端用户句柄。",
           meta: "peer.id · state · card · on('message' | 'card' | 'state') · sendText() · sendJson()",
-          detail: "同一个 userId 在同一个 PeerNode 下返回同一个 Peer；消息通过 PeerSession 可靠传输，RTC 可用时优先走 RTC。",
+          detail: "同一个 userId 在 PeerRuntime 下返回同一个 Peer；消息通过 PeerSession 可靠传输，RTC 可用时优先走 RTC。",
         },
         PeerSession: {
           desc: "底层可靠消息会话。",

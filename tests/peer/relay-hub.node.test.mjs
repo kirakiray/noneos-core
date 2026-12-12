@@ -200,13 +200,15 @@ test("PeerHub recovers after a peer session closes", async () => {
   const originalSend = tb.send.bind(tb);
   tb.send = async () => {};
   await waitFor(() =>
-    tabA.messages.some((m) => m.type === "peer-close" && m.peerId === bob.userId),
+    tabA.messages.some((m) => m.type === "peer-close" && m.peerId === bob.userId) &&
+    tabB.messages.some((m) => m.type === "peer-close" && m.peerId !== bob.userId),
   );
   const closed = tabA.messages.find((m) => m.type === "peer-close");
   assert.match(closed.reason, /heartbeat timeout/);
 
   // 恢复链路后，下一次 send 应自动重建会话
   tb.send = originalSend;
+  await new Promise((resolve) => setTimeout(resolve, 20));
   await hubA.send(bob.userId, bytes("second"));
   await waitFor(() =>
     tabB.messages.some((m) => m.type === "message" && text(m.payload) === "second"),

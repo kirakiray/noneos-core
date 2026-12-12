@@ -9,7 +9,7 @@ export class PeerDirectory {
   #services = new Map();
 
   constructor(node) {
-    if (!node) throw new TypeError("PeerDirectory requires a PeerNode");
+    if (!node) throw new TypeError("PeerDirectory requires a PeerRuntime");
     this.#node = node;
   }
 

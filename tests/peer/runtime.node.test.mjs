@@ -15,6 +15,7 @@ class FakeHub {
     this.messageHandler = null;
     this.peerHandler = null;
     this.cardHandler = null;
+    this.closeHandler = null;
   }
 
   async connect({ identity }) {
@@ -57,8 +58,17 @@ class FakeHub {
     return this.directory.get(appId) || [];
   }
 
+  onClose(handler) {
+    this.closeHandler = handler;
+    return () => {
+      if (this.closeHandler === handler) this.closeHandler = null;
+    };
+  }
+
   async close() {
+    if (this.closed) return;
     this.closed = true;
+    this.closeHandler?.();
   }
 }
 
@@ -109,12 +119,12 @@ test("PeerRuntime reroutes a peer to a surviving connection", async () => {
   const first = await runtime.connect({ relay: "ws://relay-a.test", hub: hubA });
   await runtime.connect({ relay: "ws://relay-b.test", hub: hubB });
 
-  const before = runtime.peer("bob");
+  const bob = runtime.peer("bob");
   await first.close();
-  const after = runtime.peer("bob");
 
-  assert.notEqual(after, before);
-  assert.equal(after.state, "idle");
+  // Peer 是 runtime 级句柄，换 Relay 不换对象
+  assert.equal(runtime.peer("bob"), bob);
+  assert.equal(bob.state, "idle");
 });
 
 test("PeerRuntime records RTT scores for each relay", async () => {
@@ -157,50 +167,22 @@ test("PeerRuntime disconnects and reconnects a relay without losing others", asy
 
 test("PeerRuntime automatically reconnects a closed relay with backoff", async () => {
   const runtime = await newRuntime();
-  const created = [];
+  const hub = new FakeHub();
 
-  const factory = async ({ relay }) => {
-    const node = {
-      relay,
-      state: "open",
-      peers: [],
-      registered: [],
-      handlers: new Set(),
-      on(type, handler) {
-        if (type === "close") this.handlers.add(handler);
-        return () => this.handlers.delete(handler);
-      },
-      async probe() {
-        return 1;
-      },
-      async registerServices(appIds) {
-        this.registered.push(...appIds);
-      },
-      async close() {
-        this.state = "closed";
-        for (const handler of this.handlers) handler();
-      },
-    };
-    created.push(node);
-    return node;
-  };
-
-  const nodeA = await runtime.connect({
-    relay: "ws://relay-auto.test",
-    factory,
-  });
+  const nodeA = await runtime.connect({ relay: "ws://relay-auto.test", hub });
   await runtime.services.serve("blog");
-  assert.deepEqual(nodeA.registered, ["blog"]);
+  assert.deepEqual(hub.registered, ["blog"]);
   assert.equal(runtime.state, "open");
-  await nodeA.close();
+
+  hub.close();
+  await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(runtime.state, "reconnecting");
 
   await new Promise((resolve) => setTimeout(resolve, 650));
   assert.equal(runtime.nodes.length, 1);
   assert.equal(runtime.nodes[0].state, "open");
   assert.notEqual(runtime.nodes[0], nodeA);
-  assert.equal(created.length, 2);
-  assert.deepEqual(created[1].registered, ["blog"]);
+  assert.deepEqual(hub.registered, ["blog", "blog"]);
 });
 
 test("a closed runtime rejects new connections", async () => {

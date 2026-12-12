@@ -45,7 +45,7 @@ API 结构图与各 API 文档：[`/showcase/api/index.html`](/showcase/api/inde
 ## 说明
 
 - 案例 01 依赖 Service Worker 的 `/$` 路由；首次打开时 `nos-version` 会自动安装。
-- 案例 02 的用户由 `PeerUser.ensure()` 管理，卡片直接挂在 `user.card` 上。
+- 案例 02 的用户由 `PeerUser.ensure("account")` 管理，卡片直接挂在 `user.card` 上。
 - 案例 03 是第一层：两个 `PeerUser` 连接 Relay，查看节点并直接发送消息。
 - 案例 04 是第二层：作者发布 Store 记录并 `serve()`，读者 `find()` 后 `queryPage()`，再写入本地缓存。
 - 案例 06 演示 identity 级 `PeerUser` 和双 Relay、手动断开/重连与意外断线自动重连；需要同时启动 8081 / 8082。

@@ -222,6 +222,8 @@ test("PeerHub switches to RTC proxy and back on close", async () => {
   hubB.registerPort(leaderB);
 
   await hubA.send(bob.userId, bytes("relay-first"));
+  hubA.requestRtc(bob.userId);
+  hubB.requestRtc(alice.userId);
   await waitFor(() =>
     leaderA.messages.some((m) => m.type === "rtc-open" && m.peerId === bob.userId) &&
     leaderB.messages.some((m) => m.type === "rtc-open" && m.peerId === alice.userId),
@@ -242,6 +244,19 @@ test("PeerHub switches to RTC proxy and back on close", async () => {
   // 切换后不应再走 Relay
   assert.equal(ta.sent.length, relayBeforeRtc);
   assert.ok(leaderA.messages.some((m) => m.type === "rtc-frame"));
+
+  // RelayNode 语义：即使会话已升级 RTC，relayOnly 仍必须经过 Relay
+  const relayFramesBefore = ta.sent.length;
+  const rtcFramesBefore = leaderA.messages.filter((m) => m.type === "rtc-frame").length;
+  await hubA.send(bob.userId, bytes("relay-only"), { relayOnly: true });
+  await waitFor(() =>
+    leaderB.messages.some((m) => m.type === "message" && text(m.payload) === "relay-only"),
+  );
+  assert.ok(ta.sent.length > relayFramesBefore);
+  assert.equal(
+    leaderA.messages.filter((m) => m.type === "rtc-frame").length,
+    rtcFramesBefore,
+  );
 
   // B 侧也走 RTC 回一帧
   await hubB.send(alice.userId, bytes("rtc-reply"));

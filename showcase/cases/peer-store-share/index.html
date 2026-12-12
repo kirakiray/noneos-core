@@ -201,7 +201,7 @@
 
       async function connect() {
         await closeUsers();
-        userA = await PeerUser.ensure();
+        userA = await PeerUser.ensure("share-author");
         userB = await PeerUser.ensure("share-cache");
         userC = await PeerUser.ensure("share-reader");
         await userA.updateCard({ name: "作者 A", bio: "原创作者" });
@@ -330,7 +330,7 @@
           try {
             if (index === 0) {
               if (wizard.current === index) setStatus(status, "连接中", "busy");
-              codeHistory.set(index, "连接 A、B、C", `const userA = await PeerUser.ensure();
+              codeHistory.set(index, "连接 A、B、C", `const userA = await PeerUser.ensure("share-author");
 const userB = await PeerUser.ensure("share-cache");
 const userC = await PeerUser.ensure("share-reader");
 

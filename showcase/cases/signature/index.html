@@ -78,7 +78,7 @@
               <div class="case-step-kicker">Step 01</div>
               <h2>加载签名用户</h2>
               <div class="case-copy">
-                <p>签名需要带私钥的 <code>PeerIdentity</code>。这里通过 <code>PeerUser.ensure()</code> 加载。</p>
+                <p>签名需要带私钥的 <code>PeerIdentity</code>。这里通过 <code>PeerUser.ensure("signature-user")</code> 加载。</p>
               </div>
               <div class="case-actions">
                 <st-button variant="outlined" class="case-run">重新加载</st-button>
@@ -189,7 +189,7 @@
       }
 
       async function load() {
-        user = await PeerUser.ensure();
+        user = await PeerUser.ensure("signature-user");
         signature = "";
         setStatus(status, "用户已加载", "ok");
         resultSteps.set(0, "用户身份", `
@@ -254,7 +254,7 @@
               if (wizard.current === index) setStatus(status, "加载中", "busy");
               codeHistory.set(index, "加载用户", `import { PeerUser } from "/nos/peer/index.js";
 
-const user = await PeerUser.ensure();
+const user = await PeerUser.ensure("signature-user");
 
 console.log(user.id);
 console.log(user.identity.hasPrivateKey);`);

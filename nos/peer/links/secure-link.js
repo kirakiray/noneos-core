@@ -82,6 +82,9 @@ export class SecureLink {
   #key = null;
   #ready = false;
   #closed = false;
+  #readyPromise;
+  #readyResolve = null;
+  #readyReject = null;
 
   #outbox = [];
   #incoming = [];
@@ -119,6 +122,11 @@ export class SecureLink {
     this.#resolvePublicKey = resolvePublicKey;
     this.#helloInterval = helloInterval;
     this.#helloRetries = helloRetries;
+    this.#readyPromise = new Promise((resolve, reject) => {
+      this.#readyResolve = resolve;
+      this.#readyReject = reject;
+    });
+    this.#readyPromise.catch(() => {});
     this.#bind(link);
     this.#start();
   }
@@ -195,6 +203,8 @@ export class SecureLink {
     this.#incoming = [];
     this.#ready = false;
     this.#key = null;
+    this.#readyReject?.(new Error("secure link closed"));
+    this.#readyReject = null;
     this.#local = null;
     this.#localPromise = null;
     const handler = this.#closeHandler;
@@ -360,6 +370,8 @@ export class SecureLink {
     this.#remote = hello;
     this.#key = key;
     this.#ready = true;
+    this.#readyResolve?.();
+    this.#readyResolve = null;
     if (this.#helloTimer) {
       clearInterval(this.#helloTimer);
       this.#helloTimer = null;
@@ -415,6 +427,29 @@ export class SecureLink {
       false,
       ["encrypt", "decrypt"],
     );
+  }
+
+  /** 等待握手完成；会话关闭时 reject。 */
+  waitReady() {
+    if (this.#ready) return Promise.resolve();
+    if (this.#closed) return Promise.reject(new Error("secure link is closed"));
+    return this.#readyPromise;
+  }
+
+  /**
+   * 用指定底层链路发送一整帧（仍使用当前会话密钥）。
+   * 供 RelayNode 强制走 Relay 时使用；会话在 RTC 上也可以把数据塞回 Relay。
+   */
+  async sendThrough(link, frame) {
+    if (!link) throw new TypeError("sendThrough requires a link");
+    await this.waitReady();
+    if (this.#state !== "open") throw new Error("secure link is closed");
+    return link.send(await this.#seal(frame));
+  }
+
+  /** 接收来自非当前链路的帧（例如 RTC 激活时仍需接收 Relay 上的强制帧）。 */
+  receive(frame) {
+    this.#onData(frame);
   }
 
   async #sendNow(frame) {

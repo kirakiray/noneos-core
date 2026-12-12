@@ -169,10 +169,11 @@ export class PeerSession {
   /**
    * 发送一条消息
    * @param {Uint8Array|ArrayBuffer|ArrayBufferView|string} data
-   * @param {{ reliable?: boolean }} [options]
+   * @param {{ reliable?: boolean, via?: null | ((frame: Uint8Array) => Promise<void>) }} [options]
+   *   via：可选的自定义发送通道（例如 RelayNode 强制走 Relay 链路）
    * @returns {Promise<{ seq: number, acked: boolean, attempts: number }>}
    */
-  async send(data, { reliable = true } = {}) {
+  async send(data, { reliable = true, via = null } = {}) {
     if (this.#state !== "open") {
       throw new Error(`cannot send in state "${this.#state}"`);
     }
@@ -181,15 +182,15 @@ export class PeerSession {
     const seq = this.#nextSeq++;
 
     if (!reliable) {
-      await this.#link.send(
-        encodeFrame({
-          type: FrameType.DATA,
-          flags: 0,
-          seq,
-          ack: this.#reorder.receivedThrough,
-          payload,
-        }),
-      );
+      const frame = encodeFrame({
+        type: FrameType.DATA,
+        flags: 0,
+        seq,
+        ack: this.#reorder.receivedThrough,
+        payload,
+      });
+      if (via) await via(frame);
+      else await this.#link.send(frame);
       return { seq, acked: false, attempts: 1 };
     }
 
@@ -199,6 +200,7 @@ export class PeerSession {
       attempts: 0,
       timer: null,
       settled: false,
+      via,
       resolve: null,
       reject: null,
     };
@@ -314,7 +316,7 @@ export class PeerSession {
     });
 
     Promise.resolve()
-      .then(() => this.#link.send(frame))
+      .then(() => (entry.via ? entry.via(frame) : this.#link.send(frame)))
       .catch((err) => {
         // 会话已关闭时的链路拒绝不再上报，避免关闭后刷屏。
         if (this.#state === "open") this.#onError(err);

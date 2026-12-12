@@ -54,7 +54,7 @@ export class MessageReceipt {
 }
 
 export class Peer {
-  #node;
+  #runtime;
   #id;
   #state = "idle";
   #card = null;
@@ -62,12 +62,14 @@ export class Peer {
   #transport = "relay";
   #emitter = new Emitter();
 
-  constructor(node, id) {
-    if (!node) throw new TypeError("Peer requires a PeerNode");
+  constructor(runtime, id) {
+    if (!runtime || typeof runtime.send !== "function") {
+      throw new TypeError("Peer requires a PeerRuntime");
+    }
     if (typeof id !== "string" || !id) {
       throw new TypeError("Peer id must be a non-empty string");
     }
-    this.#node = node;
+    this.#runtime = runtime;
     this.#id = id;
   }
 
@@ -96,11 +98,11 @@ export class Peer {
   }
 
   get relay() {
-    return this.#node?.relay ?? null;
+    return this.#runtime.relayFor?.(this.#id)?.relay ?? null;
   }
 
   async ping(options = {}) {
-    const result = await this.#node.ping(this.#id, options);
+    const result = await this.#runtime.ping(this.#id, options);
     this.#rtt = result?.rtt ?? null;
     this.#transport = result?.transport ?? this.#transport;
     if (this.#state === "idle") this.#setState("open");
@@ -119,7 +121,7 @@ export class Peer {
     if (this.#state === "idle" || this.#state === "closed") {
       this.#setState("connecting");
     }
-    return this.#node
+    return this.#runtime
       .send(this.#id, data, options)
       .then((receipt) => {
         this.#setState("open");
@@ -140,19 +142,19 @@ export class Peer {
     return this.send(new TextEncoder().encode(JSON.stringify(value)));
   }
 
-  /** @internal 由 PeerNode 在收到消息时调用 */
+  /** @internal 由 PeerRuntime 在收到消息时调用 */
   _receive(message) {
     this.#setState("open");
     this.#emitter.emit("message", message);
   }
 
-  /** @internal 由 PeerNode 在收到远端卡片时调用 */
+  /** @internal 由 PeerRuntime 在收到远端卡片时调用 */
   _setCard(card) {
     this.#card = PeerCard.from(card);
     this.#emitter.emit("card", this.#card);
   }
 
-  /** @internal 由 PeerNode 在 Hub 报告会话建立时调用 */
+  /** @internal 由 PeerRuntime 在 Hub 报告会话建立时调用 */
   _markOpen() {
     this.#setState("open");
   }

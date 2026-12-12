@@ -25,7 +25,7 @@
       <div class="api-layout">
         <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html" aria-current="page">PeerUser</a><a href="/showcase/api/peer-runtime.html">PeerRuntime</a><a href="/showcase/api/peer-node.html">PeerNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
+          <a href="/showcase/api/peer-user.html" aria-current="page">PeerUser</a><a href="/showcase/api/peer-runtime.html">PeerRuntime</a><a href="/showcase/api/relay-node.html">RelayNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
         </nav>
         <article class="api-doc">
           <st-markdown>
@@ -36,7 +36,7 @@
 ```js
 import { PeerUser } from "/nos/peer/index.js";
 
-const user = await PeerUser.ensure();
+const user = await PeerUser.ensure("my-app");
 await user.connect("ws://localhost:8081");
 
 const blog = await user.store.open("noneos-blog");
@@ -45,8 +45,8 @@ const blog = await user.store.open("noneos-blog");
 ## 创建
 
 ```js
-await PeerUser.ensure();             // default
-await PeerUser.ensure("work");       // 其他账号
+await PeerUser.ensure("my-app");     // 必填账号
+await PeerUser.ensure("work");       // 另一个账号
 PeerUser.fromIdentity(identity);     // 已有 PeerIdentity
 ```
 
@@ -84,7 +84,7 @@ const chat = await user.store.open("noneos-chat");
 ```text
 PeerUser
   └─ PeerRuntime
-       └─ PeerNode
+       └─ RelayNode × N
             └─ PeerSession / RTC / WS
 ```
 

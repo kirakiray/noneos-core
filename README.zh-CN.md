@@ -22,7 +22,7 @@ Browser
 ├─ ofa.js 应用（Web Components / 路由）
 ├─ nos/fs       OPFS 虚拟文件系统
 ├─ nos/storage  IndexedDB 键值存储
-├─ nos/peer     PeerNode + PeerSession + Link（5.0）
+├─ nos/peer     PeerUser / PeerRuntime / RelayNode + PeerSession + Link（5.0）
 │    ├─ RTC Link   leader 标签页持有 RTCPeerConnection
 │    └─ WS Relay   SharedWorker 持有常驻中继连接
 └─ sw/          资源虚拟化（/nos、/nos-lib、/gh、/npm、/$、/$mount-*）
@@ -100,7 +100,8 @@ API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.
 - 文件可通过 `/$dirName/path` 风格的 HTTP URL 访问
 
 ### Peer 用户互联(`nos/peer/`)
-- `PeerNode` — 业务入口：本地身份、一条 Relay 连接、远端 `Peer` 句柄、服务发现与生命周期
+- `PeerRuntime` — 身份级运行时：多条 Relay、远端 `Peer` 句柄、按 RTT 选路、重连与服务聚合
+- `RelayNode` — 一条 Relay 连接：认证、mux、服务发现与 Relay 数据
 - `PeerCard` — 自带 userId / publicKey / 签名的公开资料卡片，随身份保存并在连接后自动交换
 - `Store` — 存量数据 MVP：写入本地、发现作者、按需拉取并验证签名记录
 - `PeerSession` — 与传输无关的可靠性：序号、累计 ACK、重传、乱序缓冲与去重

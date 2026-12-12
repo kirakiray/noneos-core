@@ -270,7 +270,7 @@
 
       async function connect() {
         await closeNodes();
-        userA = await PeerUser.ensure();
+        userA = await PeerUser.ensure("store-owner");
         userB = await PeerUser.ensure("store-author");
         await userA.updateCard({ name: "读者 A", bio: "正在找博客" });
         await userB.updateCard({ name: "作者 B", bio: "写浏览器里的博客" });
@@ -395,7 +395,7 @@
 const RELAY_URL = "ws://localhost:8081";
 const SERVICE_ID = "noneos-case-blog";
 
-const userA = await PeerUser.ensure();
+const userA = await PeerUser.ensure("store-owner");
 const userB = await PeerUser.ensure("store-author");
 
 await userA.connect(RELAY_URL);

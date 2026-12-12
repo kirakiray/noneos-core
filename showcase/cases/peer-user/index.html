@@ -39,7 +39,7 @@
         <div class="case-eyebrow">Peer user</div>
         <h1>一个身份，多条 Relay</h1>
         <p>
-          <code>PeerUser</code> 跟着身份走。<code>PeerNode</code> 只是一条连接；
+          <code>PeerUser</code> 跟着身份走。<code>RelayNode</code> 只是一条连接；
           同一个身份可以同时连接多个 Relay，服务只需打开一次。
         </p>
         <div class="case-tags">
@@ -100,7 +100,7 @@
               <div class="case-copy">
                 <p>
                   <code>blogB</code> 挂在 <code>userB</code> 上，不挂在某条
-                  <code>PeerNode</code> 上。<code>serve()</code> 会向两个 Relay 同时声明。
+                  <code>RelayNode</code> 上。<code>serve()</code> 会向两个 Relay 同时声明。
                 </p>
               </div>
               <div class="case-actions">
@@ -184,7 +184,7 @@
               <h2>模拟意外断线</h2>
               <div class="case-copy">
                 <p>
-                  直接关闭当前 PeerNode，模拟 Relay 意外断开；Runtime 应在退避后创建新节点，
+                  直接关闭当前 RelayNode，模拟 Relay 意外断开；Runtime 应在退避后创建新节点，
                   并把已经 serve 的服务重新声明。
                 </p>
               </div>
@@ -261,7 +261,7 @@
 
       async function connect() {
         await closeRuntimes();
-        userA = await PeerUser.ensure();
+        userA = await PeerUser.ensure("runtime-owner");
         userB = await PeerUser.ensure("runtime-author");
         await userA.updateCard({ name: "读者 A", bio: "多 Relay 读者" });
         await userB.updateCard({ name: "作者 B", bio: "多 Relay 作者" });
@@ -434,7 +434,7 @@
           try {
             if (index === 0) {
               if (wizard.current === index) setStatus(status, "连接中", "busy");
-              codeHistory.set(index, "连接两个 Relay", `const userA = await PeerUser.ensure();
+              codeHistory.set(index, "连接两个 Relay", `const userA = await PeerUser.ensure("runtime-owner");
 const userB = await PeerUser.ensure("runtime-author");
 
 await Promise.all([
@@ -450,7 +450,7 @@ console.log(userA.nodes.length, userB.nodes.length);`);
             }
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
-              codeHistory.set(index, "发布并 serve", `// 服务跟着 user/identity，不跟某条 PeerNode
+              codeHistory.set(index, "发布并 serve", `// 服务跟着 user/identity，不跟某条 RelayNode
 const blogB = await userB.store.open("noneos-case-blog-runtime");
 await blogB.serve();
 

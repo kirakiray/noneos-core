@@ -2,7 +2,7 @@
  * SharedWorker Hub 客户端（Stage 2）
  *
  * 页面侧只持有 MessagePort；连接、PeerSession、加密都在 hub 内。
- * 业务层通常使用 PeerNode 包装，只有需要直接操作端口时才用本类。
+ * 业务层通常使用 PeerRuntime / RelayNode 包装，只有需要直接操作端口时才用本类。
  */
 import { toBytes } from "../bytes.js";
 import { normalizeAccount } from "../accounts.js";
@@ -51,7 +51,7 @@ export class PeerHubClient {
     };
   }
 
-  /** 订阅远端会话状态（open / closed），供 PeerNode 维护 Peer 状态。 */
+  /** 订阅远端会话状态（open / closed），供 PeerRuntime 维护 Peer 状态。 */
   onPeer(handler) {
     this.#peerHandler = handler;
     return () => {
@@ -130,12 +130,24 @@ export class PeerHubClient {
     return this;
   }
 
-  send(peerId, data, { reliable = true } = {}) {
-    return this.request("send", { peerId, data: toBytes(data), reliable });
+  send(peerId, data, { reliable = true, relayOnly = false } = {}) {
+    return this.request("send", {
+      peerId,
+      data: toBytes(data),
+      reliable,
+      relayOnly: relayOnly === true,
+    });
   }
 
   ping(peerId, { timeout = 3000 } = {}) {
     return this.request("ping", { peerId, timeout });
+  }
+
+  /** 请求为某个 peer 升级 RTC（实际由 leader 标签页执行）。 */
+  requestRtc(peerId) {
+    if (this.#closed) return Promise.reject(new Error("hub client is closed"));
+    this.#port.postMessage({ type: "rtc-request", peerId });
+    return Promise.resolve(true);
   }
 
   setCard(card) {

@@ -68,7 +68,7 @@
               <h2>创建或加载本机用户</h2>
               <div class="case-copy">
                 <p>
-                  <code>PeerUser.ensure()</code> 会从
+                  <code>PeerUser.ensure("profile-user")</code> 会从
                   <code>nos/storage</code> 读取已有身份；如果没有，就用 WebCrypto
                   生成一对 P-256 密钥并保存。不填账号名时使用
                   <code>default</code>，同一域名下可以保存多个账号。
@@ -289,14 +289,14 @@
           try {
             setStatus(status, "运行中", "busy");
             if (index === 0) {
-              user = await PeerUser.ensure();
+              user = await PeerUser.ensure("profile-user");
               profile = user.card;
               resultSteps.clear();
               renderProfile(0, "身份卡片");
               setStatus(status, "身份已就绪", "ok");
               codeHistory.set(index, "创建/加载用户", `import { PeerUser } from "/nos/peer/index.js";
 
-const user = await PeerUser.ensure();
+const user = await PeerUser.ensure("profile-user");
 
 console.log("userId:", user.id);
 console.log("publicKey:", user.identity.publicKey);`);

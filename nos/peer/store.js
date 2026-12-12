@@ -1291,7 +1291,7 @@ export class PeerService {
 
   constructor(node, appId, options = {}) {
     if (!node || typeof node.on !== "function") {
-      throw new TypeError("PeerService requires a PeerNode");
+      throw new TypeError("PeerService requires a PeerRuntime or RelayNode");
     }
     if (typeof appId !== "string" || !appId) {
       throw new TypeError("PeerService requires an appId");

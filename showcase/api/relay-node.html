@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>API · PeerNode | NoneOS Core</title>
+    <title>API · RelayNode | NoneOS Core</title>
     <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
     <link rel="stylesheet" href="/showcase/api/api.css" />
     <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
@@ -15,67 +15,78 @@
       <header class="api-topbar">
         <a href="/index.html">← NoneOS Core</a>
         <a href="/showcase/api/index.html">API 文档</a>
-        <span class="spread">Peer API / PeerNode</span>
+        <span class="spread">Peer API / RelayNode</span>
       </header>
       <section class="api-hero">
         <div class="api-eyebrow">API reference</div>
-        <h1>PeerNode</h1>
-        <p>单条 Relay 连接</p>
+        <h1>RelayNode</h1>
+        <p>一条 Relay 连接，绑定一个 PeerUser</p>
       </section>
       <div class="api-layout">
         <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html">PeerRuntime</a><a href="/showcase/api/peer-node.html" aria-current="page">PeerNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
+          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html">PeerRuntime</a><a href="/showcase/api/relay-node.html" aria-current="page">RelayNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
         </nav>
         <article class="api-doc">
           <st-markdown>
-# PeerNode
+# RelayNode
 
-一条 Relay 连接。底层 API，多 Relay 场景优先用 `PeerUser`。
+一条 Relay 连接，绑定一个 `PeerUser`。它只负责认证、mux、服务发现和 Relay 数据；`Peer` 句柄归 `PeerUser` / `PeerRuntime` 管。
 
 ```js
-import { PeerNode } from "/nos/peer/index.js";
+import { PeerUser, RelayNode } from "/nos/peer/index.js";
 
-const node = await PeerNode.connect({
-  relay: "ws://localhost:8081",
-  identity,
-});
+const me = await PeerUser.ensure("my-app");
+
+const relayNode = new RelayNode(me);
+await relayNode.connect({ relay: "ws://localhost:8081" });
 ```
+
+`new RelayNode(me)` 会自动纳入 `me.nodes`，`me.peer/updateCard/close` 都能管到它。
 
 ## Peer 与消息
 
 ```js
-const peer = node.peer(remoteUserId);
-peer.on("message", (message) => console.log(message.text));
+const bob = me.peer(remoteUserId);          // Peer 归 runtime
+bob.on("message", (message) => console.log(message.text));
+await bob.sendText("hello");
 
-await peer.sendText("hello");
+// 低层直发（不需要 Peer 句柄）
+await relayNode.send(remoteUserId, new TextEncoder().encode("hello"));
 ```
+
+`relayNode.send()` 的**数据帧始终走这条 Relay**，即使该 peer 的会话已经被 runtime 升级为 RTC。需要自动选 Relay/RTC 时用 `me.peer(...).send...` 或 `me.send(...)`。
 
 ## 事件
 
 ```js
-node.on("message", (message) => {});
-node.on("peer", (peer) => {});
-node.on("card", (card) => {});
-node.on("state", ({ state }) => {});
-node.on("error", ({ error }) => {});
-node.on("close", () => {});
+relayNode.on("message", ({ payload, peerId, seq }) => {});
+relayNode.on("peer", ({ peerId, state }) => {});
+relayNode.on("card", ({ peerId, card }) => {});
+relayNode.on("state", ({ state }) => {});
+relayNode.on("close", ({ reason }) => {});
 ```
 
 ## 服务
 
 ```js
-await node.services.serve("chat-v1");
-const peers = await node.services.find("chat-v1");
+await relayNode.registerServices(["chat-v1"]);
+const userIds = await relayNode.lookupService("chat-v1");
 ```
 
 ## ping
 
 ```js
-const { rtt, transport } = await node.ping(remoteId);
+const { rtt, transport } = await relayNode.ping(remoteId);
 ```
 
-测量该 Peer 当前链路 RTT，并返回 `relay` / `rtc`。
+测量该 peer 当前链路 RTT，并返回 `relay` / `rtc`。
+
+## 与 runtime 的关系
+
+- `me.connect({ relay })` 等价于 `new RelayNode(me).connect(...)`，返回 `RelayNode`；
+- 多个 `RelayNode` 由 `PeerRuntime` 选路、重连、聚合服务；
+- RTC 由 runtime 内部的 `RtcNode` 协调，业务不直接操作；真正的 PC 在 leader 标签页。
 
           </st-markdown>
         </article>

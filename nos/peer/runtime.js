@@ -1,17 +1,23 @@
 /**
  * PeerRuntime：身份级运行时
  *
- * 一个 identity 可以连接多个 Relay。PeerNode 只代表一条连接，
- * PeerRuntime 负责把服务、事件和远端 Peer 聚合到同一个身份下。
+ * 一个 identity 可以连接多个 Relay。它负责：
+ * - 创建/管理多条 RelayNode
+ * - 远端 Peer 句柄（每个 peer 一个，跨 Relay 复用）
+ * - 选路（按 Relay RTT/失败率）、断线重连、健康探测
+ * - 服务发现聚合
+ * - 内部 RtcNode 协调（每个 peer 只向一条 Relay 请求 RTC）
  */
 import { Emitter } from "./emitter.js";
 import { PeerIdentity } from "./peer-identity.js";
-import { PeerNode } from "./node.js";
+import { RelayNode } from "./relay-node.js";
+import { Peer, PeerMessage, MessageReceipt } from "./peer.js";
 import { PeerDirectory } from "./directory.js";
+import { RtcNode } from "./rtc/node.js";
 import { DEFAULT_ACCOUNT, normalizeAccount } from "./accounts.js";
 
 const resolveIdentity = async (identity) => {
-  if (!identity) return PeerIdentity.ensure();
+  if (!identity) throw new TypeError("PeerRuntime requires an identity");
   if (identity instanceof PeerIdentity) return identity;
   if (typeof identity.sign === "function") return new PeerIdentity(identity);
   return PeerIdentity.fromKeys({
@@ -23,9 +29,12 @@ const resolveIdentity = async (identity) => {
 export class PeerRuntime {
   #identity;
   #account;
-  #nodes = [];
+  #relayNodes = [];
+  #peers = new Map();
+  #peerRelay = new Map();
   #emitter = new Emitter();
   #directory;
+  #rtc;
   #nextConnection = 1;
   #probeInterval;
   #probeTimer;
@@ -40,6 +49,7 @@ export class PeerRuntime {
     this.#identity = identity;
     this.#account = normalizeAccount(identity.account ?? DEFAULT_ACCOUNT);
     this.#probeInterval = probeInterval;
+    this.#rtc = new RtcNode(this);
   }
 
   static async create(identity, options = {}) {
@@ -68,43 +78,29 @@ export class PeerRuntime {
 
   get state() {
     if (this.#reconnectTimers.size > 0) return "reconnecting";
-    if (this.#nodes.some((node) => node.state === "open")) return "open";
-    if (this.#nodes.some((node) => node.state === "connecting")) return "connecting";
-    if (this.#nodes.length > 0) return "closed";
+    if (this.#relayNodes.some((node) => node.state === "open")) return "open";
+    if (this.#relayNodes.some((node) => node.state === "connecting")) return "connecting";
+    if (this.#relayNodes.length > 0) return "closed";
     return "idle";
   }
 
+  /** 所有 RelayNode（也提供 relayNodes 别名）。 */
   get nodes() {
-    return [...this.#nodes];
+    return [...this.#relayNodes];
+  }
+
+  get relayNodes() {
+    return [...this.#relayNodes];
+  }
+
+  /** 内部 RTC 协调器（高级/测试用，不是业务 API）。 */
+  get rtc() {
+    return this.#rtc;
   }
 
   get services() {
     this.#directory ??= new PeerDirectory(this);
     return this.#directory;
-  }
-
-  /**
-   * 新建一条 Relay 连接。identity 固定为运行时身份。
-   * @param {string|object} options relay 地址或 PeerNode.connect 参数
-   */
-  async connect(options = {}) {
-    if (this.#closed) throw new Error("PeerRuntime is closed");
-    const config = typeof options === "string" ? { relay: options } : options;
-    const index = this.#nextConnection++;
-    const factory = config.factory ?? PeerNode.connect;
-    const node = await factory({
-      ...config,
-      identity: this.#identity,
-      account: this.#account,
-      name: config.name ?? `noneos-peer-${this.#account}-${index}`,
-    });
-    this.#attach(node);
-    this.#nodes.push(node);
-    this.#specs.set(node, config);
-    node.on("close", () => this.#handleNodeClose(node));
-    this.#probeNode(node);
-    this.#startProbeLoop();
-    return node;
   }
 
   on(type, handler) {
@@ -114,63 +110,154 @@ export class PeerRuntime {
     return this.#emitter.on(type, handler);
   }
 
-  peer(peerId) {
-    const nodes = this.#nodes
-      .filter((node) => node.state === "open")
-      .sort((a, b) => this.#score(a) - this.#score(b));
-    const existing = nodes
-      .flatMap((node) => node.peers)
-      .filter((peer) => peer.id === peerId);
-    const open = existing.find((peer) => peer.state === "open");
-    if (open) return open;
-    const reusable = existing.find((peer) => peer.state !== "closed");
-    if (reusable) return reusable;
-    const node = nodes.find(
-      (item) => !item.peers.some((peer) => peer.id === peerId),
+  /**
+   * 新建一条 Relay 连接。
+   * @param {string|object} options relay 地址或配置
+   */
+  async connect(options = {}) {
+    if (this.#closed) throw new Error("PeerRuntime is closed");
+    const config = typeof options === "string" ? { relay: options } : options;
+    const index = this.#nextConnection++;
+    const relay = config.relay ?? config.url ?? null;
+
+    const node = new RelayNode(
+      { identity: this.#identity, account: this.#account },
+      {
+        hub: config.hub,
+        relay,
+        name: config.name ?? `noneos-peer-${this.#account}-${index}`,
+        hubOptions: config.hubOptions,
+      },
     );
-    if (node) return node.peer(peerId);
-    if (nodes[0]) return nodes[0].peer(peerId);
-    throw new Error("PeerRuntime has no open connection");
+    await node.connect({ relay });
+    this.adopt(node);
+    // 保留调用方的配置（尤其是注入的 hub / autoReconnect），供重连复用
+    this.#specs.set(node, { ...config, relay: node.relay });
+    return node;
+  }
+
+  /**
+   * 把一个 RelayNode 纳入本 runtime（new RelayNode(me) 会自动调用）。
+   * 之后 me.nodes / me.peer / updateCard / close 都能管到它。
+   */
+  adopt(node) {
+    if (this.#closed) throw new Error("PeerRuntime is closed");
+    if (!node || typeof node.on !== "function") {
+      throw new TypeError("adopt requires a RelayNode");
+    }
+    if (this.#relayNodes.includes(node)) return node;
+    this.#attach(node);
+    this.#relayNodes.push(node);
+    this.#specs.set(node, { relay: node.relay, autoReconnect: true });
+    this.#probeNode(node);
+    this.#startProbeLoop();
+    return node;
+  }
+
+  /** 同一个 userId 永远返回同一个 Peer 实例（与具体 Relay 无关）。 */
+  peer(peerId) {
+    if (typeof peerId !== "string" || !peerId) {
+      throw new TypeError("peerId must be a non-empty string");
+    }
+    if (peerId === this.#identity.userId) {
+      throw new Error("cannot create a Peer for the local identity");
+    }
+    if (this.#closed) throw new Error("PeerRuntime is closed");
+
+    let peer = this.#peers.get(peerId);
+    if (!peer) {
+      peer = new Peer(this, peerId);
+      this.#peers.set(peerId, peer);
+      this.#emitter.emit("peer", peer);
+    }
+    return peer;
+  }
+
+  /** 某个 peer 最近使用的 RelayNode（可能为 null）。 */
+  relayFor(peerId) {
+    const node = this.#peerRelay.get(peerId);
+    return node && node.state === "open" ? node : null;
+  }
+
+  /** 供 Store 重试逻辑兼容：runtime 里一个远端只对应一个 Peer。 */
+  peers(peerId) {
+    const peer = this.#peers.get(peerId);
+    return peer ? [peer] : [];
+  }
+
+  async send(peerId, data, { reliable = true } = {}) {
+    if (this.#closed) throw new Error("PeerRuntime is closed");
+    const peer = this.peer(peerId);
+    const first = this.relayFor(peerId) ?? this.#selectNode();
+    if (!first) throw new Error("PeerRuntime has no open connection");
+
+    const candidates = [first, ...this.#openNodes().filter((node) => node !== first)];
+    let lastError = null;
+    for (const node of candidates) {
+      this.#peerRelay.set(peerId, node);
+      this.#rtc.ensure(peerId, node);
+      try {
+        const result = await node.sendAuto(peerId, data, { reliable });
+        peer._markOpen();
+        return new MessageReceipt({
+          to: peerId,
+          seq: result?.seq ?? null,
+          acked: result?.acked ?? Boolean(reliable),
+          attempts: result?.attempts ?? 1,
+        });
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    const error = lastError ?? new Error("PeerRuntime has no open connection");
+    this.#emitter.emit("error", { peer, error });
+    throw error;
+  }
+
+  async ping(peerId, options = {}) {
+    if (this.#closed) throw new Error("PeerRuntime is closed");
+    const node = this.relayFor(peerId) ?? this.#selectNode();
+    if (!node) throw new Error("PeerRuntime has no open connection");
+    this.#peerRelay.set(peerId, node);
+    this.#rtc.ensure(peerId, node);
+    return node.ping(peerId, options);
   }
 
   async disconnect(relay) {
-    const node = this.#nodes.find((item) => item.relay === relay);
+    const node = this.#relayNodes.find((item) => item.relay === relay);
     if (!node) return false;
     this.#cancelReconnect(node);
     this.#specs.delete(node);
-    this.#nodes = this.#nodes.filter((item) => item !== node);
+    this.#relayNodes = this.#relayNodes.filter((item) => item !== node);
+    for (const [peerId, item] of this.#peerRelay) {
+      if (item === node) this.#peerRelay.delete(peerId);
+    }
     await node.close("disconnected");
     return true;
   }
 
   async reconnect(relay, overrides = {}) {
-    const node = this.#nodes.find((item) => item.relay === relay);
+    const node = this.#relayNodes.find((item) => item.relay === relay);
     const config = { ...(this.#specs.get(node) || { relay }), ...overrides };
     if (node) {
       this.#cancelReconnect(node);
       this.#specs.delete(node);
-      this.#nodes = this.#nodes.filter((item) => item !== node);
+      this.#relayNodes = this.#relayNodes.filter((item) => item !== node);
       await node.close("reconnecting");
     }
     return this.connect(config);
   }
 
-  peers(peerId) {
-    return this.#nodes
-      .filter((node) => node.state === "open")
-      .flatMap((node) => node.peers)
-      .filter((peer) => peer.id === peerId && peer.state !== "closed");
-  }
-
   get relayStats() {
-    return this.#nodes.map((node) => ({
+    return this.#relayNodes.map((node) => ({
       node,
       ...(this.#stats.get(node) || {}),
     }));
   }
 
   async probeNow() {
-    await Promise.allSettled(this.#nodes.map((node) => this.#probeNode(node)));
+    await Promise.allSettled(this.#relayNodes.map((node) => this.#probeNode(node)));
     return this.relayStats;
   }
 
@@ -209,7 +296,7 @@ export class PeerRuntime {
 
   async updateCard(patch = {}) {
     await this.#identity.updateCard(patch);
-    const nodes = this.#nodes.filter((node) => node.state === "open");
+    const nodes = this.#relayNodes.filter((node) => node.state === "open");
     for (const node of nodes) await node.updateCard({});
     return this.#identity.card;
   }
@@ -219,11 +306,61 @@ export class PeerRuntime {
     await this.services.closeAll().catch(() => {});
     clearInterval(this.#probeTimer);
     this.#probeTimer = null;
-    for (const node of this.#nodes) this.#cancelReconnect(node);
-    await Promise.all(this.#nodes.map((node) => node.close(reason)));
-    this.#nodes = [];
+    for (const node of this.#relayNodes) this.#cancelReconnect(node);
+    this.#rtc.close();
+    for (const peer of this.#peers.values()) peer._close(reason);
+    this.#peers.clear();
+    this.#peerRelay.clear();
+    await Promise.all(this.#relayNodes.map((node) => node.close(reason, { manual: false })));
+    this.#relayNodes = [];
     this.#specs.clear();
     this.#emitter.emit("close", { reason });
+  }
+
+  #attach(node) {
+    node.on("message", (event) => this.#handleMessage(node, event));
+    node.on("peer", (event) => this.#handlePeerState(node, event));
+    node.on("card", (event) => this.#handleCard(event));
+    node.on("state", (event) => this.#emitter.emit("state", event));
+    node.on("close", () => this.#handleNodeClose(node));
+  }
+
+  #handleMessage(node, { payload, peerId, seq } = {}) {
+    if (this.#closed) return;
+    if (typeof peerId !== "string" || !peerId || peerId === this.#identity.userId) return;
+
+    const peer = this.peer(peerId);
+    this.#peerRelay.set(peerId, node);
+    this.#rtc.ensure(peerId, node);
+
+    const message = new PeerMessage({
+      from: peerId,
+      to: this.#identity.userId,
+      data: payload,
+      seq: seq ?? null,
+    });
+    peer._receive(message);
+    this.#emitter.emit("message", message);
+  }
+
+  #handleCard({ peerId, card } = {}) {
+    if (this.#closed) return;
+    if (typeof peerId !== "string" || !peerId) return;
+    const peer = this.peer(peerId);
+    peer._setCard(card);
+    this.#emitter.emit("card", { peer, card: peer.card });
+  }
+
+  #handlePeerState(node, { peerId, state, reason } = {}) {
+    if (typeof peerId !== "string" || !peerId) return;
+    const peer = this.#peers.get(peerId);
+    if (state === "open") {
+      this.#peerRelay.set(peerId, node);
+      this.#rtc.ensure(peerId, node);
+      peer?._markOpen();
+    } else if (state === "closed") {
+      peer?._close(reason || "closed");
+    }
   }
 
   #cancelReconnect(node) {
@@ -235,9 +372,18 @@ export class PeerRuntime {
 
   #handleNodeClose(node) {
     if (this.#closed) return;
+    for (const [peerId, relayNode] of this.#peerRelay) {
+      if (relayNode === node) this.#peerRelay.delete(peerId);
+    }
+
     const spec = this.#specs.get(node);
-    if (!spec || spec.autoReconnect === false || spec.hub) return;
+    if (node.manualClose || !spec || spec.autoReconnect === false) {
+      this.#relayNodes = this.#relayNodes.filter((item) => item !== node);
+      this.#specs.delete(node);
+      return;
+    }
     if (this.#reconnectTimers.has(node)) return;
+
     const attempts = this.#reconnectAttempts.get(node) || 0;
     const delay = Math.min(500 * 2 ** attempts, 30000);
     this.#reconnectAttempts.set(node, attempts + 1);
@@ -257,22 +403,28 @@ export class PeerRuntime {
   }
 
   async #replaceNode(oldNode, spec) {
-    const index = this.#nodes.indexOf(oldNode);
+    const index = this.#relayNodes.indexOf(oldNode);
     if (index < 0) return;
-    const factory = spec.factory ?? PeerNode.connect;
-    const next = await factory({
-      ...spec,
-      identity: this.#identity,
-      account: this.#account,
-      name: `${spec.name ?? `noneos-peer-${this.#account}`}-r${this.#reconnectAttempts.get(oldNode) || 1}`,
-    });
+
+    const relay = spec.relay ?? spec.url ?? oldNode.relay ?? null;
+    const next = new RelayNode(
+      { identity: this.#identity, account: this.#account },
+      {
+        hub: spec.hub,
+        relay,
+        name: `${spec.name ?? `noneos-peer-${this.#account}`}-r${this.#reconnectAttempts.get(oldNode) || 1}`,
+        hubOptions: spec.hubOptions,
+      },
+    );
     this.#attach(next);
-    this.#nodes[index] = next;
+    await next.connect({ relay });
+
+    this.#relayNodes[index] = next;
     this.#specs.delete(oldNode);
     this.#specs.set(next, spec);
-    next.on("close", () => this.#handleNodeClose(next));
     this.#reconnectAttempts.delete(oldNode);
     this.#probeNode(next);
+
     const serving = [...this.services.serving];
     if (serving.length) await next.registerServices(serving);
     this.#emitter.emit("state", { state: "open", relay: next.relay });
@@ -282,6 +434,10 @@ export class PeerRuntime {
     const stats = this.#stats.get(node);
     if (!stats || stats.samples === 0) return Number.POSITIVE_INFINITY;
     return stats.rtt * (1 + stats.failureRate * 4);
+  }
+
+  #selectNode() {
+    return this.#openNodes().sort((a, b) => this.#score(a) - this.#score(b))[0] ?? null;
   }
 
   async #probeNode(node) {
@@ -326,14 +482,8 @@ export class PeerRuntime {
   }
 
   #openNodes() {
-    const nodes = this.#nodes.filter((node) => node.state === "open");
+    const nodes = this.#relayNodes.filter((node) => node.state === "open");
     if (nodes.length === 0) throw new Error("PeerRuntime has no open connection");
     return nodes;
-  }
-
-  #attach(node) {
-    for (const type of ["peer", "message", "card", "state", "error", "close"]) {
-      node.on(type, (payload) => this.#emitter.emit(type, payload));
-    }
   }
 }

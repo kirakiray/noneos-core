@@ -35,7 +35,7 @@ const publicOnly = PeerIdentity.fromPublic({ userId, publicKey });
 const signature = await local.sign("message");
 ```
 
-身份按账号名保存在 `nos/storage` 的 `nos-peer-identity` 空间：`ensure()` 使用 `default`，`ensure("work")` 使用 `work`。有则复用，没有才创建；旧版本的默认身份会自动迁移，私钥只在本机。
+身份按账号名保存在 `nos/storage` 的 `nos-peer-identity` 空间：有则复用，没有才创建；私钥只在本机。`PeerIdentity.ensure()` 是底层 API（account 可省略为 `default`），业务入口 `PeerUser.ensure(account)` 的 account 必填。
 
 ### 三个概念
 
@@ -75,7 +75,7 @@ console.log(identity.card.toJSON());
 ```js
 import { PeerUser } from "/nos/peer/index.js";
 
-const user = await PeerUser.ensure();
+const user = await PeerUser.ensure("my-app");
 await user.connect("ws://localhost:8081");
 await user.connect("ws://localhost:8082");
 
@@ -87,59 +87,47 @@ const peers = await user.services.find("noneos-blog");
 
 - `user.store.open(appId)` 每个 appId 只创建一个 `PeerService`
 - `serve()` 向所有在线 Relay 声明；`find()` 合并去重
-- 某条连接失效时，`user.peer(id)` 会尝试其他连接
-- Relay 定期做轻量 RTT 探测，`user.relayStats` / `user.probeNow()` 可查看或触发；`peer()` 按 EWMA 延迟和失败率选择连接
-- 多个 `appId` 的 `user.store.open(appId)` 只创建应用服务，不各建连接；底层复用同一个 `PeerNode` / `PeerSession`，消息按 appId 分流
+- 某条连接失效时，`user.send()` 会尝试其他连接；`peer` 句柄本身不变
+- Relay 定期做轻量 RTT 探测，`user.relayStats` / `user.probeNow()` 可查看或触发；`send()` 按 EWMA 延迟和失败率选择连接
+- 多个 `appId` 的 `user.store.open(appId)` 只创建应用服务，不各建连接；底层复用同一个 `PeerRuntime` / `PeerSession`，消息按 appId 分流
 - `user.close()` 关闭所有连接
 
-## PeerNode（单连接底层）
+## RelayNode / PeerRuntime（单连接 / 多连接底层）
 
-`PeerNode` 表示一条 Relay 连接：持有身份、远端 `Peer` 和服务发现；多 Relay 场景优先用 `PeerUser`。
+`RelayNode` 表示一条 Relay 连接；`PeerRuntime` 管理多条 Relay 和远端 `Peer` 句柄。业务优先用 `PeerUser`。
 
 ```js
-import { PeerNode } from "/nos/peer/index.js";
+import { PeerUser, RelayNode } from "/nos/peer/index.js";
 
-const node = await PeerNode.connect({
-  relay: "ws://localhost:8081",
-  // account 省略时为 "default"
-  account: "default",
-});
+const me = await PeerUser.ensure("my-app");
 
-console.log(node.id); // 本地 userId
+const relayNode = new RelayNode(me);
+await relayNode.connect({ relay: "ws://localhost:8081" });
 
-node.on("message", (message) => {
-  console.log(message.from, message.text);
-});
-
-const bob = node.peer(remoteUserId); // 同一 userId 返回同一 Peer
-
-bob.on("message", (message) => console.log(message.text));
-bob.on("state", ({ state, previous }) => console.log(previous, "->", state));
-bob.on("card", (card) => console.log("card:", card.name)); // 自动交换的公开卡片
-
-console.log(bob.card);
-
+const bob = me.peer(remoteUserId); // Peer 归 runtime 管
 await bob.sendText("hello");
 await bob.sendJson({ type: "ping" });
 
 // 服务发现：返回 Peer[]，已排除自己
-await node.services.serve("chat-v1");
-const peers = await node.services.find("chat-v1");
+await me.services.serve("chat-v1");
+const peers = await me.services.find("chat-v1");
 ```
 
-- `PeerNode.connect()` 完成 ECDSA 挑战应答并建立 SharedWorker；省略 `identity` 时由 SharedWorker 按 `account` 加载/生成身份，页面只拿到公钥（`node.identity.hasPrivateKey === false`）。
-- `account` 省略时为 `"default"`；同一页面多个账号时 `PeerNode` 会自动使用不同的 SharedWorker 名称。
-- 传入 `identity` 时 `account` 自动取 `identity.account`，不需要重复传；只有省略 `identity` 时才用 `account` 选择要加载的账号。
-- `Peer.state`：`idle` → `connecting` → `open` → `closed`。
-- `PeerNode` 事件：`peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 事件：`message` / `card` / `state` / `error`。
-- `node.card` / `node.updateCard(patch)` 管理本机卡片；`peer.card` 是远端卡片，连接建立后自动同步。
-- `name` 是 SharedWorker 通道名，不是卡片昵称；默认按 `account` 生成，普通多账号场景不需要传，只有需要自定义多标签页共享边界时才手动指定。
-- `node.close()` 会关闭所有 Peer 和底层 Hub。
+- `new RelayNode(me)` 会自动纳入 `me.nodes`，`me.peer/updateCard/close` 都能管到它；
+- `relayNode.send(peerId, data)` **数据帧强制走 Relay**（即使该 peer 会话已升级 RTC）；业务优先用 `me.peer(peerId).send...`，由 runtime 自动选路；
+- `RelayNode` 只负责一条 Relay（认证 / mux / 服务发现），不持有 Peer；
+- `PeerRuntime` 负责多 Relay、Peer 句柄、按 RTT 选路、断线重连、服务聚合；
+- `RtcNode` 是 runtime 内部单例：每个 peer 只向一条 Relay 请求 RTC，真正的 PC 在 leader 标签页；
+- `me.connect({ relay })` 是 `new RelayNode(me).connect(...)` 的托管语法糖；
+- `Peer.state`：`idle` → `connecting` → `open` → `closed`；
+- `PeerRuntime` 事件：`peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 事件：`message` / `card` / `state` / `error`；
+- `me.card` / `me.updateCard(patch)` 管理本机卡片；`peer.card` 是远端卡片，连接建立后自动同步；
+- `RelayNode` 的 `name` 是 SharedWorker 通道名，不是卡片昵称。
 
 ## Store（存量数据 MVP）
 
 ```js
-const blog = await node.services.open("noneos-blog");
+const blog = await me.services.open("noneos-blog");
 await blog.serve(); // 仅服务提供者需要
 
 const posts = blog.store.collection("posts");
@@ -173,7 +161,7 @@ const feed = await blog.store.query({
 
 ## Hub 客户端（低层）
 
-`PeerNode` 内部使用 `PeerHubClient`；只有需要直接操作 MessagePort / 多标签页广播时才使用。
+`PeerRuntime` / `RelayNode` 内部使用 `PeerHubClient`；只有需要直接操作 MessagePort / 多标签页广播时才使用。
 
 ```js
 import { PeerHubClient } from "/nos/peer/hub/client.js";

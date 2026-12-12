@@ -9,7 +9,7 @@ export { RelayMux, decodeMuxFrame, encodeMuxFrame } from "./relay/mux.js";
 export { WebSocketTransport } from "./relay/websocket-transport.js";
 export { PeerHub } from "./hub/hub.js";
 export { PeerHubClient } from "./hub/client.js";
-export { PeerNode } from "./node.js";
+export { RelayNode } from "./relay-node.js";
 export { PeerRuntime } from "./runtime.js";
 export { PeerUser } from "./user.js";
 export { Peer, PeerMessage, MessageReceipt } from "./peer.js";

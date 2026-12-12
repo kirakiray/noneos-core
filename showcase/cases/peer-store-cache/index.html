@@ -272,7 +272,7 @@
 
       async function connect() {
         await closeNodes();
-        userA = await PeerUser.ensure();
+        userA = await PeerUser.ensure("cache-owner");
         userB = await PeerUser.ensure("cache-author");
         await userA.updateCard({ name: "读者 A", bio: "离线阅读" });
         await userB.updateCard({ name: "作者 B", bio: "缓存演示" });
@@ -402,7 +402,7 @@
 const RELAY_URL = "ws://localhost:8081";
 const SERVICE_ID = "noneos-case-blog-cache";
 
-const userA = await PeerUser.ensure();
+const userA = await PeerUser.ensure("cache-owner");
 const userB = await PeerUser.ensure("cache-author");
 
 await userA.connect(RELAY_URL);

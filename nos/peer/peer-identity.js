@@ -83,7 +83,7 @@ export class PeerIdentity {
     return this.#identity.card;
   }
 
-  /** @internal 由 Hub / PeerNode 同步卡片时使用 */
+  /** @internal 由 Hub / PeerRuntime 同步卡片时使用 */
   _setCard(card) {
     this.#identity.card = PeerCard.from(card).bindIdentity(this.#identity);
     return this.#identity.card;
