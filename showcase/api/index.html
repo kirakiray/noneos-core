@@ -173,7 +173,7 @@
         Peer: {
           desc: "远端用户句柄。",
           meta: "peer.id · state · card · on('message' | 'card' | 'state') · sendText() · sendJson()",
-          detail: "同一个 userId 在 PeerRuntime 下返回同一个 Peer；消息通过 PeerSession 可靠传输，RTC 可用时优先走 RTC。",
+          detail: "同一个 userId 在 PeerRuntime 下返回同一个 Peer；消息通过 PeerSession 可靠传输，RTC 可用时优先走 RTC；message.via 告诉你实际走的是 relay 还是 rtc。",
         },
         PeerSession: {
           desc: "底层可靠消息会话。",

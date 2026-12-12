@@ -241,6 +241,10 @@ test("PeerHub switches to RTC proxy and back on close", async () => {
   await waitFor(() =>
     leaderB.messages.some((m) => m.type === "message" && text(m.payload) === "over-rtc"),
   );
+  assert.equal(
+    leaderB.messages.find((m) => m.type === "message" && text(m.payload) === "over-rtc").via,
+    "rtc",
+  );
   // 切换后不应再走 Relay
   assert.equal(ta.sent.length, relayBeforeRtc);
   assert.ok(leaderA.messages.some((m) => m.type === "rtc-frame"));
@@ -251,6 +255,10 @@ test("PeerHub switches to RTC proxy and back on close", async () => {
   await hubA.send(bob.userId, bytes("relay-only"), { relayOnly: true });
   await waitFor(() =>
     leaderB.messages.some((m) => m.type === "message" && text(m.payload) === "relay-only"),
+  );
+  assert.equal(
+    leaderB.messages.find((m) => m.type === "message" && text(m.payload) === "relay-only").via,
+    "relay",
   );
   assert.ok(ta.sent.length > relayFramesBefore);
   assert.equal(
@@ -263,6 +271,10 @@ test("PeerHub switches to RTC proxy and back on close", async () => {
   await waitFor(() =>
     leaderA.messages.some((m) => m.type === "message" && text(m.payload) === "rtc-reply"),
   );
+  assert.equal(
+    leaderA.messages.find((m) => m.type === "message" && text(m.payload) === "rtc-reply").via,
+    "rtc",
+  );
 
   // 关闭 RTC，回到 Relay
   leaderA.receive({ type: "rtc-state", peerId: bob.userId, state: "closed" });
@@ -273,6 +285,10 @@ test("PeerHub switches to RTC proxy and back on close", async () => {
   assert.ok(ta.sent.length > relayBeforeBack);
   await waitFor(() =>
     leaderB.messages.some((m) => m.type === "message" && text(m.payload) === "back-relay"),
+  );
+  assert.equal(
+    leaderB.messages.find((m) => m.type === "message" && text(m.payload) === "back-relay").via,
+    "relay",
   );
 
   hubA.close();

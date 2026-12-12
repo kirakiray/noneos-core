@@ -14,7 +14,7 @@ import { RelayNode } from "./relay-node.js";
 import { Peer, PeerMessage, MessageReceipt } from "./peer.js";
 import { PeerDirectory } from "./directory.js";
 import { RtcNode } from "./rtc/node.js";
-import { DEFAULT_ACCOUNT, normalizeAccount } from "./accounts.js";
+import { DEFAULT_ACCOUNT, normalizeAccount, relayWorkerName } from "./accounts.js";
 
 const resolveIdentity = async (identity) => {
   if (!identity) throw new TypeError("PeerRuntime requires an identity");
@@ -35,7 +35,6 @@ export class PeerRuntime {
   #emitter = new Emitter();
   #directory;
   #rtc;
-  #nextConnection = 1;
   #probeInterval;
   #probeTimer;
   #stats = new Map();
@@ -117,7 +116,6 @@ export class PeerRuntime {
   async connect(options = {}) {
     if (this.#closed) throw new Error("PeerRuntime is closed");
     const config = typeof options === "string" ? { relay: options } : options;
-    const index = this.#nextConnection++;
     const relay = config.relay ?? config.url ?? null;
 
     const node = new RelayNode(
@@ -125,7 +123,7 @@ export class PeerRuntime {
       {
         hub: config.hub,
         relay,
-        name: config.name ?? `noneos-peer-${this.#account}-${index}`,
+        name: config.name ?? relayWorkerName(this.#account, relay),
         hubOptions: config.hubOptions,
       },
     );
@@ -325,7 +323,7 @@ export class PeerRuntime {
     node.on("close", () => this.#handleNodeClose(node));
   }
 
-  #handleMessage(node, { payload, peerId, seq } = {}) {
+  #handleMessage(node, { payload, peerId, seq, via } = {}) {
     if (this.#closed) return;
     if (typeof peerId !== "string" || !peerId || peerId === this.#identity.userId) return;
 
@@ -338,6 +336,7 @@ export class PeerRuntime {
       to: this.#identity.userId,
       data: payload,
       seq: seq ?? null,
+      via,
     });
     peer._receive(message);
     this.#emitter.emit("message", message);

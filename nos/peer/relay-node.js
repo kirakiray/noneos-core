@@ -11,7 +11,7 @@
 import { Emitter } from "./emitter.js";
 import { toBytes } from "./bytes.js";
 import { PeerHubClient } from "./hub/client.js";
-import { normalizeAccount } from "./accounts.js";
+import { normalizeAccount, relayWorkerName } from "./accounts.js";
 
 export class RelayNode {
   #hub;
@@ -47,7 +47,7 @@ export class RelayNode {
     this.#relay = relay;
 
     this.#hub = hub || new PeerHubClient({
-      name: name ?? `noneos-peer-${this.#account}`,
+      name: name ?? (relay ? relayWorkerName(this.#account, relay) : `noneos-peer-${this.#account}`),
       ...hubOptions,
     });
     if (!this.#hub || typeof this.#hub.send !== "function") {
@@ -59,6 +59,7 @@ export class RelayNode {
         payload,
         peerId: meta.peerId,
         seq: meta.seq,
+        via: meta.via,
       });
     });
     this.#hub.onPeer?.((event = {}) => this.#emitter.emit("peer", event));

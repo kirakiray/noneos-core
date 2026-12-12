@@ -22,3 +22,16 @@ export const normalizeAccount = (account) => {
   }
   return name;
 };
+
+
+/** 跨标签共享的 SharedWorker 名：同一账号 + 同一 Relay 必然同名。 */
+export const relayWorkerName = (account, relay) => {
+  const name = normalizeAccount(account);
+  const target = typeof relay === "string" ? relay : "";
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < target.length; i++) {
+    hash ^= target.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `noneos-peer-${name}-${(hash >>> 0).toString(16).padStart(8, "0")}`;
+};

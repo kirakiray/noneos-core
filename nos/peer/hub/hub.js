@@ -148,7 +148,8 @@ export class PeerHub {
   async send(peerId, data, { reliable = true, relayOnly = false } = {}) {
     if (this.#closed) throw new Error("PeerHub is closed");
     const session = this.#ensureSession(peerId);
-    const payload = this.#wrapApp(data);
+    const via = relayOnly ? "relay" : this.#rtcLinks.has(peerId) ? "rtc" : "relay";
+    const payload = this.#wrapApp(data, via);
     if (!relayOnly) return session.send(payload, { reliable });
 
     // RelayNode 的语义：这条发送必须经过 Relay，即使会话已升级到 RTC。
@@ -277,11 +278,12 @@ export class PeerHub {
     }
   }
 
-  #wrapApp(data) {
+  #wrapApp(data, via = "relay") {
     const payload = toBytes(data);
-    const out = new Uint8Array(payload.byteLength + 1);
+    const out = new Uint8Array(payload.byteLength + 2);
     out[0] = APP;
-    out.set(payload, 1);
+    out[1] = via === "rtc" ? 1 : 0;
+    out.set(payload, 2);
     return out;
   }
 
@@ -401,7 +403,8 @@ export class PeerHub {
       type: "message",
       peerId,
       seq: meta.seq,
-      payload: decoded.subarray(1),
+      via: decoded[1] === 1 ? "rtc" : "relay",
+      payload: decoded.subarray(2),
     });
   }
 

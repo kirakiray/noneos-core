@@ -13,7 +13,7 @@ const PEER_STATES = new Set(["idle", "connecting", "open", "closed"]);
 export class PeerMessage {
   #data;
 
-  constructor({ from, to, data, seq = null, receivedAt = Date.now() } = {}) {
+  constructor({ from, to, data, seq = null, via = "relay", receivedAt = Date.now() } = {}) {
     if (typeof from !== "string" || !from) {
       throw new TypeError("PeerMessage.from must be a non-empty string");
     }
@@ -23,6 +23,7 @@ export class PeerMessage {
     this.from = from;
     this.to = to;
     this.seq = seq;
+    this.via = via === "rtc" ? "rtc" : "relay";
     this.receivedAt = receivedAt;
     this.#data = toBytes(data);
   }

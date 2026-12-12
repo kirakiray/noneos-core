@@ -82,6 +82,8 @@ await blog.collection("posts").put(payload, { id });
 - `user.connect()` 可以连接多条 Relay
 - Relay 会定期做轻量 RTT 探测；`user.relayStats` 查看延迟/失败率，`user.probeNow()` 立即探测
 - `send()` / `ping()` 在多个连接间优先选择评分更好的路径；`peer(id)` 返回 runtime 级句柄，不绑定某条 Relay；评分是 Relay RTT 的 EWMA，不是 RTC 往返延迟
+- `message.via` 表示这条消息实际选择的链路（`relay` / `rtc`）；`message.from` 是发送方 userId
+- `user.connect(relay)` 的 SharedWorker 名由 `account + relay` 稳定生成，同账号同 Relay 的多标签页会共享；需要自定义时传 `name`
 - 多个 `appId` 的 `user.store.open(appId)` 只创建应用服务，不会各建连接；底层共用同一个 `PeerRuntime` / `PeerSession`，消息按 appId 分流
 - `user.disconnect(relay)` 关闭单条 Relay；`user.reconnect(relay)` 手动重连（返回新的 `RelayNode`）
 - Relay 意外关闭时，Runtime 按指数退避自动重连（500ms 起，最大 30s），重连后重新声明 `serve()` 过的 appId
@@ -239,7 +241,7 @@ const bob = me.peer(bobId);       // Peer 归 runtime 管
 await bob.sendText("hello");      // 自动用这条 Relay，必要时升级 RTC
 ```
 
-- `new RelayNode(me)` 会自动纳入 `me.nodes`，`me.peer/updateCard/close` 都能管到它；
+- `new RelayNode(me)` 会自动纳入 `me.nodes`，`me.peer/updateCard/close` 都能管到它；构造时传 `relay` 可获得稳定的 SharedWorker 名；
 - `relayNode.send(peerId, data)` **数据帧强制走这条 Relay**（即使该 peer 的会话已经升级 RTC）；业务优先用 `me.peer(peerId).send...`，由 runtime 自动选 Relay/RTC
 - `RelayNode` 只负责一条 Relay：认证、mux、服务发现、Relay 数据；不持有 Peer；
 - `PeerRuntime` 管理多条 Relay、Peer 句柄、按 RTT 选路、断线重连和服务聚合；

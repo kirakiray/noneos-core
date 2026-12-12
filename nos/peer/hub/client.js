@@ -250,6 +250,7 @@ export class PeerHubClient {
       this.#messageHandler?.(message.payload, {
         peerId: message.peerId,
         seq: message.seq,
+        via: message.via,
       });
       return;
     }

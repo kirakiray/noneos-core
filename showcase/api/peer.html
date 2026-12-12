@@ -62,10 +62,13 @@ peer.transport;  // "relay" | "rtc"
 ## 消息
 
 ```js
-message.from;
+message.from;        // 发送方 userId
+message.via;         // "relay" | "rtc"
+message.seq;
+message.data;        // Uint8Array
 message.text;
 message.json();
-message.bytes;
+message.byteLength;
 ```
 
           </st-markdown>
