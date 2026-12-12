@@ -11,7 +11,7 @@
 import { Emitter } from "./emitter.js";
 import { toBytes } from "./bytes.js";
 import { PeerHubClient } from "./hub/client.js";
-import { normalizeAccount, relayWorkerName } from "./accounts.js";
+import { normalizeAccount, accountWorkerName } from "./accounts.js";
 
 export class RelayNode {
   #hub;
@@ -47,7 +47,7 @@ export class RelayNode {
     this.#relay = relay;
 
     this.#hub = hub || new PeerHubClient({
-      name: name ?? (relay ? relayWorkerName(this.#account, relay) : `noneos-peer-${this.#account}`),
+      name: name ?? accountWorkerName(this.#account),
       ...hubOptions,
     });
     if (!this.#hub || typeof this.#hub.send !== "function") {
@@ -218,9 +218,10 @@ export class RelayNode {
     return this.#manualClose;
   }
 
-  async close(reason = "closed", { manual = true } = {}) {
+  async close(reason = "closed", { manual = true, reconnect = false } = {}) {
     if (this.#state === "closed") return;
-    this.#manualClose = manual;
+    // reconnect=true：关闭当前连接，但允许 PeerRuntime 自动重建（用于强制重连/模拟意外断线）
+    this.#manualClose = manual && !reconnect;
     this.#setState("closed", reason);
     this.#emitter.emit("close", { reason });
     await this.#hub.close?.();

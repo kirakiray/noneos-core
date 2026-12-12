@@ -14,7 +14,7 @@ import { RelayNode } from "./relay-node.js";
 import { Peer, PeerMessage, MessageReceipt } from "./peer.js";
 import { PeerDirectory } from "./directory.js";
 import { RtcNode } from "./rtc/node.js";
-import { DEFAULT_ACCOUNT, normalizeAccount, relayWorkerName } from "./accounts.js";
+import { DEFAULT_ACCOUNT, normalizeAccount, accountWorkerName } from "./accounts.js";
 
 const resolveIdentity = async (identity) => {
   if (!identity) throw new TypeError("PeerRuntime requires an identity");
@@ -123,7 +123,7 @@ export class PeerRuntime {
       {
         hub: config.hub,
         relay,
-        name: config.name ?? relayWorkerName(this.#account, relay),
+        name: config.name ?? accountWorkerName(this.#account),
         hubOptions: config.hubOptions,
       },
     );

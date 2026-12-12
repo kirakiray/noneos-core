@@ -123,7 +123,7 @@ const peers = await me.services.find("chat-v1");
 - `PeerRuntime` 事件：`peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 事件：`message` / `card` / `state` / `error`；
 - `me.card` / `me.updateCard(patch)` 管理本机卡片；`peer.card` 是远端卡片，连接建立后自动同步；
 - `message.via` 是 `relay` / `rtc`；`message.from` 是发送方 userId；
-- `PeerRuntime.connect` 的 SharedWorker 名按 `account + relay` 稳定生成，同账号同 Relay 的多标签会共享；
+- 一个账号一个 SharedWorker（`noneos-peer-${account}`），内部每条 Relay 一个 `PeerHub` / WS；同账号多标签共享身份和连接。当前 `PeerSession` 仍按 Relay 一份。
 - `RelayNode` 的 `name` 是 SharedWorker 通道名，不是卡片昵称。
 
 ## Store（存量数据 MVP）

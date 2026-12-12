@@ -41,6 +41,7 @@ export class PeerHub {
   #transport = null;
   #unbindLink;
   #unbindTransportClose;
+  #onEmpty = null;
   #closed = false;
 
   constructor({
@@ -49,6 +50,7 @@ export class PeerHub {
     identity = null,
     account = "default",
     resolvePublicKey = null,
+    onEmpty = null,
     sessionOptions = {},
   } = {}) {
     if (!mux) throw new TypeError("PeerHub requires a mux");
@@ -66,6 +68,7 @@ export class PeerHub {
       this.#identity.card = PeerCard.from(this.#identity.card);
     }
     this.#resolvePublicKey = resolvePublicKey;
+    this.#onEmpty = typeof onEmpty === "function" ? onEmpty : null;
     this.#sessionOptions = sessionOptions;
     this.#unbindLink = mux.onLink((link) => this.#ensureSession(link.remoteId, link));
     this.#unbindTransportClose = transport?.onClose?.(() => {
@@ -112,6 +115,10 @@ export class PeerHub {
     return this.#identity?.card?.toJSON?.() ?? this.#identity?.card ?? null;
   }
 
+  get portCount() {
+    return this.#ports.size;
+  }
+
   registerPort(port) {
     if (!port || typeof port.postMessage !== "function") {
       throw new TypeError("registerPort requires a MessagePort-like object");
@@ -132,6 +139,11 @@ export class PeerHub {
       for (const peerId of [...this.#rtcLinks.keys()]) this.#switchToRelay(peerId);
       const next = this.#ports.values().next().value ?? null;
       if (next) this.#setLeader(next);
+    }
+    if (this.#ports.size === 0) {
+      queueMicrotask(() => {
+        if (!this.#closed && this.#ports.size === 0) this.#onEmpty?.();
+      });
     }
   }
 

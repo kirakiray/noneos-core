@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { DEFAULT_ACCOUNT, normalizeAccount, relayWorkerName } from "../../nos/peer/accounts.js";
+import { DEFAULT_ACCOUNT, normalizeAccount, accountWorkerName } from "../../nos/peer/accounts.js";
 
 test("account names default to \"default\"", () => {
   assert.equal(normalizeAccount(), DEFAULT_ACCOUNT);
@@ -23,10 +23,8 @@ test("invalid account names are rejected", () => {
   assert.throws(() => normalizeAccount("bad\u0000name"), /control/);
 });
 
-test("SharedWorker names are stable per account and relay", () => {
-  const first = relayWorkerName("alice", "ws://localhost:8081");
-  const second = relayWorkerName("alice", "ws://localhost:8081");
-  assert.equal(first, second);
-  assert.notEqual(first, relayWorkerName("bob", "ws://localhost:8081"));
-  assert.notEqual(first, relayWorkerName("alice", "ws://localhost:8082"));
+test("SharedWorker names are stable per account", () => {
+  assert.equal(accountWorkerName("alice"), accountWorkerName("alice"));
+  assert.notEqual(accountWorkerName("alice"), accountWorkerName("bob"));
+  assert.equal(accountWorkerName("alice"), "noneos-peer-alice");
 });

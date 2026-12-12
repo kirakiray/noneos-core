@@ -392,7 +392,7 @@
         const before = userA.nodes.length;
         const target = userA.nodes.find((node) => node.relay?.includes("8081"));
         if (!target) throw new Error("没有找到 relay1 节点");
-        await target.close();
+        await target.close("simulated", { reconnect: true });
         const started = Date.now();
         while (Date.now() - started < 5000) {
           if (userA.nodes.length === before && userA.nodes.every((node) => node.state === "open")) {
@@ -514,7 +514,7 @@ console.log("after reconnect:", userA.nodes.length, userA.state);`);
             codeHistory.set(index, "意外断线", `const before = userA.nodes.length;
 
 // 模拟底层连接意外关闭
-await userA.nodes[0].close();
+await userA.nodes[0].close("simulated", { reconnect: true });
 
 // Runtime 会在后台退避重连
 console.log(userA.state);`);

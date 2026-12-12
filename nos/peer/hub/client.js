@@ -3,6 +3,7 @@
  *
  * 页面侧只持有 MessagePort；连接、PeerSession、加密都在 hub 内。
  * 业务层通常使用 PeerRuntime / RelayNode 包装，只有需要直接操作端口时才用本类。
+ * 同名客户端共享同一个账号级 SharedWorker。
  */
 import { toBytes } from "../bytes.js";
 import { normalizeAccount } from "../accounts.js";

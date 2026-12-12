@@ -24,14 +24,5 @@ export const normalizeAccount = (account) => {
 };
 
 
-/** 跨标签共享的 SharedWorker 名：同一账号 + 同一 Relay 必然同名。 */
-export const relayWorkerName = (account, relay) => {
-  const name = normalizeAccount(account);
-  const target = typeof relay === "string" ? relay : "";
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < target.length; i++) {
-    hash ^= target.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return `noneos-peer-${name}-${(hash >>> 0).toString(16).padStart(8, "0")}`;
-};
+/** 跨标签共享的 SharedWorker 名：同一账号共用一个 Worker（内部可有多条 Relay）。 */
+export const accountWorkerName = (account) => `noneos-peer-${normalizeAccount(account)}`;
