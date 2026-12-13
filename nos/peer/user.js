@@ -12,10 +12,10 @@
  */
 import { Emitter } from "./emitter.js";
 import { normalizeAccount } from "./accounts.js";
-import { PeerIdentity } from "./identity.js";
+import { PeerIdentity } from "./identity/identity.js";
 import { PeerClient } from "./client.js";
 import { Peer, PeerMessage, MessageReceipt } from "./peer.js";
-import { PeerService } from "./store-wire.js";
+import { PeerService } from "./store/store-wire.js";
 
 const EVENTS = new Set(["message", "card", "state", "peer", "close"]);
 

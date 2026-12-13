@@ -11,8 +11,8 @@
  * 由宿主决定候选链路切换与会话去留。
  */
 import { Emitter } from "./emitter.js";
-import { RelayMux } from "./mux.js";
-import { WebSocketTransport } from "./transport.js";
+import { RelayMux } from "./protocol/mux.js";
+import { WebSocketTransport } from "./protocol/transport.js";
 import { authenticateTransport } from "./auth.js";
 import { lookupService, registerServices } from "./services.js";
 

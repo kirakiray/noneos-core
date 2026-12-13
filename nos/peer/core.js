@@ -12,20 +12,20 @@
  * - 通过 MessagePort 与各标签页 RPC / 广播
  */
 import { Emitter } from "./emitter.js";
-import { toBytes } from "./bytes.js";
-import { WebSocketTransport } from "./transport.js";
-import { PeerSession } from "./session.js";
-import { SecureLink } from "./secure-link.js";
+import { toBytes } from "./protocol/bytes.js";
+import { WebSocketTransport } from "./protocol/transport.js";
+import { PeerSession } from "./protocol/session.js";
+import { SecureLink } from "./protocol/secure-link.js";
 import { authenticateTransport } from "./auth.js";
 import { lookupPublicKey } from "./public-keys.js";
 import { registerServices, lookupService } from "./services.js";
 import { RelayPool } from "./relay-pool.js";
-import { RtcCoordinator } from "./rtc-coordinator.js";
-import { PeerCard } from "./card.js";
-import { ensureIdentity, identityFromKeys, saveIdentity } from "./identity.js";
+import { RtcCoordinator } from "./rtc/rtc-coordinator.js";
+import { PeerCard } from "./identity/card.js";
+import { ensureIdentity, identityFromKeys, saveIdentity } from "./identity/identity.js";
 import { normalizeAccount } from "./accounts.js";
 import { getStorage } from "../storage/main.js";
-import { StoreResponder } from "./store-wire.js";
+import { StoreResponder } from "./store/store-wire.js";
 
 const APP = 0;
 const CONTROL = 1;

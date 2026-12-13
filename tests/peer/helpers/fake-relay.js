@@ -9,7 +9,7 @@
  * relay.createTransport()；身份用 relay.registerIdentity(identity) 预注册。
  * 传输对象用闭包实现（跨类访问私有字段是语法错误，这里刻意不用 class）。
  */
-import { decodeMuxFrame } from "../../../nos/peer/mux.js";
+import { decodeMuxFrame } from "../../../nos/peer/protocol/mux.js";
 
 export const createFakeRelay = ({ url = "ws://fake-relay.test" } = {}) => {
   const clients = new Set();

@@ -6,9 +6,9 @@ import {
   FrameType,
   decodeFrame,
   encodeFrame,
-} from "../../nos/peer/framing.js";
-import { ReorderBuffer } from "../../nos/peer/reorder-buffer.js";
-import { PeerSession } from "../../nos/peer/session.js";
+} from "../../nos/peer/protocol/framing.js";
+import { ReorderBuffer } from "../../nos/peer/protocol/reorder-buffer.js";
+import { PeerSession } from "../../nos/peer/protocol/session.js";
 import { FakeLink, createFakeLinkPair } from "./helpers/fake-link.js";
 
 class FakeTimers {

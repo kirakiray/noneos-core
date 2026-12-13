@@ -73,7 +73,23 @@ Peer ─────┤→ PeerClient ──RPC──→ PeerCore               
 排序与游标全序：`updatedAt DESC → id DESC → authorId ASC`（游标含
 authorId）。实现细节与陷阱见 `store-local.js` 头注释与 README。
 
-## 五、文件清单
+## 五、文件清单（目录分组）
+
+```text
+nos/peer/
+├─ index.js / worker.js                       导出面 / SharedWorker 入口
+├─ user.js / peer.js / client.js              业务门面与页面侧 RPC
+├─ core.js / relay-pool.js                    Worker 内编排与连接生命周期
+├─ identity/                                  identity / card / credential
+├─ protocol/                                  session / secure-link / mux /
+│                                             transport / framing /
+│                                             reorder-buffer / outbox / bytes
+├─ rtc/                                       rtc（RtcLeader）/ rtc-coordinator /
+│                                             rtc-proxy-link
+├─ store/                                     store-local / store-wire
+└─ auth.js / public-keys.js / services.js /
+   emitter.js / accounts.js                   控制帧与基础设施
+```
 
 | 文件 | 职责 |
 |---|---|
@@ -82,14 +98,13 @@ authorId）。实现细节与陷阱见 `store-local.js` 头注释与 README。
 | `core.js` | Worker 内编排：会话、候选链路、端口协议、公钥 pin |
 | `relay-pool.js` | Relay 连接生命周期（建连/认证/退避/探测评分） |
 | `rtc-coordinator.js` / `rtc-proxy-link.js` | RTC 升级状态机与代理链路 |
-| `rtc.js` | leader 标签页的 `RtcLeader`（托管真 PC） |
+| `rtc/rtc.js` | leader 标签页的 `RtcLeader`（托管真 PC） |
 | `worker.js` | SharedWorker 入口（粘合层） |
-| `session.js` / `secure-link.js` / `mux.js` / `transport.js` / `framing.js` / `reorder-buffer.js` / `outbox.js` | 协议层 |
-| `identity.js` | 密钥 / userId / 持久化 / PeerIdentity |
-| `card.js` / `credential.js` | 卡片与凭证 |
+| `protocol/` | 协议层：session / secure-link / mux / transport / framing / reorder-buffer / outbox / bytes |
+| `identity/` | 密钥 / userId / 持久化 / 卡片 / 凭证 |
+| `store/` | Store 本地数据层（store-local）与线协议（store-wire） |
 | `auth.js` / `public-keys.js` / `services.js` | 认证 / 公钥 / 服务发现控制帧 |
-| `store-local.js` / `store-wire.js` | Store 本地数据层与线协议 |
-| `emitter.js` / `accounts.js` / `bytes.js` / `index.js` | 基础设施与导出 |
+| `emitter.js` / `accounts.js` | 基础设施 |
 
 ## 六、测试与验证
 

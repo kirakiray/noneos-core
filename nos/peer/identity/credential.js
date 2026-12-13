@@ -8,7 +8,7 @@
  *
  * subjectId / 权限 / 过期时间等业务含义全部由应用层解释。
  */
-import { getHash } from "../util/hash/get-hash.js";
+import { getHash } from "../../util/hash/get-hash.js";
 import { verifySignature } from "./identity.js";
 
 const TYPE = "PeerCredential";

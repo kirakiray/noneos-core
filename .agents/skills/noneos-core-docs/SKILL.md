@@ -116,7 +116,7 @@ const feed = await blog.store.query({
 `PeerSession` 独立于传输，提供序号、累计 ACK、重传、乱序缓冲和去重；`RelayMux` 在一条 WS 上按 `from/to` 复用多个 peer。连接、选路、failover 由账号级 `PeerCore`（SharedWorker）承担；无 SharedWorker 环境自动页面内降级。
 
 ```js
-import { PeerSession } from "/nos/peer/session.js";
+import { PeerSession } from "/nos/peer/protocol/session.js";
 const session = new PeerSession({ link }).start();
 await session.send(bytes);
 session.replaceLink(nextLink);

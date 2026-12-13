@@ -148,9 +148,9 @@ const feed = await blog.store.query({
 ## 低层 PeerSession
 
 ```js
-import { PeerSession } from "/nos/peer/session.js";
-import { RelayMux } from "/nos/peer/mux.js";
-import { WebSocketTransport } from "/nos/peer/transport.js";
+import { PeerSession } from "/nos/peer/protocol/session.js";
+import { RelayMux } from "/nos/peer/protocol/mux.js";
+import { WebSocketTransport } from "/nos/peer/protocol/transport.js";
 import { authenticateTransport } from "/nos/peer/auth.js";
 
 const transport = new WebSocketTransport("ws://localhost:8081");

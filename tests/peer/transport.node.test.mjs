@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { WebSocketTransport } from "../../nos/peer/transport.js";
+import { WebSocketTransport } from "../../nos/peer/protocol/transport.js";
 
 class FakeWebSocket {
   static instances = [];
@@ -58,8 +58,8 @@ test("WebSocketTransport can unsubscribe a close handler", async () => {
 });
 
 test("RelayMux routes frames by from/to and rejects foreign frames", async () => {
-  const { RelayMux } = await import("../../nos/peer/mux.js");
-  const { encodeMuxFrame } = await import("../../nos/peer/mux.js");
+  const { RelayMux } = await import("../../nos/peer/protocol/mux.js");
+  const { encodeMuxFrame } = await import("../../nos/peer/protocol/mux.js");
 
   const makeTransportPair = () => {
     const a = { handler: null, peer: null, onMessage: (h) => { a.handler = h; return () => {}; }, onClose: null, onText: () => () => {}, send: async (data) => a.peer?.handler?.(data), close: () => {}, state: "open" };

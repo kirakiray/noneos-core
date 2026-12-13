@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { PeerCore } from "../../nos/peer/core.js";
-import { createIdentity } from "../../nos/peer/identity.js";
-import { PeerIdentity } from "../../nos/peer/identity.js";
-import { StorageService } from "../../nos/peer/store-local.js";
+import { createIdentity } from "../../nos/peer/identity/identity.js";
+import { PeerIdentity } from "../../nos/peer/identity/identity.js";
+import { StorageService } from "../../nos/peer/store/store-local.js";
 import { createFakeRelay } from "./helpers/fake-relay.js";
 import { MemoryStorage, waitFor } from "./helpers/memory-storage.js";
 
@@ -626,4 +626,47 @@ test("rtc pending clears when the pc fails, so retries stay possible", async () 
   alice.core.requestRtc(bob.identity.userId);
   await waitFor(() => alice.port.of((m) => m.type === "rtc-open").length >= 2, 3000);
   closeCores(alice, bob);
+});
+
+test("relayStats carries real probe samples after probeNow", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  await alice.core.ensureRelay(relay.url);
+  const stats = await alice.core.probeNow();
+  assert.equal(stats.length, 1);
+  assert.equal(stats[0].state, "open");
+  assert.ok(stats[0].samples >= 1, "probe must record samples");
+  assert.ok(stats[0].attempts >= 1);
+  closeCores(alice);
+});
+
+test("serving appIds are re-registered after a relay reconnect", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  await alice.core.registerServices(["svc-persist"]);
+  assert.ok(relay.servicesSnapshot.get("svc-persist")?.has(alice.identity.userId));
+
+  // 意外断开 → 自动重连 → 服务声明必须自动恢复。
+  const transport = relay.connections.find((t) => t.userId === alice.identity.userId);
+  transport.close();
+  await waitFor(
+    () => relay.connections.some((t) => t.userId === alice.identity.userId && t.state === "open"),
+    8000,
+  );
+  assert.ok(
+    relay.servicesSnapshot.get("svc-persist")?.has(alice.identity.userId),
+    "serving must be re-registered after reconnect",
+  );
+  closeCores(alice);
+});
+
+test("shutdown broadcasts hub-close to every port", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  const second = new FakePort();
+  alice.core.addPort(second);
+
+  alice.core.close();
+  assert.ok(alice.port.of((m) => m.type === "hub-close").length > 0);
+  assert.ok(second.of((m) => m.type === "hub-close").length > 0);
 });

@@ -10,10 +10,10 @@
  * nos 的 origin 信任模型一致；升级为 non-extractable CryptoKey（可结构化
  * 克隆进 Worker 且不可导出）在路线图中，见 README。
  */
-import { generateKeyPair, createSigner, createVerifier } from "../crypto/crypto-ecdsa.js";
-import { getHash } from "../util/hash/get-hash.js";
-import { getStorage } from "../storage/main.js";
-import { normalizeAccount } from "./accounts.js";
+import { generateKeyPair, createSigner, createVerifier } from "../../crypto/crypto-ecdsa.js";
+import { getHash } from "../../util/hash/get-hash.js";
+import { getStorage } from "../../storage/main.js";
+import { normalizeAccount } from "../accounts.js";
 import { PeerCard } from "./card.js";
 
 const toBase64 = (buffer) =>

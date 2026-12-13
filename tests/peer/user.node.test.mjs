@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { PeerUser, PeerIdentity, createIdentity } from "../../nos/peer/index.js";
+import { PeerUser, PeerIdentity, PeerMessage, createIdentity } from "../../nos/peer/index.js";
 import { Emitter } from "../../nos/peer/emitter.js";
 import { MemoryStorage } from "./helpers/memory-storage.js";
 
@@ -27,8 +27,8 @@ class FakeClient {
     return this;
   }
 
-  send(peerId, data) {
-    this.sent.push({ peerId, data });
+  send(peerId, data, options = {}) {
+    this.sent.push({ peerId, data, via: options.via ?? null });
     return Promise.resolve({ seq: this.sent.length, acked: true, attempts: 1 });
   }
 
@@ -170,4 +170,29 @@ test("PeerUser.close tears down services, peers and client", async () => {
 
   assert.equal(client.closed, true);
   assert.equal(peer.state, "closed");
+});
+
+test("PeerMessage decodes text and JSON payloads", async () => {
+  const identity = await createIdentity().then((raw) => new PeerIdentity(raw));
+  const user = new PeerUser(identity, { client: new FakeClient() });
+  const message = new PeerMessage({
+    from: "user-a",
+    to: user.id,
+    data: new TextEncoder().encode(JSON.stringify({ type: "hi" })),
+  });
+  assert.equal(message.json().type, "hi");
+  assert.equal(message.text, JSON.stringify({ type: "hi" }));
+  assert.ok(message.byteLength > 0);
+});
+
+test("PeerUser.ensure requires an explicit account name", async () => {
+  await assert.rejects(PeerUser.ensure(), /account/);
+  await assert.rejects(PeerUser.ensure("   "), /account/);
+});
+
+test("send with via:relay forces the relay path option through the client", async () => {
+  const { user, client } = await makeUser();
+  await user.send("user-a", new TextEncoder().encode("x"), { via: "relay" });
+  assert.equal(client.sent[0].via, "relay");
+  user.close();
 });

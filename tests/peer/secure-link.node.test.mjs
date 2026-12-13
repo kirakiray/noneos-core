@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { createIdentity } from "../../nos/peer/identity.js";
-import { SecureLink } from "../../nos/peer/secure-link.js";
+import { createIdentity } from "../../nos/peer/identity/identity.js";
+import { SecureLink } from "../../nos/peer/protocol/secure-link.js";
 import { FakeLink } from "./helpers/fake-link.js";
 import { waitFor } from "./helpers/memory-storage.js";
 
@@ -233,4 +233,95 @@ test("SecureLink close rejects waitReady and stops delivering", async () => {
   assert.equal(a.state, "closed");
   await assert.rejects(() => a.waitReady(), /closed/);
   await assert.rejects(() => a.send(enc("x")), /closed/);
+});
+
+test("SecureLink drops tampered ciphertext without delivering it", async () => {
+  const { a, b } = await createSecurePair();
+
+  // 给 a 挂一条被拦截的链路并切为主链路，捕获外发密文。
+  const captured = [];
+  const inner = new FakeLink({ name: "a-tap" });
+  const far = new FakeLink({ name: "b-tap" });
+  inner.attachPeer(far);
+  far.attachPeer(inner);
+  const tap = new TapLink(inner, captured);
+  a.addLink(tap);
+  a.setPrimary(tap);
+  // far 链路接到 b：a 经 tap 发出的帧由 b 解密（与会话密钥一致）。
+  b.addLink(far);
+
+  await a.send(enc("intact"));
+  await waitFor(() => captured.length > 0);
+
+  const corrupted = captured[0].slice();
+  corrupted[corrupted.length - 1] ^= 0xff;
+  const received = [];
+  b.onFrame((frame) => received.push(dec(frame)));
+  b.receive(corrupted);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await a.send(enc("still-intact"));
+  await waitFor(() => received.includes("still-intact"));
+});
+
+test("SecureLink ignores a hello with an invalid signature", async () => {
+  const { alice, bob, b, handshakes } = await createSecurePair();
+
+  // 用 bob 自己的身份伪造一个"来自 alice"的 hello：签名验证必须拒绝。
+  const forged = {
+    type: "hello",
+    from: alice.userId,
+    to: bob.userId,
+    nonce: "forged-nonce",
+    ephemeralPublicKey: "forged-key",
+  };
+  forged.signature = await bob.sign(`${"noneos-peer-secure-link-v1"}|hello|${forged.from}|${forged.to}|${forged.nonce}|${forged.ephemeralPublicKey}`);
+
+  const frame = new Uint8Array(1 + new TextEncoder().encode(JSON.stringify(forged)).byteLength);
+  frame[0] = 0;
+  frame.set(new TextEncoder().encode(JSON.stringify(forged)), 1);
+  b.receive(frame);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  assert.equal(handshakes.bob.length, 1, "forged hello must not trigger a handshake");
+  assert.equal(b.ready, true);
+});
+
+test("SecureLink refuses a public key that does not match userId", async () => {
+  const alice = await createIdentity();
+  const bob = await createIdentity();
+  const impostor = await createIdentity();
+  const la = new FakeLink({ name: "a" });
+  const lb = new FakeLink({ name: "b" });
+  la.attachPeer(lb);
+  lb.attachPeer(la);
+
+  // resolvePublicKey 返回"冒名者"的公钥：userId 哈希对不上 → 握手必须失败。
+  const link = new SecureLink({
+    identity: alice,
+    remoteId: bob.userId,
+    resolvePublicKey: async () => impostor.publicKey,
+    helloInterval: 10,
+    helloRetries: 1,
+  });
+  link.addLink(la);
+
+  const closed = new Promise((resolve) => link.onClose((reason) => resolve(reason)));
+  assert.equal(await closed, "handshake timeout");
+});
+
+test("SecureLink keeps its key when additional links are added", async () => {
+  const { a, b } = await createSecurePair();
+
+  // 多链路挂载不得影响既有会话密钥：第二条链路加进来后，主链路帧照常解密。
+  const extraA = new FakeLink({ name: "a-extra" });
+  const extraB = new FakeLink({ name: "b-extra" });
+  extraA.attachPeer(extraB);
+  extraB.attachPeer(extraA);
+  b.addLink(extraB);
+  a.addLink(extraA);
+
+  const received = [];
+  b.onFrame((frame) => received.push(dec(frame)));
+  await a.send(enc("same-key"));
+  await waitFor(() => received.includes("same-key"));
 });

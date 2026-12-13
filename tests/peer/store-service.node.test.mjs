@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { PeerCore } from "../../nos/peer/core.js";
-import { createIdentity, PeerIdentity } from "../../nos/peer/identity.js";
+import { createIdentity, PeerIdentity } from "../../nos/peer/identity/identity.js";
 import { PeerMessage } from "../../nos/peer/peer.js";
-import { ServiceStore } from "../../nos/peer/store-wire.js";
-import { StorageService } from "../../nos/peer/store-local.js";
+import { ServiceStore } from "../../nos/peer/store/store-wire.js";
+import { StorageService } from "../../nos/peer/store/store-local.js";
 import { createFakeRelay } from "./helpers/fake-relay.js";
 import { MemoryStorage, waitFor } from "./helpers/memory-storage.js";
 

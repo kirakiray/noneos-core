@@ -11,11 +11,11 @@
  * - 无 SharedWorker 环境（iOS Safari）自动降级为页面内 Core
  */
 import { Emitter } from "./emitter.js";
-import { toBytes } from "./bytes.js";
+import { toBytes } from "./protocol/bytes.js";
 import { normalizeAccount } from "./accounts.js";
-import { PeerCard } from "./card.js";
+import { PeerCard } from "./identity/card.js";
 import { PeerCore } from "./core.js";
-import { RtcLeader, DEFAULT_RTC_CONFIG } from "./rtc.js";
+import { RtcLeader, DEFAULT_RTC_CONFIG } from "./rtc/rtc.js";
 
 const REQUEST_TIMEOUT = 15000;
 const RESURRECT_TIMEOUT = 2500;

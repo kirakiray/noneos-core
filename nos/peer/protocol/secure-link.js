@@ -33,8 +33,8 @@
  *
  * 握手帧本身是明文，只包含公钥、nonce 和签名，不含业务数据。
  */
-import { getHash } from "../util/hash/get-hash.js";
-import { verifySignature } from "./identity.js";
+import { getHash } from "../../util/hash/get-hash.js";
+import { verifySignature } from "../identity/identity.js";
 
 const KIND_HELLO = 0;
 const KIND_SEALED = 1;

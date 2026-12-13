@@ -7,7 +7,7 @@
  *
  * account 只用于本机定位私钥，不会进入卡片。
  */
-import { getHash } from "../util/hash/get-hash.js";
+import { getHash } from "../../util/hash/get-hash.js";
 import { verifySignature } from "./identity.js";
 
 export const PEER_PROFILE_APP_ID = "noneos-profile";

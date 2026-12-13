@@ -7,36 +7,45 @@
 
 ## 文件
 
+目录按内聚分组；骨架与控制帧留在顶层。
+
+```text
+nos/peer/
+├─ index.js / worker.js          导出面 / SharedWorker 入口
+├─ user.js / peer.js / client.js 业务门面与页面侧 RPC
+├─ core.js / relay-pool.js       Worker 内编排与连接生命周期
+├─ auth.js / public-keys.js / services.js   认证与控制帧
+├─ emitter.js / accounts.js      基础设施
+├─ identity/                     身份域：identity / card / credential
+├─ protocol/                     协议层：session / secure-link / mux /
+│                                transport / framing / reorder-buffer /
+│                                outbox / bytes
+├─ rtc/                          rtc（RtcLeader）/ rtc-coordinator / rtc-proxy-link
+└─ store/                        store-local / store-wire
+```
+
 | 文件 | 作用 |
 |---|---|
-| `emitter.js` | 轻量事件发射器（浏览器 / Node 共用） |
-| `accounts.js` | 账号名规范化（默认 `default`）与 Worker 命名 |
-| `bytes.js` | 二进制转换工具 |
-| `framing.js` | 16 字节二进制帧（version/type/flags/seq/ack/length） |
-| `reorder-buffer.js` | 接收端重排、去重、窗口控制 |
-| `outbox.js` | 发送端未确认队列 |
-| `session.js` | `PeerSession`：seq/ACK/重传/交付/心跳 + `resync()` |
-| `secure-link.js` | `SecureLink`：链路握手 + 整帧 AEAD，多链路挂载与密钥轮换 |
-| `mux.js` | `RelayMux`：一条 Relay 连接上按 from/to 复用多个 peer |
-| `transport.js` | `WebSocketTransport`：二进制 WS 传输（可注入实现） |
-| `auth.js` | 连接认证：带域前缀签名服务端 challenge |
-| `public-keys.js` | 已认证连接上的公钥查询，校验 `userId == sha256(publicKey)` |
-| `services.js` | appId 服务声明/发现控制帧 |
-| `identity.js` | 密钥 / userId / 账号持久化 / `PeerIdentity`（合并文件） |
-| `card.js` | `PeerCard`：自签名公开资料卡片 |
-| `credential.js` | `PeerCredential`：可独立验证的自定义凭证 |
-| `peer.js` | `Peer` / `PeerMessage` / `MessageReceipt`：远端用户句柄 |
 | `user.js` | `PeerUser`：本地用户聚合根（业务推荐入口） |
+| `peer.js` | `Peer` / `PeerMessage` / `MessageReceipt`：远端用户句柄 |
 | `client.js` | `PeerClient`：页面侧 RPC + 事件 + 降级 + bfcache 自愈 |
-| `core.js` | `PeerCore`：账号级会话编排 + 端口协议（Worker 内） |
-| `relay-pool.js` | `RelayPool`：连接生命周期（建连/认证/退避重连/探测评分） |
-| `rtc-coordinator.js` | `RtcCoordinator`：RTC 升级状态机（申请/挂载/撤离） |
-| `rtc-proxy-link.js` | `RtcProxyLink`：Core 内的 RTC 帧代理链路 |
+| `core.js` | `PeerCore`：Worker 内编排（会话 / 候选链路 / 端口协议 / pin / 应答） |
+| `relay-pool.js` | `RelayPool`：连接生命周期（建连/认证/退避/探测评分） |
+| `identity/identity.js` | 密钥 / userId / 持久化 / `PeerIdentity` |
+| `identity/card.js` | `PeerCard`：自签名公开资料卡片 |
+| `identity/credential.js` | `PeerCredential`：可独立验证的自定义凭证 |
+| `protocol/session.js` | `PeerSession`：seq/ACK/重传/交付/心跳 + `resync()` |
+| `protocol/secure-link.js` | `SecureLink`：握手 + 整帧 AEAD，多链路与密钥轮换 |
+| `protocol/mux.js` | `RelayMux`：一条 WS 按 from/to 复用多个 peer |
+| `protocol/transport.js` | `WebSocketTransport`：二进制 WS 传输（可注入实现） |
+| `protocol/framing.js` / `reorder-buffer.js` / `outbox.js` / `bytes.js` | 帧编解码 / 重排 / 发送队列 / 字节工具 |
+| `rtc/rtc.js` | `RtcLeader`：leader 标签页内的 RTCPeerConnection 托管 |
+| `rtc/rtc-coordinator.js` / `rtc-proxy-link.js` | Core 内 RTC 状态机与代理链路 |
 | `worker.js` | SharedWorker 入口 |
-| `rtc.js` | `RtcLeader`：leader 标签页内的 RTCPeerConnection 托管 |
-| `store-local.js` | 作者侧签名记录 + 读者缓存/转发 + 排序/游标全序 |
-| `store-wire.js` | Store 线协议、页面侧 `ServiceStore`、Worker 内 `StoreResponder` |
-| `index.js` | 导出面 |
+| `auth.js` / `public-keys.js` / `services.js` | 认证 / 公钥查询 / 服务发现控制帧 |
+| `store/store-local.js` | 作者侧签名记录 + 读者缓存/转发 + 排序/游标全序 |
+| `store/store-wire.js` | Store 线协议、页面侧 `ServiceStore`、Worker 内 `StoreResponder` |
+| `emitter.js` / `accounts.js` | 事件发射器 / 账号名规范 |
 
 ## 分层
 

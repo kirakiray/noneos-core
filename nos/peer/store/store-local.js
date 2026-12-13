@@ -18,9 +18,9 @@
  * 游标携带 { updatedAt, id, authorId? }；跨作者分页时 authorId 参与
  * 游标比较，避免两个作者在同一毫秒写入同 id 记录时分页丢记录。
  */
-import { getStorage } from "../storage/main.js";
-import { getHash } from "../util/hash/get-hash.js";
-import { verifySignature } from "./identity.js";
+import { getStorage } from "../../storage/main.js";
+import { getHash } from "../../util/hash/get-hash.js";
+import { verifySignature } from "../identity/identity.js";
 
 export const STORAGE_ID = "nos-peer-store";
 const KEY_PREFIX = "record:";

@@ -6,8 +6,8 @@
  * 连接、选路、failover 都在账号级 Core 内；Peer 只是状态与事件的门面。
  */
 import { Emitter } from "./emitter.js";
-import { toBytes } from "./bytes.js";
-import { PeerCard } from "./card.js";
+import { toBytes } from "./protocol/bytes.js";
+import { PeerCard } from "./identity/card.js";
 
 const PEER_STATES = new Set(["idle", "connecting", "open", "closed"]);
 
