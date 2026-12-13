@@ -228,18 +228,25 @@ test("relay reconnects with backoff and sessions survive the drop", async () => 
   closeCores(alice, bob);
 });
 
-/** 模拟 leader 标签页：rtc-open 立即回 connected，rtc-frame 交叉转发。 */
-const wireFakeLeader = (port, name, peerIdOf, otherPort) => {
+/**
+ * 模拟 leader 标签页：rtc-open 立即回 connected，rtc-frame 交叉转发。
+ * 方向约定（与真实 RtcLeader 一致）：
+ * - Core→leader 走 port.postMessage，onCoreMessage 观察；
+ * - leader→Core（回复/转发帧）必须走 port.onmessage；
+ * - peerId 永远是"本核心视角的远端"：rtc-open/state 原样沿用；
+ *   转发帧到对端核心时要重写为对端视角的远端，即本 leader 的 localId。
+ */
+const wireFakeLeader = (port, name, localId, otherPort) => {
   port.onCoreMessage = (m) => {
     if (m.type === "rtc-open") {
-      setTimeout(() => port.postMessage({ type: "rtc-state", peerId: m.peerId, state: "connected" }), 20);
+      setTimeout(() => port.onmessage?.({ data: { type: "rtc-state", peerId: m.peerId, state: "connected" } }), 20);
     }
     if (m.type === "rtc-frame") {
-      setTimeout(() => otherPort?.postMessage({
+      setTimeout(() => otherPort?.onmessage?.({ data: {
         type: "rtc-frame",
-        peerId: peerIdOf(name),
+        peerId: localId,
         frame: m.frame,
-      }), 5);
+      } }), 5);
     }
   };
 };
@@ -302,29 +309,28 @@ test("relay close without candidates closes the session immediately", async () =
   closeCores(alice, bob);
 });
 
-test("leader switch detaches rtc proxies and the new leader can rebuild", async () => {
+test("leader switch detaches rtc proxies and keeps the session on relay", async () => {
   const relay = createFakeRelay();
   const alice = await makeCore({ relay });
   const bob = await makeCore({ relay });
-
-  // 接线假 leader（模拟 leader 标签页托管 PC）
-  wireFakeLeader(alice.port, "A", () => bob.identity.userId, bob.port);
-  wireFakeLeader(bob.port, "B", () => alice.identity.userId, alice.port);
+  wireFakeLeader(alice.port, "A", alice.identity.userId, bob.port);
+  wireFakeLeader(bob.port, "B", bob.identity.userId, alice.port);
 
   await alice.core.send(bob.identity.userId, enc("before-swap"));
+  // RTC 已申请并完成 attach（fake leader 回复 connected）。
+  await waitFor(() => alice.port.of((m) => m.type === "rtc-open").length > 0);
 
-  // 注册第二个端口（新 leader 候选），然后移除当前 leader 端口。
   const secondPort = new FakePort();
   alice.core.addPort(secondPort);
+  wireFakeLeader(secondPort, "A2", alice.identity.userId, bob.port);
   alice.core.removePort(alice.port);
 
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  // 关键断言（用户报告的问题 2）：旧 leader 撤离时 Core 必须主动撤掉
+  // RTC 代理——ping 应报告 transport 回到 relay，而不是卡在失效代理上。
+  const ping = await alice.core.ping(bob.identity.userId, { timeout: 2000 });
+  assert.equal(ping.transport, "relay");
 
-  // 新 leader 上重新申请 RTC 后消息依然可达（proxy 被清理并可重建）。
-  const received = bob.port.of(
-    (m) => m.type === "message" && dec(m.payload) === "after-swap",
-  );
-  assert.equal(received.length, 0);
+  // 会话仍然健康：消息继续可达。
   await alice.core.send(bob.identity.userId, enc("after-swap"));
   await waitFor(() =>
     bob.port.of((m) => m.type === "message" && dec(m.payload) === "after-swap").length > 0);
@@ -510,4 +516,114 @@ test("client rebuilds the local core after core death on pageshow (bfcache)", as
   const snapshot = await client.snapshot();
   assert.ok(snapshot.relays.some((item) => item.state === "open" || item.state === "connecting"));
   client.close();
+});
+
+/* ------------------- 代际隔离 / RTC pending / reRequestAll ------------------- */
+
+test("stale transport close events cannot kill the current connection", async () => {
+  // 双 Relay：断开 relay1 后会话仍有候选（relay2），此时 relay1 旧 transport
+  // 的 close 事件迟到到达，不得误关会话或误删 relay2 的链路。
+  const relay1 = createFakeRelay({ url: "ws://fake-relay-a.test" });
+  const relay2 = createFakeRelay({ url: "ws://fake-relay-b.test" });
+  const deferred = [];
+  const wrapDeferred = (relay) => {
+    const baseCreate = relay.createTransport.bind(relay);
+    relay.createTransport = () => {
+      const transport = baseCreate();
+      const realClose = transport.close.bind(transport);
+      transport.close = () => {
+        deferred.push(realClose);
+      };
+      return transport;
+    };
+  };
+  wrapDeferred(relay1);
+  wrapDeferred(relay2);
+
+  const alice = await makeCore({ relay: relay1 });
+  const bob = await makeCore({ relay: relay1 });
+  await alice.core.ensureRelay(relay2.url);
+  await bob.core.ensureRelay(relay2.url);
+  relay2.registerIdentity(alice.identity);
+  relay2.registerIdentity(bob.identity);
+
+  await alice.core.send(bob.identity.userId, enc("before"));
+
+  // 意外断开 relay1（延迟 close）→ Core 切主链路到 relay2
+  const before = deferred.length;
+  assert.equal(await alice.core.dropRelay(relay1.url), true);
+  await waitFor(() => deferred.length > before, 3000);
+
+  // 旧 transport 的 close 事件此刻迟到到达——不得误关会话
+  for (const fire of deferred.splice(0)) fire();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  const closes = alice.port.of(
+    (m) => m.type === "peer-close" && m.peerId === bob.identity.userId,
+  );
+  assert.equal(closes.length, 0, "stale close must not close the live session");
+
+  await alice.core.send(bob.identity.userId, enc("still-alive"));
+  await waitFor(() =>
+    bob.port.of((m) => m.type === "message" && dec(m.payload) === "still-alive").length > 0);
+  closeCores(alice, bob);
+});
+
+test("leader switch rebuilds rtc without any send (reRequestAll)", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  const bob = await makeCore({ relay });
+
+  wireFakeLeader(alice.port, "A", alice.identity.userId, bob.port);
+  wireFakeLeader(bob.port, "B", bob.identity.userId, alice.port);
+
+  await alice.core.send(bob.identity.userId, enc("before-swap"));
+
+  const secondPort = new FakePort();
+  alice.core.addPort(secondPort);
+  wireFakeLeader(secondPort, "A2", alice.identity.userId, bob.port);
+  alice.core.removePort(alice.port);
+
+  // 关键断言：切换后不经过任何 send，新 leader 就应收到 rtc-open
+  // （#requested 记录了会话建立时的申请意图，reRequestAll 依赖它）。
+  await waitFor(() => secondPort.of((m) => m.type === "rtc-open").length > 0, 3000);
+  if (secondPort.of((m) => m.type === "rtc-open").length === 0) {
+    console.debug("[dbg] secondPort messages:", secondPort.messages.map((m) => m.type));
+    console.debug("[dbg] alice.port rtc-opens:", alice.port.of((m) => m.type === "rtc-open").length);
+  }
+
+  // 重建后消息仍可达
+  await alice.core.send(bob.identity.userId, enc("after-swap"));
+  await waitFor(() =>
+    bob.port.of((m) => m.type === "message" && dec(m.payload) === "after-swap").length > 0);
+  closeCores(alice, bob);
+});
+
+test("rtc pending clears when the pc fails, so retries stay possible", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  const bob = await makeCore({ relay });
+
+  // 假 leader：对 rtc-open 回 "closed"，模拟 PC 建连失败。
+  // 回复必须走 onmessage（tab→core），否则 Core 永远收不到 rtc-state。
+  alice.port.onCoreMessage = (message) => {
+    if (message.type === "rtc-open") {
+      setTimeout(() => alice.port.onmessage?.({ data: {
+        type: "rtc-state",
+        peerId: message.peerId,
+        state: "closed",
+      } }), 10);
+    }
+  };
+
+  await alice.core.send(bob.identity.userId, enc("x"));
+  await waitFor(() => alice.port.of((m) => m.type === "rtc-open").length >= 1);
+  // 等待 fake leader 的 "closed" 回复被 Core 处理（onmessage 直达 Core，
+  // 不会出现在 port.messages 里）。
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  // 失败后再次显式申请：必须发出第二个 rtc-open（pending 已被清掉）。
+  alice.core.requestRtc(bob.identity.userId);
+  await waitFor(() => alice.port.of((m) => m.type === "rtc-open").length >= 2, 3000);
+  closeCores(alice, bob);
 });

@@ -105,7 +105,13 @@ export class RelayPool {
         ? this.#createTransport(relayUrl)
         : new WebSocketTransport(relayUrl);
       entry.transport = transport;
-      transport.onClose(() => this.#handleRelayClose(entry));
+      // 代际隔离：close 回调必须携带 transport 并与 entry.transport 比对。
+      // entry 会被 ensureRelay 复用（重连成功后指向新 transport），旧
+      // WebSocket 迟到的 onclose 若只带 entry，就会误伤新连接的会话链路。
+      transport.onClose(() => {
+        if (entry.transport !== transport || entry.state !== "open") return;
+        this.#handleRelayClose(entry);
+      });
 
       await transport.connect();
       await this.#authenticate({ transport, relayUrl });
@@ -183,11 +189,16 @@ export class RelayPool {
       clearTimeout(entry.timer);
       entry.timer = null;
     }
+    // 先标记关闭并解除 transport 引用，再物理关闭：旧 transport 迟到的
+    // close 事件会被代际检查拦下，不会重复发 "closed"。
+    const transport = entry.transport;
+    entry.state = "closed";
+    entry.transport = null;
     this.#relays.delete(relayUrl);
-    this.#emitter.emit("closed", { ...entry, permanent: true });
+    this.#emitter.emit("closed", { url: relayUrl, permanent: true });
     try {
       entry.mux?.close("disconnected");
-      entry.transport?.close?.();
+      transport?.close?.();
     } catch {
       // ignore
     }

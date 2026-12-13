@@ -52,12 +52,14 @@ export class RtcCoordinator {
 
   /**
    * 为 peer 申请 RTC。auto=true 来自会话建立/发送（受 rtcAuto 开关控制），
-   * auto=false 是显式 requestRtc——无论开关如何都发送。
+   * auto=false 是显式 requestRtc。两种意图都会记入 #requested：
+   * leader 切换/出现后 reRequestAll() 依赖它重建，缺了就会"只恢复一次"。
    */
   request(peerId, { auto = false } = {}) {
+    void auto;
     const entry = this.#getEntry(peerId);
     if (!entry) return false;
-    if (auto) this.#requested.add(peerId);
+    this.#requested.add(peerId);
     return this.#sendOpen(peerId);
   }
 
@@ -71,6 +73,9 @@ export class RtcCoordinator {
   }
 
   #sendOpen(peerId) {
+    console.debug(`[dbg] sendOpen peer=${peerId?.slice(-4)} leader=${this.#hasLeader()} entry=${Boolean(this.#getEntry(peerId))} proxy=${this.#proxies.has(peerId)} pending=${this.#pending.has(peerId)}`);
+    // 无 leader 时直接返回：peerId 已在 #requested 里，leader 出现后
+    // reRequestAll() 会自动补发，申请不会丢失。
     if (!this.#hasLeader()) return false;
     const entry = this.#getEntry(peerId);
     if (!entry || this.#proxies.has(peerId) || this.#pending.has(peerId)) return false;
@@ -95,23 +100,46 @@ export class RtcCoordinator {
     });
     this.#proxies.set(peerId, proxy);
     this.#pending.delete(peerId);
+    console.debug(`[dbg] attach peer=${peerId?.slice(-4)}`);
     this.#onProxyPrimary(peerId, proxy);
     return true;
   }
 
-  /** 代理失效/被替换：撤掉代理链路，回调宿主回落 Relay。 */
+  /**
+   * 代理失效/被替换：撤掉代理链路，回调宿主回落 Relay。
+   * 注意 rtc-state closed（PC 建连失败）到达时并没有 proxy——
+   * pending 必须无条件清理，否则该 peer 的后续 request 会被永久挡住。
+   */
   detach(peerId) {
+    this.#pending.delete(peerId);
     const proxy = this.#proxies.get(peerId);
     if (!proxy) return false;
     this.#proxies.delete(peerId);
-    this.#pending.delete(peerId);
     this.#onProxyGone(peerId, proxy);
     if (proxy.state !== "closed") proxy.close();
     return true;
   }
 
-  /** leader 切换：整体撤离（不清空 requested，新 leader 会重建）。 */
+  /**
+   * 会话关闭时的完整清理：pending / requested / proxy 全部撤除。
+   * 不同时清理的话，同一 peer 的新会话会被旧 pending 卡死。
+   */
+  forget(peerId) {
+    this.#pending.delete(peerId);
+    this.#requested.delete(peerId);
+    const proxy = this.#proxies.get(peerId);
+    this.#proxies.delete(peerId);
+    if (proxy && proxy.state !== "closed") proxy.close();
+    return Boolean(proxy);
+  }
+
+  /**
+   * leader 切换：整体撤离。pending 中尚未 attach 的申请同样要清——
+   * 它们发给了旧 leader，新 leader 不会收到任何回应；
+   * requested 保留，reRequestAll() 会向新 leader 重新申请。
+   */
   detachAll() {
+    this.#pending.clear();
     for (const peerId of [...this.#proxies.keys()]) {
       this.detach(peerId);
     }
@@ -119,7 +147,8 @@ export class RtcCoordinator {
 
   /** leader 发来的帧 → 喂进对应代理。 */
   handleFrame(peerId, frame) {
-    this.#proxies.get(peerId)?.receive(frame);
+    const proxy = this.#proxies.get(peerId);
+    proxy?.receive(frame);
   }
 
   close() {

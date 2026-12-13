@@ -197,6 +197,9 @@ export class PeerCore {
 
   #handlePortMessage(port, message) {
     if (!message || typeof message !== "object") return;
+    if (String(message.type).startsWith("rtc") || message.type === "leader") {
+      console.debug(`[core:dbg] port msg:`, message.type, `port.onmessage=${Boolean(port.onmessage)}`);
+    }
 
     // 来自 leader 标签页的 RTC 消息（经 client 的 RtcLeader 转发）。
     if (
@@ -453,18 +456,20 @@ export class PeerCore {
       }
     });
     // 自动 RTC 升级可经 connect({ rtc: false }) 关闭；显式 requestRtc 不受影响。
-    if (this.#rtcAuto) this.requestRtc(peerId);
+    // auto: true 必须传——Coordinator 靠它把意图记入 #requested，
+    // leader 切换后的 reRequestAll() 才会重建。
+    if (this.#rtcAuto) this.#rtc.request(peerId, { auto: true });
     return entry;
   }
 
   #handleSessionClose(entry, reason) {
     if (this.#sessions.get(entry.peerId) !== entry) return;
     this.#sessions.delete(entry.peerId);
+    // 会话已从 map 移除：forget 清掉 pending/requested/proxy——
+    // 只 detach 的话，PC 建连失败场景下 pending 会永久卡死同一 peer。
     const hadProxy = Boolean(entry.rtcProxy);
+    this.#rtc.forget(entry.peerId);
     if (hadProxy) {
-      // 会话已从 map 移除：detach 只负责撤代理，回落逻辑由 onProxyGone 的
-      // "无 entry" 分支处理（直接关闭代理）。
-      this.#rtc.detach(entry.peerId);
       try {
         this.#leaderPort?.postMessage({ type: "rtc-close", peerId: entry.peerId });
       } catch {
@@ -535,7 +540,7 @@ export class PeerCore {
     });
 
     // 成功发送后为该 peer 申请一次 RTC 升级（由 leader 标签页实际建连）。
-    if (via !== "relay" && this.#rtcAuto) this.requestRtc(peerId);
+    if (via !== "relay" && this.#rtcAuto) this.#rtc.request(peerId, { auto: true });
     return result;
   }
 

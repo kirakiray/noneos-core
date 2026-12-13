@@ -1,7 +1,7 @@
 {
   "version": "5.0.0",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1797143677293,
+  "signTime": 1797144982944,
   "hashes": [
     {
       "path": "crypto/crypto-aes.js",
@@ -115,8 +115,8 @@
     },
     {
       "path": "peer/core.js",
-      "hash": "15d85fbeb538d342840731d72eb09c605f397732f398c4d5ac35c554c0dac2c7",
-      "size": 27370
+      "hash": "44d6b1f26db28dbc8e0778d76131a8741e1d107f94ca76ae66bd670fc113aeb1",
+      "size": 27743
     },
     {
       "path": "peer/credential.js",
@@ -165,8 +165,8 @@
     },
     {
       "path": "peer/relay-pool.js",
-      "hash": "311debe3ba92d7bc784114127c627fc655d3e517b59ad0f9d817c47290169528",
-      "size": 10137
+      "hash": "aea56834db4b6ebfeeadea58ca261c4ac4fdf5d7b1e6202cffc34c84b02086a6",
+      "size": 10768
     },
     {
       "path": "peer/reorder-buffer.js",
@@ -175,8 +175,8 @@
     },
     {
       "path": "peer/rtc-coordinator.js",
-      "hash": "e1e7c8b280273c493348319f170a447b56d46f58ca27b5a5a03b45bc00b65d84",
-      "size": 4221
+      "hash": "c1687f7fd96a81869a52f2364b010d2cf19007ca6cc93c6c481f27ddb6dd54ea",
+      "size": 5558
     },
     {
       "path": "peer/rtc-proxy-link.js",
@@ -279,5 +279,5 @@
       "size": 6211
     }
   ],
-  "signature": "Trs/JHvcss/W4nhOJx+YDVId03DHiLDxy9MjjWm50fVZgjFVVfnEkuGF3wMGpfmLxHeBjT9MZow7rp7aRmZXww=="
+  "signature": "UScJLVE5njVblOL7iRjkfPpOGIDz3ChtKPrXClWLqP3kwENXzMzdNNMh75UNHuOPL6Ur/9rv3RhXNC/FgVt3ng=="
 }
