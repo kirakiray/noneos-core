@@ -50,6 +50,9 @@ Peer ─────┤→ PeerClient ──RPC──→ PeerCore               
 7. **Store 应答唯一**：查询由 Worker 内 `StoreResponder` 应答，页面侧
    `ServiceStore` 只发请求。`forget`/防回滚/游标全序见
    `store-local.js` 头注释。
+8. **RTC pending 有超时**：`rtc-open` 超过 `requestTimeout`（默认 10s）
+   必须清 pending；`requested` 保留，后续 `send`/`requestRtc` 或 leader
+   切换后的 `reRequestAll()` 仍可重试，不能让 pending 永久卡死。
 
 ## 三、线协议速查
 

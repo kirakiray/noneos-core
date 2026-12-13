@@ -59,6 +59,7 @@ export class PeerCore {
     createTransport = null,
     storage = null,
     pins = null,
+    rtcTimeout = 10000,
   } = {}) {
     this.#account = normalizeAccount(account);
     this.#createTransport = createTransport;
@@ -99,6 +100,7 @@ export class PeerCore {
         if (proxy.state !== "closed") proxy.close();
       },
       hasLeader: () => Boolean(this.#leaderPort) && !this.#closed,
+      requestTimeout: rtcTimeout,
       sendToLeader: (message) => {
         try {
           this.#leaderPort?.postMessage(message);
@@ -197,9 +199,6 @@ export class PeerCore {
 
   #handlePortMessage(port, message) {
     if (!message || typeof message !== "object") return;
-    if (String(message.type).startsWith("rtc") || message.type === "leader") {
-      console.debug(`[core:dbg] port msg:`, message.type, `port.onmessage=${Boolean(port.onmessage)}`);
-    }
 
     // 来自 leader 标签页的 RTC 消息（经 client 的 RtcLeader 转发）。
     if (

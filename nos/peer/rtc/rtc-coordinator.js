@@ -12,15 +12,19 @@
  */
 import { RtcProxyLink } from "./rtc-proxy-link.js";
 
+const DEFAULT_REQUEST_TIMEOUT = 10000;
+
 export class RtcCoordinator {
   #getEntry;
   #onProxyPrimary;
   #onProxyGone;
   #hasLeader;
   #sendToLeader;
+  #requestTimeout;
   #proxies = new Map();
   #pending = new Set();
   #requested = new Set();
+  #timers = new Map();
 
   constructor({
     getEntry,
@@ -28,6 +32,7 @@ export class RtcCoordinator {
     onProxyGone,
     hasLeader,
     sendToLeader,
+    requestTimeout = DEFAULT_REQUEST_TIMEOUT,
   } = {}) {
     if (typeof getEntry !== "function") throw new TypeError("RtcCoordinator requires getEntry()");
     if (typeof onProxyPrimary !== "function") throw new TypeError("RtcCoordinator requires onProxyPrimary()");
@@ -39,6 +44,9 @@ export class RtcCoordinator {
     this.#onProxyGone = onProxyGone;
     this.#hasLeader = hasLeader;
     this.#sendToLeader = sendToLeader;
+    this.#requestTimeout = Number.isFinite(requestTimeout) && requestTimeout > 0
+      ? requestTimeout
+      : DEFAULT_REQUEST_TIMEOUT;
   }
 
   /** 是否有显式/自动申请过 RTC 的 peer（leader 切换后需要重建）。 */
@@ -73,20 +81,46 @@ export class RtcCoordinator {
   }
 
   #sendOpen(peerId) {
-    console.debug(`[dbg] sendOpen peer=${peerId?.slice(-4)} leader=${this.#hasLeader()} entry=${Boolean(this.#getEntry(peerId))} proxy=${this.#proxies.has(peerId)} pending=${this.#pending.has(peerId)}`);
     // 无 leader 时直接返回：peerId 已在 #requested 里，leader 出现后
     // reRequestAll() 会自动补发，申请不会丢失。
     if (!this.#hasLeader()) return false;
     const entry = this.#getEntry(peerId);
     if (!entry || this.#proxies.has(peerId) || this.#pending.has(peerId)) return false;
     this.#pending.add(peerId);
+    this.#armTimeout(peerId);
     try {
       this.#sendToLeader({ type: "rtc-open", peerId });
       return true;
     } catch {
-      this.#pending.delete(peerId);
+      this.#clearPending(peerId);
       return false;
     }
+  }
+
+  #armTimeout(peerId) {
+    this.#clearTimer(peerId);
+    const timer = setTimeout(() => {
+      this.#timers.delete(peerId);
+      // 只清 pending；requested 保留，下一次 send/requestRtc 或 leader
+      // 切换后的 reRequestAll() 仍可重试。
+      if (this.#pending.has(peerId) && !this.#proxies.has(peerId)) {
+        this.#pending.delete(peerId);
+      }
+    }, this.#requestTimeout);
+    timer.unref?.();
+    this.#timers.set(peerId, timer);
+  }
+
+  #clearTimer(peerId) {
+    const timer = this.#timers.get(peerId);
+    if (!timer) return;
+    clearTimeout(timer);
+    this.#timers.delete(peerId);
+  }
+
+  #clearPending(peerId) {
+    this.#pending.delete(peerId);
+    this.#clearTimer(peerId);
   }
 
   /** leader 报告 DataChannel 就绪：挂代理并设为主链路。 */
@@ -99,8 +133,7 @@ export class RtcCoordinator {
       onClose: () => this.detach(peerId),
     });
     this.#proxies.set(peerId, proxy);
-    this.#pending.delete(peerId);
-    console.debug(`[dbg] attach peer=${peerId?.slice(-4)}`);
+    this.#clearPending(peerId);
     this.#onProxyPrimary(peerId, proxy);
     return true;
   }
@@ -111,7 +144,7 @@ export class RtcCoordinator {
    * pending 必须无条件清理，否则该 peer 的后续 request 会被永久挡住。
    */
   detach(peerId) {
-    this.#pending.delete(peerId);
+    this.#clearPending(peerId);
     const proxy = this.#proxies.get(peerId);
     if (!proxy) return false;
     this.#proxies.delete(peerId);
@@ -125,7 +158,7 @@ export class RtcCoordinator {
    * 不同时清理的话，同一 peer 的新会话会被旧 pending 卡死。
    */
   forget(peerId) {
-    this.#pending.delete(peerId);
+    this.#clearPending(peerId);
     this.#requested.delete(peerId);
     const proxy = this.#proxies.get(peerId);
     this.#proxies.delete(peerId);
@@ -139,7 +172,7 @@ export class RtcCoordinator {
    * requested 保留，reRequestAll() 会向新 leader 重新申请。
    */
   detachAll() {
-    this.#pending.clear();
+    for (const peerId of this.#pending) this.#clearPending(peerId);
     for (const peerId of [...this.#proxies.keys()]) {
       this.detach(peerId);
     }
@@ -152,6 +185,8 @@ export class RtcCoordinator {
   }
 
   close() {
+    for (const timer of this.#timers.values()) clearTimeout(timer);
+    this.#timers.clear();
     for (const proxy of this.#proxies.values()) proxy.close();
     this.#proxies.clear();
     this.#pending.clear();

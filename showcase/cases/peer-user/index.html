@@ -375,6 +375,12 @@
         const relay = "ws://localhost:8081";
         const before = (await userA.relayStats()).length;
         await userA.disconnect(relay);
+        // 等 Core 完成候选链路切换后再查询，避免刚断开时的一次性超时。
+        for (let i = 0; i < 20; i++) {
+          const stats = await userA.relayStats();
+          if (stats.length === Math.max(0, before - 1) && userA.state === "open") break;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         const during = (await userA.relayStats()).length;
         const stateDuring = userA.state;
         const page = await blogA.store.queryPage({
@@ -400,15 +406,25 @@
         if (!target) throw new Error("没有找到 relay1 节点");
         // 真正的意外断开：dropRelay 只掐断底层连接，不做任何手动重连，
         // 由 Core 的指数退避自动恢复（服务声明也会自动重注册）。
-        await userA.dropRelay(target.url);
+        const dropped = await userA.dropRelay(target.url);
+        if (!dropped) throw new Error("模拟断线失败");
         const started = Date.now();
         let after = 0;
         let allOpen = false;
+        let sawDrop = false;
         while (Date.now() - started < 10000) {
           const stats = await userA.relayStats();
           after = stats.length;
-          allOpen = before === after && stats.every((item) => item.state === "open");
-          if (allOpen) break;
+          const targetOpen = stats.some(
+            (item) => item.url === target.url && item.state === "open",
+          );
+          // dropRelay 关闭 WebSocket 是异步的：先看到目标消失/数量减少，
+          // 再看到恢复，才算真正经历了"断开 → 自动重连"。
+          if (!targetOpen || after < before) sawDrop = true;
+          if (sawDrop && after === before && stats.every((item) => item.state === "open")) {
+            allOpen = true;
+            break;
+          }
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
         // 自动重连后服务声明应已恢复：重新发现作者仍需成功。

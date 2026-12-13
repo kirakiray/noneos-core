@@ -47,6 +47,7 @@ const makeCore = async ({
   storage = new MemoryStorage(),
   account = "test",
   connectOptions = {},
+  rtcTimeout = 10000,
 } = {}) => {
   identity ??= await createIdentity();
   relay.registerIdentity(identity);
@@ -55,6 +56,7 @@ const makeCore = async ({
     createTransport: () => relay.createTransport(),
     storage,
     pins: new MemoryStorage(),
+    rtcTimeout,
   });
   const port = new FakePort();
   const snapshot = await core.connectPort(port, {
@@ -587,10 +589,6 @@ test("leader switch rebuilds rtc without any send (reRequestAll)", async () => {
   // 关键断言：切换后不经过任何 send，新 leader 就应收到 rtc-open
   // （#requested 记录了会话建立时的申请意图，reRequestAll 依赖它）。
   await waitFor(() => secondPort.of((m) => m.type === "rtc-open").length > 0, 3000);
-  if (secondPort.of((m) => m.type === "rtc-open").length === 0) {
-    console.debug("[dbg] secondPort messages:", secondPort.messages.map((m) => m.type));
-    console.debug("[dbg] alice.port rtc-opens:", alice.port.of((m) => m.type === "rtc-open").length);
-  }
 
   // 重建后消息仍可达
   await alice.core.send(bob.identity.userId, enc("after-swap"));
@@ -623,6 +621,22 @@ test("rtc pending clears when the pc fails, so retries stay possible", async () 
   await new Promise((resolve) => setTimeout(resolve, 100));
 
   // 失败后再次显式申请：必须发出第二个 rtc-open（pending 已被清掉）。
+  alice.core.requestRtc(bob.identity.userId);
+  await waitFor(() => alice.port.of((m) => m.type === "rtc-open").length >= 2, 3000);
+  closeCores(alice, bob);
+});
+
+test("rtc pending times out when the leader never replies", async () => {
+  const relay = createFakeRelay();
+  // 假 leader 只记录 rtc-open、不回任何状态：模拟冻结/无响应的 leader。
+  const alice = await makeCore({ relay, rtcTimeout: 40 });
+  const bob = await makeCore({ relay });
+
+  await alice.core.send(bob.identity.userId, enc("x"));
+  await waitFor(() => alice.port.of((m) => m.type === "rtc-open").length >= 1);
+
+  // 超过 requestTimeout 后 pending 必须被清掉，显式申请应能再次发出。
+  await new Promise((resolve) => setTimeout(resolve, 90));
   alice.core.requestRtc(bob.identity.userId);
   await waitFor(() => alice.port.of((m) => m.type === "rtc-open").length >= 2, 3000);
   closeCores(alice, bob);
