@@ -161,10 +161,3 @@ cargo test --manifest-path server/relay/Cargo.toml  # 或 npm run test:relay
   决定候选链路切换与会话去留；
 - `RtcCoordinator`：RTC 代理的申请/挂载/撤离状态机（含 leader 切换时的
   整体撤离与重建），真正的 PC 在 leader 标签页。
-
-## 旧版参照
-
-5.0 实现保留在 [nos/old-peer](../old-peer/README.md)（不参与打包与运行时），
-其中的 `PeerHub` / `PeerRuntime` / `RelayNode` / `PeerDirectory` 已删除；
-对照迁移见 [showcase/api/peer-runtime.html](/showcase/api/peer-runtime.html)
-与 [showcase/api/relay-node.html](/showcase/api/relay-node.html)。

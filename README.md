@@ -22,9 +22,10 @@ Browser
 ├─ ofa.js app (Web Components / routing)
 ├─ nos/fs       OPFS virtual filesystem
 ├─ nos/storage  IndexedDB key-value storage
-├─ nos/peer     PeerUser / PeerRuntime / RelayNode + PeerSession + Link (5.0)
-│    ├─ RTC Link   leader tab owns RTCPeerConnection
-│    └─ WS Relay   SharedWorker owns the persistent relay connection
+├─ nos/peer     PeerUser / PeerClient / PeerCore + PeerSession (5.1)
+│    ├─ PeerCore    account-level SharedWorker: sessions, routing, RTC, store responder
+│    ├─ RTC         leader tab owns RTCPeerConnection (RtcCoordinator + RtcLeader)
+│    └─ WS Relay    RelayPool owns persistent relay connections with backoff
 └─ sw/          resource virtualization (/nos, /nos-lib, /gh, /npm, /$, /$mount-*)
 
 Relay: server/relay (Rust WebSocket relay + offline mailbox).
@@ -100,8 +101,10 @@ Older granular Store demos remain in `showcase/cases/` as references, but are no
 - Files accessible via `/$dirName/path` HTTP-style URLs
 
 ### Peer Interconnect (`nos/peer/`)
-- `PeerRuntime` — identity-level runtime: multiple relay connections, peer handles, RTT routing, reconnect and service aggregation
-- `RelayNode` — one relay connection: auth, mux, service discovery and relay data
+- `PeerUser` — aggregate root for apps: identity, store, services, events; one account = one SharedWorker (`PeerCore`)
+- `PeerCore` — session orchestration inside the worker: one session per peer, multi-relay candidate links, exponential-backoff reconnect, single store responder
+- `RelayPool` — relay connection lifecycle: auth, mux, RTT probing, backoff
+- `RtcCoordinator` — RTC upgrade state machine; the real `RTCPeerConnection` lives in the leader tab
 - `PeerCard` — self-signed public profile card (userId, publicKey, profile, signature) stored with the identity and exchanged automatically between peers
 - `Store` — MVP for durable peer records: write locally, discover authors, pull and verify signed records on demand
 - `PeerSession` — transport-agnostic reliability: sequence numbers, cumulative ACK, retransmit, reorder buffer and dedup

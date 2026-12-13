@@ -1,0 +1,101 @@
+# nos/peer 模块上下文（5.1）
+
+> 本文档供 AI 快速理解 Peer 用户互联模块的架构与实现。规则与约束见根目录
+> [AGENTS.md](../../AGENTS.md)；对外 API 详见 [README.md](README.md)。
+
+## 一、分层与运行位置
+
+```text
+页面（每个标签页）              Worker（账号级单例）                 leader 标签页
+─────────────────             ─────────────────────────          ──────────────
+PeerUser ─┐                    ┌──────────────────────────┐
+Peer ─────┤→ PeerClient ──RPC──→ PeerCore                   │←信令/帧→ RtcLeader
+          │  （RPC + 事件）      │  ├ RelayPool：N 条 Relay   │  （只管 PC/DC）
+          │                    │  ├ sessions：每 peer 一个   │
+          │                    │  │   PeerSession           │
+          │                    │  ├ RtcCoordinator           │
+          │                    │  └ StoreResponder（唯一应答）│
+          └────────────────────└──────────────────────────┘
+```
+
+- **业务入口**：`PeerUser`（`user.js`）→ `PeerClient`（`client.js`，RPC + 事件）→
+  `PeerCore`（`core.js`，Worker 内编排）。
+- **无 SharedWorker 环境**（iOS Safari）：`PeerClient` 以 `forceLocal` 或自动
+  降级为页面内 Core（`client.js` 的回环端口对）。
+- **Worker 入口**：`worker.js`；Core 关闭后（最后一个标签页离开超过宽限期）
+  新标签页连接会触发重建（`core.closed` 检查）。
+
+## 二、关键不变量（改代码前必读）
+
+1. **一 peer 一会话**：`PeerCore.#sessions` 以远端 userId 为键，每个 peer
+   只有一个 `PeerSession`（一个 seq 空间）。多条 Relay 与 RTC 只是会话的
+   **候选链路**（`entry.links`）；failover = `secure.setPrimary(下一条)` +
+   原 seq 重发，接收端在同一会话内去重。
+2. **`#createSession` 必须幂等**：`mux.link()` 会同步触发 `onMuxLink`，
+   发送路径与入站路径可能重入；重入时并入既有会话。否则孤儿会话的重试
+   hello 会引发密钥轮换风暴。
+3. **退避链不断**：`RelayPool.ensureRelay` 复用同一 entry 对象（只重置
+   字段）。`#scheduleReconnect` 用 `#relays.get(url) !== entry` 判断是否
+   继续退避——换成新对象会让退避只生效一次。
+4. **代际隔离**：transport 的 close 回调必须比对 `entry.transport ===
+   transport`；`disconnectRelay` 先置 `state = "closed"`、清 `transport`
+   再物理 close，旧事件不会误伤新连接。
+5. **RTC 代理清理**：leader 切换时 `RtcCoordinator.detachAll()` 必须同时
+   清 `#pending`（在途申请发给旧 leader，新 leader 永远不会回应它们），
+   并通过 `reRequestAll()` 向新 leader 重新申请；会话关闭走
+   `forget(peerId)` 完整清理（pending + requested + proxy）。
+6. **auth 签名域分离**：客户端签名 `noneos-peer-auth-v1|{challenge}`
+   （`auth.js` 的 `AUTH_DOMAIN`）；服务端 `server/relay/src/auth.rs` 的
+   `verify_auth` 必须对同样拼接串验签。**改动必须两端同步。**
+7. **Store 应答唯一**：查询由 Worker 内 `StoreResponder` 应答，页面侧
+   `ServiceStore` 只发请求。`forget`/防回滚/游标全序见
+   `store-local.js` 头注释。
+
+## 三、线协议速查
+
+| 层 | 格式 | 版本 |
+|---|---|---|
+| PeerSession 帧 | 16B 头（version/type/flags/seq/ack/length）+ payload | v1 |
+| SecureLink | u8 kind（0=hello JSON / 1=sealed + iv12 + GCM） | hello 含临时 ECDH 公钥 + nonce + 身份签名 |
+| RelayMux | version/type/fromLen/from/toLen/to + 内层帧 | v1 |
+| 认证 | challenge → 签名 `AUTH_DOMAIN\|challenge` | 服务端同步验签 |
+| 服务发现 | service-register / service-lookup（文本控制帧，带 limit） | limit 端到端生效 |
+| Store | JSON `{ __noneosStore: 1, appId, type, requestId, ... }` | 应答方在 Worker |
+
+## 四、本地存储布局
+
+| 空间 | 内容 |
+|---|---|
+| `nos-peer-identity` | 身份与私钥（JWK）+ 卡片，按账号名 |
+| `nos-peer-pins` | 远端公钥 TOFU pin |
+| `nos-peer-store` | Store 记录 / 顺序索引（`order:` `del:` `corder:` `cdel:`）/ 读者缓存 / share 配置 |
+
+排序与游标全序：`updatedAt DESC → id DESC → authorId ASC`（游标含
+authorId）。实现细节与陷阱见 `store-local.js` 头注释与 README。
+
+## 五、文件清单
+
+| 文件 | 职责 |
+|---|---|
+| `user.js` / `peer.js` | 业务门面（PeerUser / Peer / PeerMessage / MessageReceipt） |
+| `client.js` | 页面侧 RPC + 事件 + 降级 + bfcache 自愈 |
+| `core.js` | Worker 内编排：会话、候选链路、端口协议、公钥 pin |
+| `relay-pool.js` | Relay 连接生命周期（建连/认证/退避/探测评分） |
+| `rtc-coordinator.js` / `rtc-proxy-link.js` | RTC 升级状态机与代理链路 |
+| `rtc.js` | leader 标签页的 `RtcLeader`（托管真 PC） |
+| `worker.js` | SharedWorker 入口（粘合层） |
+| `session.js` / `secure-link.js` / `mux.js` / `transport.js` / `framing.js` / `reorder-buffer.js` / `outbox.js` | 协议层 |
+| `identity.js` | 密钥 / userId / 持久化 / PeerIdentity |
+| `card.js` / `credential.js` | 卡片与凭证 |
+| `auth.js` / `public-keys.js` / `services.js` | 认证 / 公钥 / 服务发现控制帧 |
+| `store-local.js` / `store-wire.js` | Store 本地数据层与线协议 |
+| `emitter.js` / `accounts.js` / `bytes.js` / `index.js` | 基础设施与导出 |
+
+## 六、测试与验证
+
+- Node：`npm run test:peer`（`tests/peer/*.node.test.mjs`；fake relay/fake
+  link/memory storage 位于 `tests/peer/helpers/`，Core 通过
+  `createTransport`/`storage`/`pins` 注入）。
+- Rust：`npm run test:relay`（auth 域分离有专门回归测试）。
+- 浏览器：showcase `cases/peer-connect`、`cases/peer-user` 等案例 +
+  Playwright MCP 验收（双标签、卡片交换、Store 流程、断线重连）。

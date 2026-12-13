@@ -81,7 +81,7 @@ await user.send(remoteUserId, "hello");
 - `user.store.open(appId)` 打开服务和数据
 - `user.services.find()` 跨 Relay 合并去重
 - `PeerIdentity` 只负责密钥/账号/卡片
-- 5.0 的 `PeerRuntime` / `RelayNode` / `PeerDirectory` / `PeerHubClient` 已删除，能力并入 `PeerUser` 与账号级 `PeerCore`；历史实现见 `nos/old-peer/`
+- 5.0 的 `PeerRuntime` / `RelayNode` / `PeerDirectory` / `PeerHubClient` 已删除，能力并入 `PeerUser` 与账号级 `PeerCore`。
 
 ### 服务发现
 

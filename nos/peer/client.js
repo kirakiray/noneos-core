@@ -2,8 +2,7 @@
  * PeerClient：页面侧客户端。
  *
  * 与账号级 PeerCore（SharedWorker 或页面内降级实例）之间做 RPC 与事件分发。
- * 合并了旧版的 PeerHubClient / PeerRuntime / RelayNode 三层：
- * 页面不再有独立的连接管理层，选路、failover、重连都在 Core 内完成。
+ * 页面侧只有这一个客户端类：连接管理、选路、failover、重连都在 Core 内完成。
  *
  * 健壮性：
  * - 所有 RPC 带超时，Worker 死掉时请求会显式失败而不是永远悬挂

@@ -1,8 +1,8 @@
 # Peer 互联 API（5.1）
 
-5.1 用 `PeerUser + PeerClient + PeerCore` 重写用户互联。5.0 的
-`PeerRuntime` / `RelayNode` / `PeerHub` / `PeerDirectory` 已删除；
-历史实现保留在 `nos/old-peer/`（不参与打包）。
+5.1 用 `PeerUser + PeerClient + PeerCore` 实现用户互联。
+5.0 的 `PeerRuntime` / `RelayNode` / `PeerHub` / `PeerDirectory` 已删除，
+能力并入 `PeerUser` 与账号级 `PeerCore`。
 
 ## 分层
 

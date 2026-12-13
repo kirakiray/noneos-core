@@ -17,7 +17,7 @@
 
 | 目录 | 角色 |
 |------|------|
-| `nos/` | 核心能力层（fs/storage/crypto/util/peer，根证书 `root-cert.json`；`peer` 为 5.1 PeerCore 架构：`PeerUser + PeerClient + PeerCore`（账号级 Worker）+ 每 peer 一个 `PeerSession`（SecureLink 整帧加密、多 Relay 候选链路、密钥轮换 resync）；`nos/old-peer` 为 5.0 历史参照，不参与打包） |
+| `nos/` | 核心能力层（fs/storage/crypto/util/peer，根证书 `root-cert.json`；`peer` 为 5.1 PeerCore 架构：`PeerUser + PeerClient + PeerCore`（账号级 Worker）+ 每 peer 一个 `PeerSession`（SecureLink 整帧加密、多 Relay 候选链路、密钥轮换 resync）） |
 | `nos-lib/` | nos 官方在线库（CDN 分发，不进 `nos.tgz` 签名包）：`<nos-version>`、`<n-icon>`、`<locale-text>`、i18n 运行时 `getLocaleText` 与安装/升级引导 `_install/`；任何基于 noneos-core 的系统都可通过 `/nos-lib/` 直接使用 |
 | `sw/` | Service Worker 源码（`sw/src/`，构建产物 `sw/dist.js`、`sw/dist.min.js`） |
 | `server/relay/` | 5.0 Rust 中继服务（WS 多路复用、认证、公钥/服务查询、可选持久化信箱；详见 `server/relay/CONTEXT.md`） |
@@ -113,6 +113,7 @@
 - [sw/CONTEXT.md](sw/CONTEXT.md) - Service Worker（请求拦截、资源代理、缓存策略）
 - [nos-lib/CONTEXT.md](nos-lib/CONTEXT.md) - nos 官方在线库（公共组件、nos-version、安装引导 `_install/`）
 - [server/relay/CONTEXT.md](server/relay/CONTEXT.md) - 5.0 Rust 中继服务（WS 多路复用、认证、服务发现、信箱）
+- [nos/peer/CONTEXT.md](nos/peer/CONTEXT.md) - Peer 用户互联（PeerUser/PeerClient/PeerCore 三层、一 peer 一会话、RelayPool、RtcCoordinator、Store 应答唯一）
 
 > **5.1 用户互联已重写**：5.0 的 `PeerUser + PeerRuntime + RelayNode + Peer + PeerIdentity + PeerSession + Link` 演进为 `PeerUser + PeerClient + PeerCore`（账号级 SharedWorker，无 SharedWorker 环境页面内降级）：SecureLink（握手 + 整帧加密 + 密钥轮换）→ 每 peer 一个会话（多 Relay 只是候选链路，failover 无重复投递）→ WS Relay → RTC（leader 标签页托管 PC）→ Store 应答唯一（Worker 内 Responder）。
 

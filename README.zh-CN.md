@@ -22,9 +22,10 @@ Browser
 ├─ ofa.js 应用（Web Components / 路由）
 ├─ nos/fs       OPFS 虚拟文件系统
 ├─ nos/storage  IndexedDB 键值存储
-├─ nos/peer     PeerUser / PeerRuntime / RelayNode + PeerSession + Link（5.0）
-│    ├─ RTC Link   leader 标签页持有 RTCPeerConnection
-│    └─ WS Relay   SharedWorker 持有常驻中继连接
+├─ nos/peer     PeerUser / PeerClient / PeerCore + PeerSession（5.1）
+│    ├─ PeerCore    账号级 SharedWorker：会话编排、选路、RTC、Store 应答
+│    ├─ RTC         leader 标签页持有 RTCPeerConnection（RtcCoordinator + RtcLeader）
+│    └─ WS Relay    RelayPool 持有多条带退避重连的中继连接
 └─ sw/          资源虚拟化（/nos、/nos-lib、/gh、/npm、/$、/$mount-*）
 
 中继：server/relay（Rust WebSocket 中继 + 离线信箱）。
@@ -100,8 +101,10 @@ API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.
 - 文件可通过 `/$dirName/path` 风格的 HTTP URL 访问
 
 ### Peer 用户互联(`nos/peer/`)
-- `PeerRuntime` — 身份级运行时：多条 Relay、远端 `Peer` 句柄、按 RTT 选路、重连与服务聚合
-- `RelayNode` — 一条 Relay 连接：认证、mux、服务发现与 Relay 数据
+- `PeerUser` — 应用侧聚合根：身份、Store、服务、事件；一个账号 = 一个 SharedWorker（`PeerCore`）
+- `PeerCore` — Worker 内的会话编排：每 peer 一个会话、多 Relay 候选链路、指数退避重连、Store 应答唯一
+- `RelayPool` — Relay 连接生命周期：认证、mux、RTT 探测、退避
+- `RtcCoordinator` — RTC 升级状态机；真正的 `RTCPeerConnection` 在 leader 标签页
 - `PeerCard` — 自带 userId / publicKey / 签名的公开资料卡片，随身份保存并在连接后自动交换
 - `Store` — 存量数据 MVP：写入本地、发现作者、按需拉取并验证签名记录
 - `PeerSession` — 与传输无关的可靠性：序号、累计 ACK、重传、乱序缓冲与去重

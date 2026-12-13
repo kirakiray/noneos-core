@@ -65,13 +65,13 @@
               </div>
 
               <div class="api-mind-row api-mind-row--stack">
-                <span class="api-key">runtime</span>
+                <span class="api-key">connections</span>
                 <span class="api-arrow">→</span>
-                <a class="api-chip" href="/showcase/api/peer-runtime.html">架构（Core/Client）</a>
+                <a class="api-chip" data-api="PeerClient" href="/showcase/api/peer-architecture.html">PeerClient</a>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" data-api="PeerCore" href="/showcase/api/peer-architecture.html">PeerCore</a>
                 <div class="api-fork">
                   <div class="api-fork-branch">
-                    <span class="api-arrow">→</span>
-                    <a class="api-chip" href="/showcase/api/relay-node.html">RelayNode（已并入）</a>
                     <span class="api-arrow">→</span>
                     <a class="api-chip" href="/showcase/api/peer.html">Peer</a>
                     <span class="api-arrow">→</span>
@@ -79,7 +79,9 @@
                   </div>
                   <div class="api-fork-branch">
                     <span class="api-arrow">→</span>
-                    <a class="api-chip" href="/showcase/api/peer-directory.html">PeerDirectory（已并入）</a>
+                    <a class="api-chip" data-api="RelayPool" href="/showcase/api/peer-architecture.html">RelayPool</a>
+                    <span class="api-arrow">→</span>
+                    <a class="api-chip" data-api="RtcCoordinator" href="/showcase/api/peer-architecture.html">RtcCoordinator</a>
                   </div>
                 </div>
               </div>
@@ -93,12 +95,11 @@
 
           <div class="api-links">
             <a href="/showcase/api/peer-user.html">PeerUser</a>
-            <a href="/showcase/api/peer-runtime.html">架构（Core/Client）</a>
-            <a href="/showcase/api/relay-node.html">RelayNode（已并入）</a>
+            <a href="/showcase/api/peer-architecture.html">架构</a>
             <a href="/showcase/api/peer-identity.html">PeerIdentity</a>
             <a href="/showcase/api/peer-card.html">PeerCard</a>
             <a href="/showcase/api/peer-credential.html">PeerCredential</a>
-            <a href="/showcase/api/peer-directory.html">PeerDirectory（已并入）</a>
+            
             <a href="/showcase/api/peer-service.html">PeerService / Store</a>
             <a href="/showcase/api/store-cache.html">StoreCache</a>
             <a href="/showcase/api/peer-session.html">PeerSession</a>
@@ -106,8 +107,8 @@
           </div>
 
           <div class="api-note">
-            推荐入口是 <code>PeerUser</code>。只有在需要单连接细节时才使用
-            <code>RelayNode</code>；<code>PeerSession</code> 属于底层实现。
+            推荐入口是 <code>PeerUser</code>。<code>PeerCore</code>（账号级
+            SharedWorker）负责连接、加密与选路；<code>PeerSession</code> 属于底层实现。
           </div>
         </div>
       </section>
@@ -118,7 +119,7 @@
         PeerUser: {
           desc: "本地用户聚合根，业务层的默认入口。",
           meta: "PeerUser.ensure(account) · fromIdentity() · connect() · store.open() · services.find() · peer() · send() · close()",
-          detail: "拥有 identity、Store、缓存、服务发现和多条 Relay 连接。普通应用只需要面对 PeerUser，不需要直接管理 RelayNode 或 PeerRuntime。",
+          detail: "拥有 identity、Store、缓存、服务发现和多条 Relay 连接。普通应用只需要面对 PeerUser，连接、加密与选路由账号级 PeerCore 负责。",
         },
         PeerIdentity: {
           desc: "ECDSA P-256 密钥、账号、userId、签名和公开卡片。",
@@ -160,30 +161,35 @@
           meta: "cache.sync() · cache.queryPage() · cache.prune() · cache.share({ from, collection, ttl }) · cache.unshare() · cache.clear()",
           detail: "缓存按 authorId + collection + id 保存；sync 从远端拉取并验签，share 允许其他读者通过本机读取这些作者的缓存。",
         },
-        PeerRuntime: {
-          desc: "身份级多连接运行时。",
-          meta: "PeerRuntime.create(identity) · connect(relay) · services · peer(id) · close()",
-          detail: "一个 identity 可以同时连接多条 Relay；services.serve 会声明到所有连接，find 会合并去重，send 会按 RTT 选择路径；RTC 由内部 RtcNode 统一协调。",
+        PeerClient: {
+          desc: "页面侧客户端：与账号级 Core 的 RPC 与事件。",
+          meta: "connect({ url, identity, rtc }) · send() · ping() · lookupService(appId, { limit })",
+          detail: "所有请求带超时；pagehide 注销端口、pageshow 探活失败自动重建 Worker 并重连。无 SharedWorker 环境（iOS Safari）自动降级为页面内 Core。",
         },
-        RelayNode: {
-          desc: "一条 Relay 连接，绑定一个 PeerUser。",
-          meta: "账号级 PeerCore · 一 peer 一会话 · 多 Relay 候选链路 · 指数退避重连 · Store 应答唯一",
-          detail: "只负责一条 Relay 的认证、mux、服务发现和 Relay 数据，不持有 Peer；send() 强制走 Relay，不会因会话升级 RTC 而改变。Peer 由 PeerRuntime 管理，RTC 由内部 RtcNode 协调。",
+        PeerCore: {
+          desc: "账号级连接核心，运行在 SharedWorker。",
+          meta: "一 peer 一会话 · 多 Relay 候选链路 · 指数退避重连 · Store 应答唯一",
+          detail: "管理多条 Relay 连接与全部 PeerSession：failover = 切换主链路 + 原 seq 重发；RTC 升级由 RtcCoordinator 协调，Store 查询由账号内唯一的 Responder 应答。",
+        },
+        RelayPool: {
+          desc: "Relay 连接生命周期管理。",
+          meta: "ensureRelay() · disconnectRelay() · dropRelay() · probeNow() · relayStats()",
+          detail: "transport 建立、ECDSA 认证、mux 装配与指数退避重连；RTT 探测用 EWMA + 失败率评分，send 按评分选路。意外断开经 closed 事件交回 Core 决定会话去留。",
+        },
+        RtcCoordinator: {
+          desc: "RTC 升级状态机。",
+          meta: "request(peerId) · attach() · detach() · detachAll() · reRequestAll()",
+          detail: "向 leader 端口申请建连并管理代理链路；真正的 RTCPeerConnection 在 leader 标签页。leader 切换时主动撤离全部代理并由新 leader 重建。",
         },
         Peer: {
           desc: "远端用户句柄。",
           meta: "peer.id · state · card · on('message' | 'card' | 'state') · sendText() · sendJson()",
-          detail: "同一个 userId 在 PeerRuntime 下返回同一个 Peer；消息通过 PeerSession 可靠传输，RTC 可用时优先走 RTC；message.via 告诉你实际走的是 relay 还是 rtc。",
+          detail: "同一个 userId 在 PeerUser 下返回同一个 Peer；消息通过 PeerSession 可靠传输，RTC 可用时优先走 RTC；message.via 告诉你实际走的是 relay 还是 rtc。",
         },
         PeerSession: {
           desc: "底层可靠消息会话。",
-          meta: "send(data, { reliable }) · replaceLink(link) · onMessage()",
+          meta: "send(data) · replaceLink(link) · resync() · onMessage()",
           detail: "负责 seq、ACK、重传、重排和交付。普通应用使用 Peer 或 PeerUser，不需要直接操作 PeerSession。",
-        },
-        PeerDirectory: {
-          desc: "appId 服务声明与发现。",
-          meta: "services.serve(appId) · find(appId) · lookup(appId) · serving",
-          detail: "提供者调用 serve() 后，读者才能 find()。find 返回 Peer[]，lookup 返回 userId[]；多连接下会合并并去重。",
         },
       };
       document.querySelectorAll(".api-chip, .api-mind-root").forEach((chip) => {

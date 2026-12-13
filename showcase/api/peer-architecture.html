@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · 架构 | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/showcase/api/index.html">API 文档</a>
+        <span class="spread">Peer API / 架构</span>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>架构</h1>
+        <p>PeerUser / PeerClient / PeerCore / RelayPool / RtcCoordinator</p>
+      </section>
+      <div class="api-layout">
+        <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-architecture.html" aria-current="page">架构</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-architecture.html" aria-current="page">架构</a><a href="/showcase/api/peer.html">Peer / Message</a>
+        </nav>
+        <article class="api-doc">
+          <st-markdown>
+# Peer 架构总览（5.1）
+
+业务只面对 `PeerUser`；连接、加密、选路全部收敛进账号级 `PeerCore`。
+
+| 角色 | 运行位置 | 职责 |
+|---|---|---|
+| `PeerUser` / `Peer` | 页面 | 业务门面：身份、Store、服务、事件 |
+| `PeerClient` | 页面 | 与 Core 的 RPC 与事件分发；无 SharedWorker 环境自动页面内降级 |
+| `PeerCore` | 账号级 SharedWorker（或页面内） | 会话编排（每 peer 一个 `PeerSession`）、端口协议、TOFU pin、`StoreResponder` |
+| `RelayPool` | PeerCore 内 | Relay 连接生命周期：建连/认证/指数退避重连/RTT 探测评分 |
+| `RtcCoordinator` | PeerCore 内 | RTC 升级状态机：申请/挂载/撤离；真正 PC 在 leader 标签页 |
+
+## 关键机制
+
+- **一 peer 一会话**：同一远端用户只有一个 seq 空间；多条 Relay 与 RTC
+  只是会话的候选链路。failover = 切换主链路 + 原 seq 重发，接收端去重，
+  没有跨 Relay 重复投递。
+- **密钥轮换**：会话彻底重建时 SecureLink 用新临时密钥重握手，对端检测到
+  轮换即重置会话序号（`PeerSession.resync()`）；hello 重放缓存防止旧握手
+  打断新会话。
+- **RTC**：信令走会话加密控制通道；`RtcCoordinator` 在 leader 切换时主动
+  撤离全部代理（`detachAll`）并由新 leader 重建（`reRequestAll`）。
+- **Store 应答唯一**：查询由 Worker 内的 Responder 应答，不再每个标签页
+  重复应答。
+
+## 诊断与开关
+
+```js
+const stats = await user.relayStats(); // 每条 Relay 的 RTT / 失败率
+await user.probeNow();                 // 立即探测
+await user.disconnect(relay);          // 永久断开
+await user.reconnect(relay);           // 手动重连
+await user.dropRelay(relay);           // 模拟意外断开（自动重连）
+user.requestRtc(peerId);               // 按 peer 手动申请 RTC
+await PeerUser.ensure("app", { rtcConfig }); // 自定义 STUN/TURN
+await user.connect(relay, { rtc: false });   // 关闭自动 RTC 升级
+```
+          </st-markdown>
+        </article>
