@@ -146,7 +146,7 @@
         .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
       async function connect() {
-        if (userA?.nodes?.length && userB?.nodes?.length) return;
+        if (userA && userB) return;
         userA = await PeerUser.ensure("layer-reader");
         userB = await PeerUser.ensure("layer-author");
         await Promise.all([

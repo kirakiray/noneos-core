@@ -28,18 +28,23 @@ export class PeerUser {
   #unsubscribers = [];
   #servicesFacade;
 
-  constructor(identity, { client } = {}) {
+  constructor(identity, { client, rtcConfig, forceLocal, name } = {}) {
     if (!(identity instanceof PeerIdentity)) {
       throw new TypeError("PeerUser requires a PeerIdentity");
     }
     this.#identity = identity;
-    this.#client = client ?? new PeerClient({ account: identity.account });
+    this.#client = client ?? new PeerClient({
+      account: identity.account,
+      rtcConfig,
+      forceLocal,
+      name,
+    });
 
     this.#servicesFacade = {
       serve: (appIds) => this._serve(appIds),
       find: (appId, options) => this._find(appId, options),
       lookup: (appId, options) => this.#client.lookupService(appId, options),
-      open: (appId) => this._openService(appId),
+      open: (appId, options) => this._openService(appId, options),
       _remove: (appId) => this.#services.delete(appId),
       closeAll: () => {
         const services = [...this.#services.values()];
@@ -81,11 +86,17 @@ export class PeerUser {
    * 加载/创建指定账号的本地用户。
    * account 必填：同一 origin 下不显式指定会容易让多个功能共用身份槽。
    */
-  static async ensure(account) {
+  /**
+   * @param {string} account 账号名（必填）
+   * @param {{ client?: PeerClient, rtcConfig?: object, forceLocal?: boolean, name?: string }} [options]
+   *   rtcConfig：替换/追加 STUN、配置 TURN（默认 Google + Cloudflare STUN）
+   *   forceLocal：无 SharedWorker 环境的强制页面内模式（测试用）
+   */
+  static async ensure(account, options = {}) {
     if (typeof account !== "string" || !account.trim()) {
       throw new TypeError("PeerUser.ensure requires an account name");
     }
-    return new PeerUser(await PeerIdentity.ensure(account));
+    return new PeerUser(await PeerIdentity.ensure(account), options);
   }
 
   static fromIdentity(identity, options = {}) {
@@ -130,7 +141,9 @@ export class PeerUser {
 
   /**
    * 连接一条 Relay（可多次调用连接多条）。
-   * @param {string|{relay?: string, url?: string}} options
+   * @param {string|{relay?: string, url?: string, rtc?: boolean}} options
+   *   rtc: false 关闭自动 RTC 升级（账号级，首次 connect 取值生效）；
+   *   关闭后仍可用 requestRtc(peerId) 按 peer 手动开启。
    */
   async connect(options = {}) {
     const config = typeof options === "string" ? { relay: options } : options ?? {};
@@ -140,9 +153,20 @@ export class PeerUser {
         url: relay,
         identity: this.#identity,
         account: this.account,
+        rtc: config.rtc,
       });
     }
     return this;
+  }
+
+  /** 按 peer 手动申请 RTC 升级（rtc: false 时也可用）。 */
+  requestRtc(peerId) {
+    return this.#client.requestRtc(peerId);
+  }
+
+  /** 模拟意外断开（Core 指数退避自动重连）。测试与诊断用。 */
+  dropRelay(relay) {
+    return this.#client.dropRelay(relay);
   }
 
   /** 同一个 userId 永远返回同一个 Peer 实例（与具体 Relay 无关）。 */
@@ -210,9 +234,13 @@ export class PeerUser {
   get store() {
     const user = this;
     return {
-      /** 每个 appId 只创建一个 PeerService；不建立额外连接。 */
-      open(appId) {
-        return user._openService(appId);
+      /**
+       * 每个 appId 只创建一个 PeerService；不建立额外连接。
+       * options: { storage } — 注入存储后端（测试用 MemoryStorage，
+       * 生产默认 nos/storage 的 nos-peer-store 空间）。
+       */
+      open(appId, options) {
+        return user._openService(appId, options);
       },
     };
   }

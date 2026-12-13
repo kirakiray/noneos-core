@@ -118,7 +118,9 @@
 
 - **职责边界**：数据帧由 Core 自动选路（按 Relay RTT/可用性，RTC 升级后仍可 `via: "relay"` 强制走中继）；业务消息带 `via: "relay" | "rtc"`；一个账号一个 SharedWorker（名字恒为 `noneos-peer-${account}`，重连不换名），页面通过 `PeerClient` RPC/事件访问 Core。
 - `nos/peer/`（见 [nos/peer/README.md](nos/peer/README.md)）：
-  - `core.js` `PeerCore`：多 Relay 连接（认证/mux/探测/指数退避重连/服务重注册）、每 peer 一个 `PeerSession`、RTC 协调（`rtcDesired` + leader 端口代理）、TOFU pin、`StoreResponder`（账号内唯一应答方）
+  - `core.js` `PeerCore`：会话编排（每 peer 一个 `PeerSession`、候选链路切换、TOFU pin、`StoreResponder` 唯一应答）+ 端口协议
+  - `relay-pool.js` `RelayPool`：连接生命周期（认证/mux/指数退避重连/探测评分；意外断开经 "closed" 事件交回 Core 决定会话去留）
+  - `rtc-coordinator.js` + `rtc-proxy-link.js`：RTC 升级状态机（申请/挂载/撤离；leader 切换时 Core 主动 detachAll 再重建）
   - `client.js` `PeerClient`：端口 RPC（全请求带超时）、事件分发、leader 标签页托管 `RtcLeader`、pagehide/pageshow 自愈、无 SharedWorker 降级
   - `secure-link.js`：多链路挂载、收到对端新 hello 时就地密钥轮换（`onHandshake({ rotated })` → `session.resync()`）、hello 重放缓存防重放
   - `auth.js`：签名带 `noneos-peer-auth-v1|` 域前缀（服务端 `server/relay/src/auth.rs` 同步验签，防签名 oracle）

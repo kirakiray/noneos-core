@@ -340,7 +340,7 @@ await Promise.all([
   userC.connect("ws://localhost:8081"),
 ]);
 
-console.log(userA.nodes.length, userB.nodes.length, userC.nodes.length);`);
+console.log(userA.relayStats().length, userB.relayStats().length, userC.relayStats().length);`);
               await connect();
               return;
             }

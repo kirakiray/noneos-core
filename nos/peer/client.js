@@ -47,6 +47,8 @@ export class PeerClient {
   #account;
   #rtcConfig;
   #forceLocal;
+  #coreOptions;
+  #eventTarget;
 
   #port = null;
   #core = null;
@@ -67,11 +69,16 @@ export class PeerClient {
     account = "default",
     rtcConfig = DEFAULT_RTC_CONFIG,
     forceLocal = false,
+    coreOptions = null,
+    eventTarget = globalThis,
   } = {}) {
     this.#name = name;
     this.#account = normalizeAccount(account);
     this.#rtcConfig = rtcConfig;
     this.#forceLocal = forceLocal;
+    this.#coreOptions = coreOptions;
+    // pagehide/pageshow 的监听目标；Node 测试注入 EventTarget 实例。
+    this.#eventTarget = eventTarget;
   }
 
   get userId() {
@@ -127,7 +134,7 @@ export class PeerClient {
    * 连接一条 Relay（可多次调用连接多条）。
    * identity 必须带私钥：页面加载身份后交给 Core 使用。
    */
-  async connect({ url, identity, account } = {}) {
+  async connect({ url, identity, account, rtc } = {}) {
     if (identity && (!identity.publicKey || !identity.privateKey)) {
       throw new TypeError("identity must include publicKey and privateKey");
     }
@@ -137,6 +144,7 @@ export class PeerClient {
     const result = await this.request("connect", {
       url,
       account: this.#account,
+      rtc,
       identity: identity
         ? {
             userId: identity.userId,
@@ -228,6 +236,11 @@ export class PeerClient {
     return this.request("relay-disconnect", { url });
   }
 
+  /** 模拟意外断开（Core 会指数退避自动重连）。测试与诊断用。 */
+  dropRelay(url) {
+    return this.request("relay-drop", { url });
+  }
+
   reconnectRelay(url) {
     return this.request("relay-reconnect", { url });
   }
@@ -282,7 +295,10 @@ export class PeerClient {
       this.#port = worker.port;
     } else {
       // 页面内降级：Core 与本页同进程，回环端口对充当 MessagePort。
-      this.#core = new PeerCore({ account: this.#account });
+      this.#core = new PeerCore({
+        account: this.#account,
+        ...(this.#coreOptions ?? {}),
+      });
       const { tabPort, corePort } = createLoopbackPair();
       this.#core.addPort(corePort);
       this.#port = tabPort;
@@ -291,23 +307,24 @@ export class PeerClient {
     this.#port.onmessage = (event) => this.#handle(event.data);
     this.#port.start?.();
 
-    globalThis.addEventListener?.("pagehide", () => {
+    this.#eventTarget?.addEventListener?.("pagehide", () => {
       try {
         this.#port?.postMessage({ type: "disconnect" });
       } catch {
         // ignore
       }
     });
-    globalThis.addEventListener?.("pageshow", () => {
+    this.#eventTarget?.addEventListener?.("pageshow", () => {
       this.#resurrect();
     });
 
     return this.#port;
   }
 
-  /** pageshow 探活：端口失效（Worker 被 hub-close / 浏览器回收）则重建。 */
+  /** pageshow 探活：端口失效（Worker 被 hub-close / 浏览器回收）则重建。
+   *  注意 hub-close 之后 #closed 为真——恰恰更需要重建，不能提前返回。 */
   async #resurrect() {
-    if (this.#closed || !this.#port) return;
+    if (!this.#port) return;
     try {
       await this.request("state", {}, { timeout: RESURRECT_TIMEOUT });
     } catch {

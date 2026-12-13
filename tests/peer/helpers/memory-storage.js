@@ -27,10 +27,11 @@ export class MemoryStorage {
 
 const delay = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** 轮询等待谓词成立；Node 测试里替代"等一个事件循环"的惯用法。 */
+/** 轮询等待谓词成立（支持异步谓词）；Node 测试里的惯用法。 */
 export const waitFor = async (predicate, timeout = 2000) => {
   const startedAt = Date.now();
-  while (!predicate()) {
+  for (;;) {
+    if (await predicate()) return;
     if (Date.now() - startedAt > timeout) throw new Error("waitFor timeout");
     await delay(5);
   }

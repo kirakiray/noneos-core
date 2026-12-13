@@ -1,26 +1,26 @@
 /**
  * PeerCore：账号级连接核心（运行在 SharedWorker，或无 SharedWorker 环境的页面内）
  *
- * 职责（合并了旧版的 PeerHub / PeerRuntime / RelayNode / RtcNode）：
+ * 职责（会话编排 + 端口协议；连接生命周期与 RTC 状态机已拆出）：
  * - 持有账号身份与 TOFU 公钥 pin
- * - 管理多条 Relay 连接（认证、mux、RTT 探测、指数退避重连、服务声明重注册）
- * - 每个远端 peer 一个 PeerSession + 一个 SecureLink（5.1 关键变化：
- *   会话不再按 Relay 分裂，同一 peer 的 seq 空间全局唯一；多条 Relay /
- *   RTC 只是会话的候选链路，failover = 切换主链路 + 原 seq 重发）
- * - RTC 升级协调：信令走会话加密控制通道，真正的 RTCPeerConnection 在
- *   leader 标签页的 RtcLeader 里
- * - Store 协议的应答方（账号内唯一，避免旧版多标签页重复应答）
+ * - 每 peer 一个 PeerSession + 一个 SecureLink（seq 空间全局唯一；
+ *   多条 Relay / RTC 只是会话的候选链路，failover = 切换主链路 + 原 seq 重发）
+ * - 通过 RelayPool（relay-pool.js）管理多条 Relay 连接
+ * - 通过 RtcCoordinator（rtc-coordinator.js）协调 RTC 升级；
+ *   真正的 RTCPeerConnection 在 leader 标签页的 RtcLeader 里
+ * - Store 协议的应答方（账号内唯一，避免多标签页重复应答）
  * - 通过 MessagePort 与各标签页 RPC / 广播
  */
 import { Emitter } from "./emitter.js";
 import { toBytes } from "./bytes.js";
-import { RelayMux } from "./mux.js";
 import { WebSocketTransport } from "./transport.js";
 import { PeerSession } from "./session.js";
 import { SecureLink } from "./secure-link.js";
 import { authenticateTransport } from "./auth.js";
 import { lookupPublicKey } from "./public-keys.js";
 import { registerServices, lookupService } from "./services.js";
+import { RelayPool } from "./relay-pool.js";
+import { RtcCoordinator } from "./rtc-coordinator.js";
 import { PeerCard } from "./card.js";
 import { ensureIdentity, identityFromKeys, saveIdentity } from "./identity.js";
 import { normalizeAccount } from "./accounts.js";
@@ -32,69 +32,8 @@ const CONTROL = 1;
 const CARD = 2;
 const VIA_RTC = 1;
 
-const RECONNECT_BASE_MS = 500;
-const RECONNECT_MAX_MS = 30000;
-const PROBE_INTERVAL = 15000;
-const PROBE_TIMEOUT = 2000;
 const EMPTY_GRACE_MS = 500;
 const MAX_HELLO_HISTORY = 8;
-const PROBE_APP_ID = "__noneos_probe__";
-
-/** 运行在 Core 内的 RTC 代理链路：把帧通过 MessagePort 转给 leader 标签页。 */
-class RtcProxyLink {
-  #peerId;
-  #sendFrame;
-  #onClose;
-  #frameHandler = null;
-  #closeHandler = null;
-  #state = "open";
-
-  constructor({ peerId, sendFrame, onClose }) {
-    this.#peerId = peerId;
-    this.#sendFrame = sendFrame;
-    this.#onClose = onClose;
-  }
-
-  get peerId() {
-    return this.#peerId;
-  }
-
-  get state() {
-    return this.#state;
-  }
-
-  onFrame(handler) {
-    this.#frameHandler = handler;
-    return () => {
-      if (this.#frameHandler === handler) this.#frameHandler = null;
-    };
-  }
-
-  onClose(handler) {
-    this.#closeHandler = handler;
-    return () => {
-      if (this.#closeHandler === handler) this.#closeHandler = null;
-    };
-  }
-
-  send(frame) {
-    if (this.#state !== "open") throw new Error("rtc proxy link is closed");
-    this.#sendFrame(frame);
-    return Promise.resolve();
-  }
-
-  close() {
-    if (this.#state === "closed") return;
-    this.#state = "closed";
-    this.#frameHandler = null;
-    this.#closeHandler?.();
-    this.#onClose?.();
-  }
-
-  receive(frame) {
-    if (this.#state === "open") this.#frameHandler?.(frame);
-  }
-}
 
 export class PeerCore {
   #account;
@@ -102,29 +41,81 @@ export class PeerCore {
   #identityPromise = null;
   #ports = new Set();
   #leaderPort = null;
-  #relays = new Map();
+  #pool;
+  #rtc;
   #sessions = new Map();
   #serving = new Set();
   #pins;
   #helloHistory = new Map();
   #responder = null;
-  #probeTimer = null;
-  #stats = new Map();
   #emptyTimer = null;
   #closed = false;
   #createTransport;
   #storage;
+  #rtcAuto = true;
 
-  constructor({ account = "default", createTransport = null, storage = null, pins = null } = {}) {
+  constructor({
+    account = "default",
+    createTransport = null,
+    storage = null,
+    pins = null,
+  } = {}) {
     this.#account = normalizeAccount(account);
     this.#createTransport = createTransport;
     this.#storage = storage;
     // TOFU 公钥 pin；测试可注入内存实现。
     this.#pins = pins ?? getStorage("nos-peer-pins");
+
+    this.#pool = new RelayPool({
+      createTransport,
+      authenticate: ({ transport }) =>
+        authenticateTransport({ transport, identity: this.#identity }),
+      onMuxLink: (relayEntry, link) => this.#onMuxLink(relayEntry, link),
+      getLocalId: () => this.#identity?.userId,
+      getServing: () => [...this.#serving],
+    });
+    this.#pool.on("closed", (entry) => this.#handleRelayClosed(entry));
+    this.#pool.on("state", (event) => this.#broadcast({ type: "state", ...event }));
+
+    this.#rtc = new RtcCoordinator({
+      getEntry: (peerId) => this.#sessions.get(peerId),
+      onProxyPrimary: (peerId, proxy) => {
+        const entry = this.#sessions.get(peerId);
+        if (!entry) return;
+        entry.rtcProxy = proxy;
+        entry.secure.addLink(proxy);
+        entry.secure.setPrimary(proxy);
+      },
+      onProxyGone: (peerId, proxy) => {
+        const entry = this.#sessions.get(peerId);
+        if (!entry) {
+          if (proxy.state !== "closed") proxy.close();
+          return;
+        }
+        entry.rtcProxy = null;
+        entry.secure.removeLink(proxy);
+        const next = this.#pickPrimary(entry);
+        if (next) entry.secure.setPrimary(next);
+        if (proxy.state !== "closed") proxy.close();
+      },
+      hasLeader: () => Boolean(this.#leaderPort) && !this.#closed,
+      sendToLeader: (message) => {
+        try {
+          this.#leaderPort?.postMessage(message);
+        } catch {
+          // leader 端口可能已销毁
+        }
+      },
+    });
   }
 
   get account() {
     return this.#account;
+  }
+
+  /** 是否已关闭（Worker 用它判断是否需要重建 Core）。 */
+  get closed() {
+    return this.#closed;
   }
 
   get userId() {
@@ -163,7 +154,10 @@ export class PeerCore {
     this.#ports.delete(port);
     port.onmessage = null;
     if (this.#leaderPort === port) {
-      // 通知旧 leader 释放 RTCPeerConnection，再把角色交给下一个端口。
+      // 旧 leader 的 PC 已不可信：它关闭 RtcLeader 后发出的 rtc-state
+      // 可能永远到不了 Core（端口即将失效/标签页直接关闭），所以 Core
+      // 必须主动撤掉全部 RTC 代理，而不是等它的关闭通知。
+      this.#rtc.detachAll();
       try {
         port.postMessage({ type: "leader-lost" });
       } catch {
@@ -194,16 +188,14 @@ export class PeerCore {
     } catch {
       return;
     }
-    // 新 leader 需要为已声明 RTC 的 peer 重建 PC（旧 leader 的 PC 已随
-    // leader-lost 释放）。
-    for (const entry of this.#sessions.values()) {
-      if (entry.rtcRequested) this.#requestRtc(entry.peerId);
-    }
+    // 新 leader 需要为已申请 RTC 的 peer 重建 PC（旧 leader 的 PC 已随
+    // detachAll 撤离）。
+    this.#rtc.reRequestAll();
   }
 
   /* --------------------------------- RPC --------------------------------- */
 
-  async #handlePortMessage(port, message) {
+  #handlePortMessage(port, message) {
     if (!message || typeof message !== "object") return;
 
     // 来自 leader 标签页的 RTC 消息（经 client 的 RtcLeader 转发）。
@@ -221,6 +213,10 @@ export class PeerCore {
       return;
     }
 
+    this.#dispatchPortMessage(port, message);
+  }
+
+  async #dispatchPortMessage(port, message) {
     try {
       const result = await this.#dispatch(port, message);
       port.postMessage({ type: "response", id: message.id, result });
@@ -254,6 +250,8 @@ export class PeerCore {
         return this.requestRtc(message.peerId);
       case "relay-disconnect":
         return this.disconnectRelay(message.url);
+      case "relay-drop":
+        return this.dropRelay(message.url);
       case "relay-reconnect":
         return this.reconnectRelay(message.url);
       case "relay-stats":
@@ -261,6 +259,8 @@ export class PeerCore {
       case "probe-now":
         return this.probeNow();
       case "state":
+        // 已关闭的 Core 必须让探活失败，客户端才能走重建路径。
+        if (this.#closed) throw new Error("PeerCore is closed");
         return this.snapshot();
       default:
         throw new Error(`unknown core message type: ${message.type}`);
@@ -268,11 +268,13 @@ export class PeerCore {
   }
 
   /** 首次连接：绑定账号身份，建立第一条 Relay，注册端口。 */
-  async #connect(port, { url, account, identity } = {}) {
+  async #connect(port, { url, account, identity, rtc } = {}) {
     const requestedAccount = normalizeAccount(account ?? this.#account);
     if (requestedAccount !== this.#account) {
       throw new Error(`this core is bound to account "${this.#account}"`);
     }
+    // rtc 开关是账号级设置，以首次 connect 的取值为准（默认开启自动升级）。
+    if (rtc === false) this.#rtcAuto = false;
     await this.#ensureIdentity(identity);
     if (url) await this.ensureRelay(url);
     this.addPort(port);
@@ -318,171 +320,66 @@ export class PeerCore {
       publicKey: this.#identity?.publicKey ?? null,
       account: this.#account,
       card: this.card,
-      relays: [...this.#relays.values()].map((entry) => ({
-        url: entry.url,
-        state: entry.state,
-      })),
+      relays: this.#pool.allEntries(),
     };
   }
 
-  /* ------------------------------ Relay 管理 ------------------------------ */
+  /* ------------------------------ Relay 委托 ----------------------------- */
 
   normalizeRelayUrl(url) {
-    const base = globalThis.self?.location?.href
-      ?? globalThis.location?.href
-      ?? "http://localhost";
-    return new URL(url, base).toString();
+    return this.#pool.normalizeRelayUrl(url);
   }
 
   async ensureRelay(url) {
     if (!url) throw new Error("connect requires a relay url");
-    const relayUrl = this.normalizeRelayUrl(url);
-    const existing = this.#relays.get(relayUrl);
-    // 并发请求共享同一次连接尝试。
-    if (existing?.pending) return existing.pending;
-    if (existing && existing.state === "open") return existing;
     if (this.#closed) throw new Error("PeerCore is closed");
     if (!this.#identity) await this.#ensureIdentity();
-
-    const entry = {
-      url: relayUrl,
-      state: "connecting",
-      transport: null,
-      mux: null,
-      attempts: existing?.attempts ?? 0,
-      timer: null,
-      pending: null,
-      everOpened: false,
-    };
-    this.#relays.set(relayUrl, entry);
-
-    const promise = (async () => {
-      const transport = this.#createTransport
-        ? this.#createTransport(relayUrl)
-        : new WebSocketTransport(relayUrl);
-      entry.transport = transport;
-      transport.onClose(() => this.#handleRelayClose(entry));
-
-      await transport.connect();
-      await authenticateTransport({ transport, identity: this.#identity });
-      entry.mux = new RelayMux({ transport, localId: this.#identity.userId });
-      entry.mux.onLink((link) => this.#onMuxLink(entry, link));
-      entry.state = "open";
-      entry.attempts = 0;
-      entry.everOpened = true;
-
-      // 重连后重新声明 serve() 过的服务。
-      if (this.#serving.size > 0) {
-        registerServices({ transport, appIds: [...this.#serving] }).catch((err) => {
-          console.warn("[PeerCore] re-register services failed:", err);
-        });
-      }
-      this.#broadcast({ type: "state", state: "open", relay: relayUrl });
-      this.#startProbeLoop();
-      return entry;
-    })();
-    entry.pending = promise;
-    promise.finally(() => {
-      if (entry.pending === promise) entry.pending = null;
-    });
-
-    try {
-      return await promise;
-    } catch (err) {
-      entry.state = "closed";
-      try {
-        entry.transport?.close?.();
-      } catch {
-        // ignore
-      }
-      throw err;
-    }
+    return this.#pool.ensureRelay(url);
   }
 
-  #handleRelayClose(entry) {
-    if (this.#closed) return;
-    if (entry.state === "open") {
-      entry.state = "closed";
-      try {
-        entry.transport?.close?.();
-      } catch {
-        // ignore
-      }
-
-      // 该 Relay 上的候选链路全部失效；主链路在它上面时会话要切换或关闭。
-      for (const sessionEntry of this.#sessions.values()) {
-        const link = sessionEntry.links.get(entry.url);
-        if (!link) continue;
-        sessionEntry.links.delete(entry.url);
-        sessionEntry.secure.removeLink(link);
-        if (sessionEntry.secure.primary === link) {
-          const next = this.#pickPrimary(sessionEntry);
-          if (next) sessionEntry.secure.setPrimary(next);
-          else sessionEntry.session.close("relay closed");
+  /** 连接意外丢失：切换/关闭受影响的会话（候选链路策略在 Core 这一层）。 */
+  #handleRelayClosed(entry) {
+    const reason = entry.permanent ? "relay disconnected" : "relay closed";
+    for (const sessionEntry of this.#sessions.values()) {
+      const link = sessionEntry.links.get(entry.url);
+      if (!link) continue;
+      // 必须先记录 primary 再 removeLink——removeLink 内部会把 primary
+      // 指到剩余链路，之后再比较就永远不成立（死代码）。
+      const wasPrimary = sessionEntry.secure.primary === link;
+      sessionEntry.links.delete(entry.url);
+      sessionEntry.secure.removeLink(link);
+      if (wasPrimary) {
+        const next = this.#pickPrimary(sessionEntry);
+        if (next) {
+          sessionEntry.secure.setPrimary(next);
+        } else {
+          // 没有任何候选链路：立即关闭会话并广播 peer-close，
+          // 不要等心跳超时才让上层感知。
+          sessionEntry.session.close(reason);
         }
       }
-      this.#broadcast({ type: "state", state: "reconnecting", relay: entry.url });
     }
-    // 只有成功连过的 Relay 才自动重连；从未连上的（如地址错误）保持关闭。
-    if (entry.everOpened) this.#scheduleReconnect(entry);
-  }
-
-  #scheduleReconnect(entry) {
-    if (this.#closed || entry.timer || !entry.everOpened) return;
-    if (this.#relays.get(entry.url) !== entry) return;
-    const delay = Math.min(RECONNECT_BASE_MS * 2 ** entry.attempts, RECONNECT_MAX_MS);
-    entry.attempts += 1;
-    const timer = setTimeout(() => {
-      entry.timer = null;
-      if (this.#closed) return;
-      if (this.#relays.get(entry.url) !== entry) return;
-      this.ensureRelay(entry.url).catch(() => this.#scheduleReconnect(entry));
-    }, delay);
-    timer.unref?.();
-    entry.timer = timer;
   }
 
   async disconnectRelay(url) {
-    const relayUrl = this.normalizeRelayUrl(url);
-    const entry = this.#relays.get(relayUrl);
-    if (!entry) return false;
-    if (entry.timer) {
-      clearTimeout(entry.timer);
-      entry.timer = null;
-    }
-    this.#relays.delete(relayUrl);
-    for (const sessionEntry of this.#sessions.values()) {
-      const link = sessionEntry.links.get(relayUrl);
-      if (!link) continue;
-      sessionEntry.links.delete(relayUrl);
-      sessionEntry.secure.removeLink(link);
-      if (sessionEntry.secure.primary === link) {
-        const next = this.#pickPrimary(sessionEntry);
-        if (next) sessionEntry.secure.setPrimary(next);
-        else sessionEntry.session.close("relay disconnected");
-      }
-    }
-    try {
-      entry.mux?.close("disconnected");
-      entry.transport?.close?.();
-    } catch {
-      // ignore
-    }
-    this.#broadcast({ type: "state", state: "closed", relay: relayUrl });
-    return true;
+    return this.#pool.disconnectRelay(url);
+  }
+
+  /** 模拟意外断开（Core 指数退避自动重连）。测试与诊断用。 */
+  async dropRelay(url) {
+    return this.#pool.dropRelay(url);
   }
 
   async reconnectRelay(url) {
-    await this.disconnectRelay(url);
-    const relayUrl = this.normalizeRelayUrl(url);
-    const entry = this.#relays.get(relayUrl);
-    if (entry) entry.attempts = 0;
-    await this.ensureRelay(url);
-    return this.snapshot();
+    return this.#pool.reconnectRelay(url);
   }
 
-  #openRelayEntries() {
-    return [...this.#relays.values()].filter((entry) => entry.state === "open");
+  relayStats() {
+    return this.#pool.relayStats();
+  }
+
+  async probeNow() {
+    return this.#pool.probeNow();
   }
 
   /* ------------------------------ 会话管理 ------------------------------ */
@@ -491,7 +388,7 @@ export class PeerCore {
     const peerId = link.remoteId;
     let entry = this.#sessions.get(peerId);
     if (!entry) {
-      entry = this.#createSession(peerId, link, relayEntry.url);
+      this.#createSession(peerId, link, relayEntry.url);
       return;
     }
     // 已有会话：新链路只是多一条候选。
@@ -541,8 +438,6 @@ export class PeerCore {
       session,
       links: new Map([[initialRelayUrl, initialLink]]),
       rtcProxy: null,
-      rtcRequested: false,
-      rtcPending: false,
     };
 
     session.onMessage((payload, meta) => this.#onSessionMessage(entry, payload, meta));
@@ -557,17 +452,19 @@ export class PeerCore {
         console.warn("[PeerCore] send card failed:", err);
       }
     });
-    this.requestRtc(peerId);
+    // 自动 RTC 升级可经 connect({ rtc: false }) 关闭；显式 requestRtc 不受影响。
+    if (this.#rtcAuto) this.requestRtc(peerId);
     return entry;
   }
 
   #handleSessionClose(entry, reason) {
     if (this.#sessions.get(entry.peerId) !== entry) return;
     this.#sessions.delete(entry.peerId);
-    if (entry.rtcProxy) {
-      const proxy = entry.rtcProxy;
-      entry.rtcProxy = null;
-      proxy.close();
+    const hadProxy = Boolean(entry.rtcProxy);
+    if (hadProxy) {
+      // 会话已从 map 移除：detach 只负责撤代理，回落逻辑由 onProxyGone 的
+      // "无 entry" 分支处理（直接关闭代理）。
+      this.#rtc.detach(entry.peerId);
       try {
         this.#leaderPort?.postMessage({ type: "rtc-close", peerId: entry.peerId });
       } catch {
@@ -581,7 +478,7 @@ export class PeerCore {
 
   /** 为会话补齐所有已连接 Relay 上的候选链路。 */
   #ensureCandidates(entry) {
-    for (const relayEntry of this.#openRelayEntries()) {
+    for (const relayEntry of this.#pool.openEntries()) {
       if (entry.links.has(relayEntry.url)) continue;
       const link = relayEntry.mux.link(entry.peerId);
       entry.links.set(relayEntry.url, link);
@@ -592,20 +489,14 @@ export class PeerCore {
   /** 主链路选择：RTC 代理 > 有 RTT 统计的最快 Relay > 任意候选。 */
   #pickPrimary(entry) {
     if (entry.rtcProxy && entry.rtcProxy.state === "open") return entry.rtcProxy;
-    const relayEntries = this.#openRelayEntries()
+    const relayEntries = this.#pool
+      .openEntries()
       .filter((relayEntry) => entry.links.has(relayEntry.url));
-    relayEntries.sort((a, b) => this.#score(a) - this.#score(b));
     for (const relayEntry of relayEntries) {
       const link = entry.links.get(relayEntry.url);
       if (link && link.state === "open") return link;
     }
     return null;
-  }
-
-  #score(relayEntry) {
-    const stats = this.#stats.get(relayEntry.url);
-    if (!stats || stats.samples === 0) return Number.POSITIVE_INFINITY;
-    return stats.rtt * (1 + stats.failureRate * 4);
   }
 
   /* ------------------------------ 发送与接收 ----------------------------- */
@@ -644,14 +535,12 @@ export class PeerCore {
     });
 
     // 成功发送后为该 peer 申请一次 RTC 升级（由 leader 标签页实际建连）。
-    if (via !== "relay") this.requestRtc(peerId);
+    if (via !== "relay" && this.#rtcAuto) this.requestRtc(peerId);
     return result;
   }
 
   #createSessionOnDemand(peerId) {
-    const relayEntries = this.#openRelayEntries().sort(
-      (a, b) => this.#score(a) - this.#score(b),
-    );
+    const relayEntries = this.#pool.openEntries();
     if (relayEntries.length === 0) {
       throw new Error("PeerCore has no open connection");
     }
@@ -682,7 +571,7 @@ export class PeerCore {
     };
   }
 
-  async #onSessionMessage(entry, payload) {
+  async #onSessionMessage(entry, payload, meta = {}) {
     if (payload.byteLength === 0) return;
 
     if (payload[0] === CONTROL) {
@@ -731,7 +620,7 @@ export class PeerCore {
     this.#broadcast({
       type: "message",
       peerId: entry.peerId,
-      seq: null,
+      seq: meta.seq ?? null,
       via: payload[1] === VIA_RTC ? "rtc" : "relay",
       payload: business,
     });
@@ -788,7 +677,7 @@ export class PeerCore {
     const list = appIds.filter((id) => typeof id === "string" && id);
     for (const appId of list) this.#serving.add(appId);
     const results = await Promise.allSettled(
-      this.#openRelayEntries().map((entry) =>
+      this.#pool.openEntries().map((entry) =>
         registerServices({ transport: entry.transport, appIds: [...this.#serving] }),
       ),
     );
@@ -801,7 +690,7 @@ export class PeerCore {
   /** 服务发现：合并多条 Relay 的结果并去重（每条按 limit 截断）。 */
   async lookupService(appId, { limit = 10 } = {}) {
     const size = Number.isInteger(limit) && limit > 0 ? limit : 10;
-    const entries = this.#openRelayEntries();
+    const entries = this.#pool.openEntries();
     if (entries.length === 0) return [];
 
     const results = await Promise.allSettled(
@@ -831,59 +720,14 @@ export class PeerCore {
   requestRtc(peerId) {
     const entry = this.#sessions.get(peerId);
     if (!entry || this.#closed) return false;
-    entry.rtcRequested = true;
-    return this.#requestRtc(peerId);
-  }
-
-  #requestRtc(peerId) {
-    if (!this.#leaderPort || this.#closed) return false;
-    const entry = this.#sessions.get(peerId);
-    if (!entry || entry.rtcProxy || entry.rtcPending) return false;
-    try {
-      entry.rtcPending = true;
-      this.#leaderPort.postMessage({ type: "rtc-open", peerId });
-      return true;
-    } catch {
-      entry.rtcPending = false;
-      return false;
-    }
-  }
-
-  /** leader 报告 DataChannel 已就绪：把 RTC 代理挂为主链路。 */
-  #attachRtc(peerId) {
-    const entry = this.#sessions.get(peerId);
-    if (!entry || entry.rtcProxy || this.#closed) return;
-    const proxy = new RtcProxyLink({
-      peerId,
-      sendFrame: (frame) => {
-        this.#leaderPort?.postMessage({ type: "rtc-frame", peerId, frame });
-      },
-      onClose: () => this.#detachRtc(peerId),
-    });
-    entry.rtcProxy = proxy;
-    entry.secure.addLink(proxy);
-    entry.secure.setPrimary(proxy);
-    entry.rtcPending = false;
-  }
-
-  /** RTC 断开：撤掉代理链路，回落到 Relay。 */
-  #detachRtc(peerId) {
-    const entry = this.#sessions.get(peerId);
-    if (!entry || !entry.rtcProxy) return;
-    const proxy = entry.rtcProxy;
-    entry.rtcProxy = null;
-    entry.rtcPending = false;
-    entry.secure.removeLink(proxy);
-    const next = this.#pickPrimary(entry);
-    if (next) entry.secure.setPrimary(next);
-    if (proxy.state !== "closed") proxy.close();
+    return this.#rtc.request(peerId);
   }
 
   #handleLeaderMessage(message) {
     // 来自 leader 标签页（经 client 转发）的 RTC 消息。
     const peerId = message.peerId;
     if (message.type === "rtc-frame") {
-      this.#sessions.get(peerId)?.rtcProxy?.receive(toBytes(message.frame));
+      this.#rtc.handleFrame(peerId, toBytes(message.frame));
       return;
     }
     if (message.type === "rtc-signal") {
@@ -899,15 +743,20 @@ export class PeerCore {
       return;
     }
     if (message.type === "rtc-state") {
-      if (message.state === "connected") this.#attachRtc(peerId);
-      else this.#detachRtc(peerId);
+      if (message.state === "connected") {
+        this.#rtc.attach(peerId, (frame) => {
+          this.#leaderPort?.postMessage({ type: "rtc-frame", peerId, frame });
+        });
+      } else {
+        this.#rtc.detach(peerId);
+      }
     }
   }
 
-  /* ---------------------------- 探测与公钥 ---------------------------- */
+  /* ---------------------------- 公钥查询 ---------------------------- */
 
   async #resolvePublicKey(peerId) {
-    const entries = this.#openRelayEntries();
+    const entries = this.#pool.openEntries();
     if (entries.length === 0) {
       throw new Error("public key lookup requires a connected relay");
     }
@@ -931,65 +780,6 @@ export class PeerCore {
     throw lastError ?? new Error("public key lookup failed");
   }
 
-  #startProbeLoop() {
-    if (this.#probeTimer) return;
-    this.#probeTimer = setInterval(() => {
-      this.probeNow().catch(() => {});
-    }, PROBE_INTERVAL);
-    this.#probeTimer.unref?.();
-  }
-
-  async #probeEntry(entry) {
-    const previous = this.#stats.get(entry.url) || {
-      rtt: 0,
-      samples: 0,
-      failures: 0,
-      attempts: 0,
-      failureRate: 0,
-    };
-    const attempts = previous.attempts + 1;
-    const started = Date.now();
-    try {
-      await Promise.race([
-        lookupService({ transport: entry.transport, appId: PROBE_APP_ID }),
-        new Promise((_, reject) => {
-          setTimeout(() => reject(new Error("probe timeout")), PROBE_TIMEOUT).unref?.();
-        }),
-      ]);
-      const measured = Date.now() - started;
-      const rtt = previous.samples === 0 ? measured : previous.rtt * 0.7 + measured * 0.3;
-      this.#stats.set(entry.url, {
-        rtt,
-        samples: previous.samples + 1,
-        failures: previous.failures,
-        attempts,
-        failureRate: previous.failures / attempts,
-      });
-    } catch {
-      this.#stats.set(entry.url, {
-        ...previous,
-        attempts,
-        failures: previous.failures + 1,
-        failureRate: (previous.failures + 1) / attempts,
-      });
-    }
-  }
-
-  async probeNow() {
-    await Promise.allSettled(
-      this.#openRelayEntries().map((entry) => this.#probeEntry(entry)),
-    );
-    return this.relayStats();
-  }
-
-  relayStats() {
-    return this.#openRelayEntries().map((entry) => ({
-      url: entry.url,
-      state: entry.state,
-      ...(this.#stats.get(entry.url) || {}),
-    }));
-  }
-
   /* -------------------------------- 生命周期 ------------------------------- */
 
   #shutdown(reason = "closed") {
@@ -999,24 +789,13 @@ export class PeerCore {
       clearTimeout(this.#emptyTimer);
       this.#emptyTimer = null;
     }
-    if (this.#probeTimer) {
-      clearInterval(this.#probeTimer);
-      this.#probeTimer = null;
-    }
     for (const entry of [...this.#sessions.values()]) {
       this.#broadcast({ type: "peer-close", peerId: entry.peerId, reason });
       entry.session.close(reason);
     }
     this.#sessions.clear();
-    for (const entry of this.#relays.values()) {
-      if (entry.timer) clearTimeout(entry.timer);
-      try {
-        entry.mux?.close(reason);
-      } catch {
-        // ignore
-      }
-    }
-    this.#relays.clear();
+    this.#rtc.close();
+    this.#pool.close();
     this.#broadcast({ type: "hub-close", reason });
     for (const port of this.#ports) {
       try {

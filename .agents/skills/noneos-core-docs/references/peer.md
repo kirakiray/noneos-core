@@ -10,7 +10,7 @@
 PeerUser / Peer（页面，业务门面）
   └─ PeerClient（页面侧 RPC + 事件；无 SharedWorker 环境自动页面内降级）
        └─ PeerCore（账号级 SharedWorker）
-            ├─ 多条 Relay 连接（认证 / mux / RTT 探测 / 指数退避重连 / 服务重注册）
+            ├─ RelayPool：多条 Relay 连接（认证 / mux / RTT 探测 / 指数退避重连 / 服务重注册）
             ├─ 每 peer 一个 PeerSession（seq 空间全局唯一）
             │    └─ SecureLink（握手 + 整帧 AEAD；多候选链路 + 密钥轮换）
             │         ├─ RelayMux → WebSocketTransport × N
@@ -24,8 +24,10 @@ FakeLink / createFakeRelay 只用于测试，位于 tests/peer/helpers/。
   failover = 切换主链路 + 原 seq 重发，接收端去重，没有跨 Relay 重复投递。
 - 一个账号一个 SharedWorker，名字恒为 `noneos-peer-${account}`；重连只在
   Core 内重建 transport，不会新建 Worker。
-- RTC 只能在 Window：PC 由 leader 标签页的 `RtcLeader` 托管，Core 通过
-  端口转发信令与帧；没有 TURN，RTC 失败自动留在 WS。
+- RTC 只能在 Window：PC 由 leader 标签页的 `RtcLeader` 托管，Core 的
+  `RtcCoordinator` 通过端口转发信令与帧；没有 TURN，RTC 失败自动留在 WS。
+  `PeerUser.ensure(account, { rtcConfig })` 可配置 STUN/TURN；
+  `connect(relay, { rtc: false })` 关闭自动升级（仍可 `user.requestRtc(peerId)` 按 peer 开启）。
 - 会话彻底重建时 SecureLink 用新临时密钥重握手；对端检测到轮换即调用
   `PeerSession.resync()` 重置两侧序号空间。
 

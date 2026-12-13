@@ -401,7 +401,7 @@ const userB = await PeerUser.ensure("store-author");
 await userA.connect(RELAY_URL);
 await userB.connect(RELAY_URL);
 
-console.log(userA.nodes.length, userB.nodes.length);`);
+console.log(userA.relayStats().length, userB.relayStats().length);`);
               await connect();
               return;
             }

@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 
 import { PeerUser, PeerIdentity, createIdentity } from "../../nos/peer/index.js";
 import { Emitter } from "../../nos/peer/emitter.js";
+import { MemoryStorage } from "./helpers/memory-storage.js";
+
+// 注入内存存储：store.open() 绝不能在 Node 测试里打开真实 IndexedDB，
+// 否则进程会因存储句柄/未决 Promise 而无法退出。
+const makeStorage = () => new MemoryStorage();
 
 /** 模拟 PeerClient：只实现 PeerUser 用到的面。 */
 class FakeClient {
@@ -142,10 +147,11 @@ test("PeerUser service facade forwards to the client with dedupe and self-filter
   await user.services.serve("chat-v1");
   assert.deepEqual(client.registered, [["chat-v1"]]);
 
-  const service = user.store.open("blog-v1");
-  const again = user.store.open("blog-v1");
-  assert.equal(service, again);
+  const service = user.store.open("blog-v1", { storage: makeStorage() });
+  const again = user.store.open("blog-v1", { storage: makeStorage() });
+  assert.equal(service, again, "same appId must reuse the same service");
   assert.equal(service.appId, "blog-v1");
+  user.close();
 });
 
 // updateCard 会写 nos/storage（IndexedDB），在 Node 测试环境不可用，
@@ -159,7 +165,7 @@ test("PeerUser.close tears down services, peers and client", async () => {
   const user = new PeerUser(identity, { client });
 
   const peer = user.peer("user-a");
-  user.store.open("blog-v1");
+  user.store.open("blog-v1", { storage: makeStorage() });
   user.close();
 
   assert.equal(client.closed, true);

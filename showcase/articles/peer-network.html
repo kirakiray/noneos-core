@@ -48,7 +48,7 @@
       <section class="article-hero">
         <div class="article-eyebrow">Architecture note</div>
         <h1>Peer 网络连接与数据流</h1>
-        <p>从 PeerUser、PeerRuntime、RelayNode、WebSocket、RTC，到 Store、缓存和各种“为什么”的完整解释。</p>
+        <p>从 PeerUser、PeerClient、PeerCore、WebSocket、RTC，到 Store、缓存和各种“为什么”的完整解释。</p>
       </section>
       <div class="article-layout">
         <article class="article-body">
@@ -56,21 +56,20 @@
 # 先看整体
 
 ```text
-PeerUser
+PeerUser（页面，业务入口）
 ├─ identity: PeerIdentity
-├─ store: UserStore
-│    └─ open(appId) → PeerService
-└─ runtime: PeerRuntime
-     ├─ RelayNode(relay1)
-     ├─ RelayNode(relay2)
-     ├─ RtcNode ×1
-     └─ services（serve / find / store）
+├─ store: open(appId) → PeerService
+└─ PeerClient（页面侧 RPC + 事件）
+     └─ PeerCore（账号级 SharedWorker）
+          ├─ Relay 连接 × N（认证 / mux / 探测 / 指数退避重连）
+          ├─ 每 peer 一个 PeerSession（候选链路：各 Relay / RTC）
+          ├─ RTC 协调（PC 在 leader 标签页）
+          └─ StoreResponder（账号内唯一应答方）
 ```
 
 - `PeerIdentity`：密钥、账号、userId、卡片
 - `PeerUser`：用户聚合根，业务入口
-- `PeerRuntime`：身份级多连接
-- `RelayNode`：一条 Relay 连接
+- `PeerCore`：账号级连接核心（选路 / failover / 重连都在这里）
 - `PeerService`：一个 appId 的应用服务句柄
 
 ## 01 · 用户之间怎么连上
@@ -135,16 +134,16 @@ WebRTC 自己用 DTLS 生成数据加密密钥；NoneOS 在链路层还有一层
 
 ```text
 PeerUser
-  └─ PeerRuntime
-       ├─ RelayNode(relay1) → Hub1
-       ├─ RelayNode(relay2) → Hub2
-       └─ RtcNode ×1（leader 标签页，统一管每个 peer 的 PC）
+  └─ PeerCore（账号级 Worker）
+       ├─ Relay 连接 relay1（transport + mux）
+       ├─ Relay 连接 relay2（transport + mux）
+       └─ RTC 协调 ×1（真正的 PC 在 leader 标签页）
 ```
 
-- 每条 Relay 各有一个 Hub 和一条连接；
-- RTC 不是按 Relay 各建一条，而是 runtime 一个 `RtcNode`：每个 peer 只向一条 Relay 请求 RTC，避免重复建 PC；
+- 每条 Relay 一条连接，同一 peer 的会话把它们当候选链路；
+- RTC 不是按 Relay 各建一条：每个 peer 只向一条 Relay 发起信令，避免重复建 PC；
 - 真正的 `RTCPeerConnection` 只在 leader 标签页，其他标签页通过 SharedWorker / MessagePort 共享；
-- 某条 Relay 关闭后，Runtime 可以换一条 Relay 重新信令/回退，Peer 句柄和会话仍然复用。
+- 某条 Relay 意外断开后，Core 指数退避重连并自动切换候选链路，Peer 句柄和会话仍然复用。
 
 ## 06 · 多个 appId 会各建连接吗
 
@@ -161,7 +160,7 @@ const chat = await user.store.open("noneos-chat");
 - 两个 `ServiceStore`
 - 消息按 appId 分流
 
-底层仍然是同一个 PeerUser / PeerRuntime / PeerSession。`open()` 本身不联网。
+底层仍然是同一个 PeerUser / PeerCore / PeerSession。`open()` 本身不联网。
 
 ## 07 · Store、缓存和转发
 
@@ -231,7 +230,7 @@ issuer → subject → appId → scopes → expiresAt → signature
 
 ### Q3 · 为什么同一个用户有两个 appId 却只有一条 WS
 
-因为 appId 是应用层命名空间，不是传输层连接。连接属于 PeerUser / PeerRuntime。
+因为 appId 是应用层命名空间，不是传输层连接。连接属于账号级 PeerCore。
           </st-markdown>
         </article>
         <aside class="toc">

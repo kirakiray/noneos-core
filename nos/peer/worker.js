@@ -19,7 +19,9 @@ self.onconnect = (event) => {
 
     if (message.type === "connect") {
       try {
-        core ??= new PeerCore({ account: message.account });
+        // 最后一个标签页离开后 Core 已 shutdown；SharedWorker 进程可能
+        // 还没被回收，此时必须重建，否则新标签页拿到的是 closed Core。
+        if (!core || core.closed) core = new PeerCore({ account: message.account });
         const result = await core.connectPort(port, message);
         port.postMessage({ type: "response", id: message.id, result });
       } catch (err) {
@@ -32,7 +34,7 @@ self.onconnect = (event) => {
       return;
     }
 
-    if (!core) {
+    if (!core || core.closed) {
       port.postMessage({
         type: "response",
         id: message.id,

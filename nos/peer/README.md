@@ -28,7 +28,10 @@
 | `peer.js` | `Peer` / `PeerMessage` / `MessageReceipt`：远端用户句柄 |
 | `user.js` | `PeerUser`：本地用户聚合根（业务推荐入口） |
 | `client.js` | `PeerClient`：页面侧 RPC + 事件 + 降级 + bfcache 自愈 |
-| `core.js` | `PeerCore`：账号级连接核心（Worker 内） |
+| `core.js` | `PeerCore`：账号级会话编排 + 端口协议（Worker 内） |
+| `relay-pool.js` | `RelayPool`：连接生命周期（建连/认证/退避重连/探测评分） |
+| `rtc-coordinator.js` | `RtcCoordinator`：RTC 升级状态机（申请/挂载/撤离） |
+| `rtc-proxy-link.js` | `RtcProxyLink`：Core 内的 RTC 帧代理链路 |
 | `worker.js` | SharedWorker 入口 |
 | `rtc.js` | `RtcLeader`：leader 标签页内的 RTCPeerConnection 托管 |
 | `store-local.js` | 作者侧签名记录 + 读者缓存/转发 + 排序/游标全序 |
@@ -76,8 +79,11 @@ const rtt = await bob.ping();
   resync 序号）
 - `user.relayStats()` / `user.probeNow()` 查看/刷新每条 Relay 的 RTT 与失败率
   （异步方法；评分是 Relay 查询 RTT 的 EWMA，不是 RTC 往返延迟）
+- `user.dropRelay(relay)` 模拟意外断开（Core 自动退避重连，测试/诊断用）
 - `user.disconnect(relay)` / `user.reconnect(relay)` 手动管理单条 Relay
-- RTC 默认使用 Google / Cloudflare STUN；`rtcConfig` 可替换或追加 TURN
+- RTC 默认使用 Google / Cloudflare STUN；`PeerUser.ensure(account, { rtcConfig })`
+  可替换或追加 TURN；`connect(relay, { rtc: false })` 关闭自动升级（账号级），
+  关闭后仍可用 `user.requestRtc(peerId)` 按 peer 手动开启
 - `message.via` 表示实际使用的链路（`relay` / `rtc`）
 - 无 SharedWorker 环境（如 iOS Safari）自动降级为页面内 Core
 - 页面隐藏（pagehide）注销端口；恢复（pageshow）时探活，端口失效自动重建
@@ -145,6 +151,16 @@ non-extractable CryptoKey（可结构化克隆进 Worker 且不可导出）在�
 node --test tests/peer/*.node.test.mjs   # 或 npm run test:peer
 cargo test --manifest-path server/relay/Cargo.toml  # 或 npm run test:relay
 ```
+
+## 关于 Core 的拆分
+
+`PeerCore` 只保留会话编排与端口协议；更底层的两块独立演化：
+
+- `RelayPool`：transport 生命周期、指数退避（复用同一 entry，退避链不会断）、
+  探测评分——不感知会话，transport 意外关闭时通过 "closed" 事件交给 Core
+  决定候选链路切换与会话去留；
+- `RtcCoordinator`：RTC 代理的申请/挂载/撤离状态机（含 leader 切换时的
+  整体撤离与重建），真正的 PC 在 leader 标签页。
 
 ## 旧版参照
 

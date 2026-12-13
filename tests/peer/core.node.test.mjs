@@ -15,12 +15,15 @@ class FakePort {
   constructor() {
     this.messages = [];
     this.onmessage = null;
+    // 可选：模拟 leader 标签页对 Core 广播消息的反应（见 wireFakeLeader）。
+    this.onCoreMessage = null;
   }
 
   // 直连 Core 的测试里，广播进入 messages 队列由测试断言消费；
   // onmessage 仅在需要模拟"端口回发消息给 Core"时使用。
   postMessage(message) {
     this.messages.push(message);
+    this.onCoreMessage?.(message);
   }
 
   start() {}
@@ -38,7 +41,13 @@ const waitForMessage = async (port, predicate, timeout = 5000) => {
 };
 
 /** 拉起一个绑定假中继的 Core，返回 { core, port, identity }。 */
-const makeCore = async ({ relay, identity, storage = new MemoryStorage(), account = "test" } = {}) => {
+const makeCore = async ({
+  relay,
+  identity,
+  storage = new MemoryStorage(),
+  account = "test",
+  connectOptions = {},
+} = {}) => {
   identity ??= await createIdentity();
   relay.registerIdentity(identity);
   const core = new PeerCore({
@@ -53,6 +62,7 @@ const makeCore = async ({ relay, identity, storage = new MemoryStorage(), accoun
     type: "connect",
     account,
     url: relay.url,
+    ...connectOptions,
     identity: {
       userId: identity.userId,
       publicKey: identity.publicKey,
@@ -61,6 +71,17 @@ const makeCore = async ({ relay, identity, storage = new MemoryStorage(), accoun
     },
   });
   return { core, port, identity, snapshot };
+};
+
+/** 测试结束必须关闭 Core：停掉探测定时器、重连退避与会话心跳。 */
+const closeCores = (...holders) => {
+  for (const holder of holders) {
+    try {
+      holder.core?.close();
+    } catch {
+      // ignore
+    }
+  }
 };
 
 test("two cores exchange end-to-end encrypted messages over a fake relay", async () => {
@@ -111,6 +132,7 @@ test("ping measures end-to-end rtt over the relay", async () => {
   const result = await alice.core.ping(bob.identity.userId, { timeout: 2000 });
   assert.ok(Number.isFinite(result.rtt));
   assert.equal(result.transport, "relay");
+  closeCores(alice, bob);
 });
 
 test("store queries are answered once by the account responder", async () => {
@@ -152,6 +174,7 @@ test("store queries are answered once by the account responder", async () => {
   assert.equal(response.records.length, 1);
   assert.equal(response.records[0].payload.title, "第一篇");
   assert.equal(response.records[0].authorId, alice.identity.userId);
+  closeCores(alice, bob);
 });
 
 test("service lookup merges relay answers and honors limit", async () => {
@@ -169,6 +192,7 @@ test("service lookup merges relay answers and honors limit", async () => {
 
   const limited = await alice.core.lookupService("chat-v1", { limit: 1 });
   assert.equal(limited.length, 1);
+  closeCores(alice, bob, carol);
 });
 
 test("relay reconnects with backoff and sessions survive the drop", async () => {
@@ -201,4 +225,289 @@ test("relay reconnects with backoff and sessions survive the drop", async () => 
     8000,
   );
   assert.equal(late.length, 1);
+  closeCores(alice, bob);
+});
+
+/** 模拟 leader 标签页：rtc-open 立即回 connected，rtc-frame 交叉转发。 */
+const wireFakeLeader = (port, name, peerIdOf, otherPort) => {
+  port.onCoreMessage = (m) => {
+    if (m.type === "rtc-open") {
+      setTimeout(() => port.postMessage({ type: "rtc-state", peerId: m.peerId, state: "connected" }), 20);
+    }
+    if (m.type === "rtc-frame") {
+      setTimeout(() => otherPort?.postMessage({
+        type: "rtc-frame",
+        peerId: peerIdOf(name),
+        frame: m.frame,
+      }), 5);
+    }
+  };
+};
+
+test("relay switch with candidates keeps the session alive (no peer-close)", async () => {
+  // 两条 Relay 必须使用不同 URL：Core 以规范化 URL 为键管理连接。
+  const relay1 = createFakeRelay({ url: "ws://fake-relay-a.test" });
+  const relay2 = createFakeRelay({ url: "ws://fake-relay-b.test" });
+  const alice = await makeCore({ relay: relay1, identity: await createIdentity() });
+  const bob = await makeCore({ relay: relay1, identity: await createIdentity() });
+  // 双方再各接一条 relay2
+  await alice.core.ensureRelay(relay2.url);
+  await bob.core.ensureRelay(relay2.url);
+  relay2.registerIdentity(alice.identity);
+  relay2.registerIdentity(bob.identity);
+
+  await alice.core.send(bob.identity.userId, enc("on-both"));
+
+  // 关掉 alice 在 relay1 上的连接：有候选链路时会话必须存活（立即切主链路）。
+  const deadTransport = relay1.connections.find(
+    (transport) => transport.userId === alice.identity.userId,
+  );
+  deadTransport.close();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  const peerCloses = alice.port.of(
+    (m) => m.type === "peer-close" && m.peerId === bob.identity.userId,
+  );
+  assert.equal(peerCloses.length, 0, "session must survive when candidates remain");
+
+  const received = bob.port.of(
+    (m) => m.type === "message" && dec(m.payload) === "via-relay2",
+  );
+  assert.equal(received.length, 0);
+  await alice.core.send(bob.identity.userId, enc("via-relay2"));
+  await waitFor(() =>
+    bob.port.of((m) => m.type === "message" && dec(m.payload) === "via-relay2").length > 0);
+  closeCores(alice, bob);
+});
+
+test("relay close without candidates closes the session immediately", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  const bob = await makeCore({ relay });
+
+  await alice.core.send(bob.identity.userId, enc("x"));
+
+  const deadTransport = relay.connections.find(
+    (transport) => transport.userId === alice.identity.userId,
+  );
+  deadTransport.close();
+
+  // 单 Relay 且无 RTC：会话必须立即关闭并广播 peer-close，而不是等心跳超时。
+  const closes = await waitForMessage(
+    alice.port,
+    (m) => m.type === "peer-close" && m.peerId === bob.identity.userId,
+    3000,
+  );
+  assert.equal(closes.length, 1);
+  closeCores(alice, bob);
+});
+
+test("leader switch detaches rtc proxies and the new leader can rebuild", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  const bob = await makeCore({ relay });
+
+  // 接线假 leader（模拟 leader 标签页托管 PC）
+  wireFakeLeader(alice.port, "A", () => bob.identity.userId, bob.port);
+  wireFakeLeader(bob.port, "B", () => alice.identity.userId, alice.port);
+
+  await alice.core.send(bob.identity.userId, enc("before-swap"));
+
+  // 注册第二个端口（新 leader 候选），然后移除当前 leader 端口。
+  const secondPort = new FakePort();
+  alice.core.addPort(secondPort);
+  alice.core.removePort(alice.port);
+
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  // 新 leader 上重新申请 RTC 后消息依然可达（proxy 被清理并可重建）。
+  const received = bob.port.of(
+    (m) => m.type === "message" && dec(m.payload) === "after-swap",
+  );
+  assert.equal(received.length, 0);
+  await alice.core.send(bob.identity.userId, enc("after-swap"));
+  await waitFor(() =>
+    bob.port.of((m) => m.type === "message" && dec(m.payload) === "after-swap").length > 0);
+  closeCores(alice, bob);
+});
+
+/* ------------------------- P1/P2 回归：退避/seq/RTC/重建 ------------------------- */
+
+const failingTransport = () => ({
+  state: "connecting",
+  connect: () => Promise.reject(new Error("relay down")),
+  onMessage: () => () => {},
+  onText: () => () => {},
+  onClose: () => () => {},
+  send: async () => {},
+  close: () => {},
+});
+
+test("reconnect backoff keeps retrying until the relay recovers", async () => {
+  const relay = createFakeRelay();
+  let factoryCalls = 0;
+  let failNext = 0;
+  const baseCreate = relay.createTransport.bind(relay);
+  relay.createTransport = () => {
+    factoryCalls += 1;
+    if (failNext > 0) {
+      failNext -= 1;
+      return failingTransport();
+    }
+    return baseCreate();
+  };
+
+  const alice = await makeCore({ relay });
+  const bob = await makeCore({ relay });
+  await alice.core.send(bob.identity.userId, enc("established"));
+
+  // 之后的两次重连尝试都失败：退避链必须继续，第三次成功。
+  failNext = 2;
+  const deadTransport = relay.connections.find(
+    (transport) => transport.userId === alice.identity.userId,
+  );
+  deadTransport.close();
+
+  await waitFor(
+    () => relay.connections.some(
+      (transport) => transport.userId === alice.identity.userId && transport.state === "open",
+    ),
+    10000,
+  );
+  // 初始 1 次 + 至少 3 次重连尝试：证明退避链没有在第一次失败后断掉。
+  assert.ok(
+    factoryCalls >= 4,
+    `expected at least 4 transport factory calls, got ${factoryCalls}`,
+  );
+
+  const received = bob.port.of(
+    (m) => m.type === "message" && dec(m.payload) === "recovered",
+  );
+  assert.equal(received.length, 0);
+  await alice.core.send(bob.identity.userId, enc("recovered"));
+  await waitFor(() =>
+    bob.port.of((m) => m.type === "message" && dec(m.payload) === "recovered").length > 0);
+  closeCores(alice, bob);
+});
+
+test("broadcasts carry the real session seq", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  const bob = await makeCore({ relay });
+
+  // 注意：会话建立时卡片交换会占用一个 seq（发送方先发业务消息时业务帧
+  // 可能拿 seq=1、卡片拿 seq=2），所以这里只断言语义契约：广播带的
+  // seq 必须是真实的会话序号且严格递增，而不是固定值。
+  await alice.core.send(bob.identity.userId, enc("m1"));
+  await alice.core.send(bob.identity.userId, enc("m2"));
+  await alice.core.send(bob.identity.userId, enc("m3"));
+
+  await waitForMessage(
+    bob.port,
+    (m) => m.type === "message" && dec(m.payload) === "m3",
+  );
+  const entries = bob.port.of((m) => m.type === "message");
+  assert.equal(entries.length, 3);
+  const seqs = entries.map((m) => m.seq);
+  for (const seq of seqs) {
+    assert.ok(Number.isInteger(seq) && seq >= 1, `seq must be a real session seq, got ${seq}`);
+  }
+  for (let index = 1; index < seqs.length; index++) {
+    assert.ok(seqs[index] > seqs[index - 1], `seqs must strictly increase: ${seqs}`);
+  }
+  closeCores(alice, bob);
+});
+
+test("rtc auto-upgrade can be disabled per connect and re-enabled per peer", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  const bob = await makeCore({ relay, connectOptions: { rtc: false } });
+
+  await alice.core.send(bob.identity.userId, enc("no-rtc"));
+
+  // bob 的 core 关闭了自动升级：不得出现 rtc-open。
+  const rtcOpens = bob.port.of((m) => m.type === "rtc-open");
+  assert.equal(rtcOpens.length, 0, "rtc:false must suppress auto rtc-open");
+
+  // 显式 requestRtc 仍然可用。
+  bob.core.requestRtc(alice.identity.userId);
+  await waitFor(() => bob.port.of((m) => m.type === "rtc-open").length > 0);
+  closeCores(alice, bob);
+});
+
+test("dropRelay simulates an unexpected drop and auto-reconnects", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  const bob = await makeCore({ relay });
+  await alice.core.send(bob.identity.userId, enc("x"));
+
+  assert.equal(await alice.core.dropRelay(relay.url), true);
+  // 自动重连恢复后消息可达（区别于 disconnectRelay 的永久关闭）。
+  await waitFor(
+    () => relay.connections.some(
+      (transport) => transport.userId === alice.identity.userId && transport.state === "open",
+    ),
+    8000,
+  );
+  await alice.core.send(bob.identity.userId, enc("after-drop"));
+  await waitFor(() =>
+    bob.port.of((m) => m.type === "message" && dec(m.payload) === "after-drop").length > 0);
+  closeCores(alice, bob);
+});
+
+test("every registered port on the receiver receives message broadcasts", async () => {
+  const relay = createFakeRelay();
+  const alice = await makeCore({ relay });
+  const bob = await makeCore({ relay });
+
+  // 消息广播发生在接收方 Core：bob 的所有标签页端口都应收到。
+  const secondTab = new FakePort();
+  bob.core.addPort(secondTab);
+
+  await alice.core.send(bob.identity.userId, enc("fanout"));
+
+  await waitForMessage(bob.port, (m) => m.type === "message" && dec(m.payload) === "fanout");
+  await waitForMessage(secondTab, (m) => m.type === "message" && dec(m.payload) === "fanout");
+  closeCores(alice, bob);
+});
+
+test("client rebuilds the local core after core death on pageshow (bfcache)", async () => {
+  const relay = createFakeRelay();
+  const identity = await createIdentity();
+  relay.registerIdentity(identity);
+
+  const { PeerClient } = await import("../../nos/peer/client.js");
+  const events = new EventTarget();
+  const client = new PeerClient({
+    account: "t",
+    forceLocal: true,
+    eventTarget: events,
+    coreOptions: {
+      createTransport: () => relay.createTransport(),
+      storage: new MemoryStorage(),
+      pins: new MemoryStorage(),
+    },
+  });
+  await client.connect({ url: relay.url, identity });
+  assert.equal(client.userId, identity.userId);
+
+  // 模拟 Worker 死亡（bfcache 场景：hub-close 后端口失效）
+  client.core.close();
+
+  // pageshow 探活：closed Core 的 state 必须失败，从而触发重建路径。
+  // 等待"snapshot 恢复可用"——重建期间 client 处于短暂不可用状态。
+  events.dispatchEvent(new Event("pageshow"));
+  await waitFor(async () => {
+    try {
+      const snapshot = await client.snapshot();
+      return snapshot.userId === identity.userId;
+    } catch {
+      return false;
+    }
+  }, 5000);
+
+  // 重建后 Relay 重新可用
+  const snapshot = await client.snapshot();
+  assert.ok(snapshot.relays.some((item) => item.state === "open" || item.state === "connecting"));
+  client.close();
 });

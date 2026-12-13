@@ -398,17 +398,22 @@
         const before = (await userA.relayStats()).length;
         const target = (await userA.relayStats()).find((item) => item.url?.includes("8081"));
         if (!target) throw new Error("没有找到 relay1 节点");
-        // 模拟意外断开后，Core 自动重连（退避后恢复，服务声明自动重注册）
-        await userA.reconnect(target.url);
+        // 真正的意外断开：dropRelay 只掐断底层连接，不做任何手动重连，
+        // 由 Core 的指数退避自动恢复（服务声明也会自动重注册）。
+        await userA.dropRelay(target.url);
         const started = Date.now();
         let after = 0;
         let allOpen = false;
-        while (Date.now() - started < 8000) {
+        while (Date.now() - started < 10000) {
           const stats = await userA.relayStats();
           after = stats.length;
           allOpen = before === after && stats.every((item) => item.state === "open");
           if (allOpen) break;
           await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        // 自动重连后服务声明应已恢复：重新发现作者仍需成功。
+        if (allOpen && authors.length > 0) {
+          authors = await blogA.find();
         }
         setStatus(status, allOpen ? "自动重连成功" : "自动重连超时", allOpen ? "ok" : "err");
         resultSteps.set(6, "自动重连", `
@@ -452,7 +457,8 @@ await Promise.all([
   userB.connect("ws://localhost:8082"),
 ]);
 
-console.log(userA.nodes.length, userB.nodes.length);`);
+const stats = await userA.relayStats();
+console.log(stats.length);`);
               await connect();
               return;
             }
@@ -508,25 +514,27 @@ console.log(stats.map((item) => ({
               return;
             }
             if (wizard.current === index) setStatus(status, "重连中", "busy");
-            codeHistory.set(index, "断开与重连", `const before = userA.nodes.length;
+            codeHistory.set(index, "断开与重连", `const before = userA.relayStats().length;
 
 await userA.disconnect("ws://localhost:8081");
-console.log("after disconnect:", userA.nodes.length, userA.state);
+console.log("after disconnect:", userA.relayStats().length, userA.state);
 
 await userA.reconnect("ws://localhost:8081");
-console.log("after reconnect:", userA.nodes.length, userA.state);`);
+console.log("after reconnect:", userA.relayStats().length, userA.state);`);
             if (index === 5) {
               await reconnectRelay();
               return;
             }
             if (wizard.current === index) setStatus(status, "等待自动重连", "busy");
-            codeHistory.set(index, "意外断线", `const before = userA.nodes.length;
+            codeHistory.set(index, "意外断线", `const before = (await userA.relayStats()).length;
+const target = (await userA.relayStats()).find((item) => item.url.includes("8081"));
 
-// 模拟底层连接意外关闭
-await userA.nodes[0].close("simulated", { reconnect: true });
+// 模拟底层连接意外关闭：只掐断 transport，Core 会自动退避重连
+await userA.dropRelay(target.url);
 
-// Runtime 会在后台退避重连
-console.log(userA.state);`);
+// 重连完成后状态回到 open，服务声明自动恢复
+const stats = await userA.relayStats();
+console.log(stats.every((item) => item.state === "open"));`);
             await autoReconnect();
           } catch (error) {
             setStatus(status, "运行失败", "err");
