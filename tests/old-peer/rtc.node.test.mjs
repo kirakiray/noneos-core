@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { RtcLeader } from "../../nos/peer/rtc/leader.js";
-import { PeerHub } from "../../nos/peer/hub/hub.js";
-import { RelayMux } from "../../nos/peer/relay/mux.js";
-import { createIdentity } from "../../nos/peer/identity.js";
+import { RtcLeader } from "../../nos/old-peer/rtc/leader.js";
+import { PeerHub } from "../../nos/old-peer/hub/hub.js";
+import { RelayMux } from "../../nos/old-peer/relay/mux.js";
+import { createIdentity } from "../../nos/old-peer/identity.js";
 
 const bytes = (s) => new TextEncoder().encode(s);
 const text = (b) => new TextDecoder().decode(b);

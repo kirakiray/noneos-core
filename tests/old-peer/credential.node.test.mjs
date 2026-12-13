@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createIdentity } from "../../nos/peer/identity.js";
-import { PeerCredential } from "../../nos/peer/credential.js";
+import { createIdentity } from "../../nos/old-peer/identity.js";
+import { PeerCredential } from "../../nos/old-peer/credential.js";
 
 test("PeerCredential issues a self-contained credential", async () => {
   const issuer = await createIdentity();

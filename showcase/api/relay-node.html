@@ -25,69 +25,23 @@
       <div class="api-layout">
         <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html">PeerRuntime</a><a href="/showcase/api/relay-node.html" aria-current="page">RelayNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
+          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html">架构（Core/Client）</a><a href="/showcase/api/relay-node.html" aria-current="page">RelayNode（已并入）</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory（已并入）</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
         </nav>
         <article class="api-doc">
           <st-markdown>
-# RelayNode
+# RelayNode（已并入）
 
-一条 Relay 连接，绑定一个 `PeerUser`。它只负责认证、mux、服务发现和 Relay 数据；`Peer` 句柄归 `PeerUser` / `PeerRuntime` 管。
+`RelayNode` 在 5.1 中删除，能力并入账号级 `PeerCore`，通过 `PeerUser` 暴露：
 
-```js
-import { PeerUser, RelayNode } from "/nos/peer/index.js";
+| 旧 API | 新写法 |
+|---|---|
+| `new RelayNode(me).connect({ relay })` | `await user.connect(relay)` |
+| `relayNode.send(peerId, data)`（强制走 Relay） | `await user.send(peerId, data, { via: "relay" })` |
+| `relayNode.close()` | `await user.disconnect(relay)` |
+| 自动重连 | Core 内置指数退避重连，无需手动管理 |
 
-const me = await PeerUser.ensure("my-app");
-
-const relayNode = new RelayNode(me);
-await relayNode.connect({ relay: "ws://localhost:8081" });
-```
-
-`new RelayNode(me)` 会自动纳入 `me.nodes`，`me.peer/updateCard/close` 都能管到它。
-
-## Peer 与消息
-
-```js
-const bob = me.peer(remoteUserId);          // Peer 归 runtime
-bob.on("message", (message) => console.log(message.text));
-await bob.sendText("hello");
-
-// 低层直发（不需要 Peer 句柄）
-await relayNode.send(remoteUserId, new TextEncoder().encode("hello"));
-```
-
-`relayNode.send()` 的**数据帧始终走这条 Relay**，即使该 peer 的会话已经被 runtime 升级为 RTC。需要自动选 Relay/RTC 时用 `me.peer(...).send...` 或 `me.send(...)`。
-
-## 事件
-
-```js
-relayNode.on("message", ({ payload, peerId, seq }) => {});
-relayNode.on("peer", ({ peerId, state }) => {});
-relayNode.on("card", ({ peerId, card }) => {});
-relayNode.on("state", ({ state }) => {});
-relayNode.on("close", ({ reason }) => {});
-```
-
-## 服务
-
-```js
-await relayNode.registerServices(["chat-v1"]);
-const userIds = await relayNode.lookupService("chat-v1");
-```
-
-## ping
-
-```js
-const { rtt, transport } = await relayNode.ping(remoteId);
-```
-
-测量该 peer 当前链路 RTT，并返回 `relay` / `rtc`。
-
-## 与 runtime 的关系
-
-- `me.connect({ relay })` 等价于 `new RelayNode(me).connect(...)`，返回 `RelayNode`；
-- 多个 `RelayNode` 由 `PeerRuntime` 选路、重连、聚合服务；
-- RTC 由 runtime 内部的 `RtcNode` 协调，业务不直接操作；真正的 PC 在 leader 标签页。
-
+数据帧默认由 Core 自动选路（Relay 或 RTC，按 RTT 与可用性）；`via: "relay"`
+仅在业务明确要求该帧必经中继时使用。
           </st-markdown>
         </article>
       </div>

@@ -47,7 +47,7 @@ await mount(handle);
 
 ## 核心功能 2：Peer 用户互联（5.0 重写）
 
-5.0 使用 `PeerSession + Link`：FakeLink → WS Relay → RTC DataChannel，SharedWorker 负责多标签页共享。
+5.1 使用 `PeerUser + PeerClient + PeerCore`（账号级 SharedWorker）：每 peer 一个会话，多 Relay 只是候选链路（failover 无重复投递），SecureLink 整帧加密并支持密钥轮换。
 
 ### 身份
 
@@ -65,7 +65,7 @@ console.log(identity.id); // sha256(publicKey)
 ```js
 import { PeerUser } from "/nos/peer/index.js";
 
-const user = await PeerUser.ensure();
+const user = await PeerUser.ensure("my-app"); // account 必填
 await user.connect("ws://localhost:8081");
 
 user.on("message", (message) => {
@@ -81,7 +81,7 @@ await user.send(remoteUserId, "hello");
 - `user.store.open(appId)` 打开服务和数据
 - `user.services.find()` 跨 Relay 合并去重
 - `PeerIdentity` 只负责密钥/账号/卡片
-- `PeerNode` 是单连接底层；`PeerRuntime` 是高级运行时
+- 5.0 的 `PeerRuntime` / `RelayNode` / `PeerDirectory` / `PeerHubClient` 已删除，能力并入 `PeerUser` 与账号级 `PeerCore`；历史实现见 `nos/old-peer/`
 
 ### 服务发现
 
@@ -113,7 +113,7 @@ const feed = await blog.store.query({
 
 ### 低层 API
 
-`PeerSession` 独立于传输，提供序号、累计 ACK、重传、乱序缓冲和去重；`RelayMux` 在一条 WS 上按 `from/to` 复用多个 peer。
+`PeerSession` 独立于传输，提供序号、累计 ACK、重传、乱序缓冲和去重；`RelayMux` 在一条 WS 上按 `from/to` 复用多个 peer。连接、选路、failover 由账号级 `PeerCore`（SharedWorker）承担；无 SharedWorker 环境自动页面内降级。
 
 ```js
 import { PeerSession } from "/nos/peer/session.js";

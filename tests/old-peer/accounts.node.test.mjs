@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { DEFAULT_ACCOUNT, normalizeAccount, accountWorkerName } from "../../nos/peer/accounts.js";
+import { DEFAULT_ACCOUNT, normalizeAccount, accountWorkerName } from "../../nos/old-peer/accounts.js";
 
 test("account names default to \"default\"", () => {
   assert.equal(normalizeAccount(), DEFAULT_ACCOUNT);

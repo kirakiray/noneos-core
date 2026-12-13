@@ -6,8 +6,8 @@ import {
   identityFromKeys,
   identityToJSON,
   verifySignature,
-} from "../../nos/peer/identity.js";
-import { authenticateTransport } from "../../nos/peer/auth.js";
+} from "../../nos/old-peer/identity.js";
+import { authenticateTransport } from "../../nos/old-peer/auth.js";
 
 test("identity generates stable userId and verifies signatures", async () => {
   const identity = await createIdentity();

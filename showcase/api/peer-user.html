@@ -25,7 +25,7 @@
       <div class="api-layout">
         <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html" aria-current="page">PeerUser</a><a href="/showcase/api/peer-runtime.html">PeerRuntime</a><a href="/showcase/api/relay-node.html">RelayNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
+          <a href="/showcase/api/peer-user.html" aria-current="page">PeerUser</a><a href="/showcase/api/peer-runtime.html">架构（Core/Client）</a><a href="/showcase/api/relay-node.html">RelayNode（已并入）</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory（已并入）</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
         </nav>
         <article class="api-doc">
           <st-markdown>
@@ -56,7 +56,6 @@ PeerUser.fromIdentity(identity);     // 已有 PeerIdentity
 user.id;
 user.identity;
 user.card;
-user.nodes;
 user.state;
 user.services;
 ```
@@ -83,9 +82,10 @@ const chat = await user.store.open("noneos-chat");
 
 ```text
 PeerUser
-  └─ PeerRuntime
-       └─ RelayNode × N
-            └─ PeerSession / RTC / WS
+  └─ PeerClient（页面侧 RPC）
+       └─ PeerCore（账号级 Worker）
+            ├─ Relay 连接 × N
+            └─ 每 peer 一个 PeerSession（Relay/RTC 候选链路）
 ```
 
 - `open()` 本身不联网
@@ -100,8 +100,9 @@ PeerUser
 ```js
 await user.probeNow();
 
-for (const item of user.relayStats) {
-  console.log(item.rtt, item.failureRate, item.node.state);
+const stats = await user.relayStats();
+for (const item of stats) {
+  console.log(item.rtt, item.failureRate, item.state);
 }
 ```
 

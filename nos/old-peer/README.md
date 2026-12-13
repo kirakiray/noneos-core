@@ -1,3 +1,7 @@
+> ⚠️ **历史参照（5.0）**：本目录是 5.1 重写前的实现，仅作迁移对照，
+> 不参与打包（`scripts/lib/pack-filter.js` 排除）与运行时。
+> 5.1 文档见 [nos/peer/README.md](../peer/README.md)。
+
 # nos/peer（5.0）
 
 5.0 用户互联重写：业务入口 `PeerUser` + `PeerRuntime`（多 Relay）+ `Peer`（远端用户）+ `RelayNode`（单条 Relay）；`RtcNode` / `PeerSession` 是内部实现。

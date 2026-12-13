@@ -25,31 +25,23 @@
       <div class="api-layout">
         <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html">PeerRuntime</a><a href="/showcase/api/relay-node.html">RelayNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html" aria-current="page">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
+          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html">架构（Core/Client）</a><a href="/showcase/api/relay-node.html">RelayNode（已并入）</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html" aria-current="page">PeerDirectory（已并入）</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
         </nav>
         <article class="api-doc">
           <st-markdown>
-# PeerDirectory
+# PeerDirectory（已并入）
 
-## 打开服务
+`PeerDirectory` 在 5.1 中删除，能力并入 `PeerUser` 与账号级 `PeerCore`：
 
-```js
-const blog = await user.store.open("noneos-blog");
-```
+| 旧 API | 新写法 |
+|---|---|
+| `directory.serve(appId)` | `await user.services.serve(appId)`（Core 累积声明，重连后自动重注册） |
+| `directory.find(appId, { limit })` | `await user.services.find(appId, { limit })`（Core 合并多条 Relay 并去重） |
+| `directory.lookup(appId)` | `await user.services.lookup(appId)` |
+| `directory.open(appId)` | `await user.store.open(appId)` |
 
-## 声明与发现
-
-```js
-await user.services.serve("noneos-blog");
-
-const peers = await user.services.find("noneos-blog");
-const ids = await user.services.lookup("noneos-blog");
-```
-
-- `find()` 返回 `Peer[]`
-- `lookup()` 返回 `userId[]`
-- 提供者必须先 `serve()`
-
+`limit` 参数现在端到端生效：Core 向每条 Relay 按请求的 limit 查询并截断合并
+结果（旧版 limit 在客户端链路上被丢弃，最多只能返回 10 个）。
           </st-markdown>
         </article>
       </div>

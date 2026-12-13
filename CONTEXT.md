@@ -17,7 +17,7 @@
 
 | 目录 | 角色 |
 |------|------|
-| `nos/` | 核心能力层（fs/storage/crypto/util/peer，根证书 `root-cert.json`；`peer` 为 5.0 PeerSession + Link（含 SecureLink 握手/整帧加密）+ Hub + RTC） |
+| `nos/` | 核心能力层（fs/storage/crypto/util/peer，根证书 `root-cert.json`；`peer` 为 5.1 PeerCore 架构：`PeerUser + PeerClient + PeerCore`（账号级 Worker）+ 每 peer 一个 `PeerSession`（SecureLink 整帧加密、多 Relay 候选链路、密钥轮换 resync）；`nos/old-peer` 为 5.0 历史参照，不参与打包） |
 | `nos-lib/` | nos 官方在线库（CDN 分发，不进 `nos.tgz` 签名包）：`<nos-version>`、`<n-icon>`、`<locale-text>`、i18n 运行时 `getLocaleText` 与安装/升级引导 `_install/`；任何基于 noneos-core 的系统都可通过 `/nos-lib/` 直接使用 |
 | `sw/` | Service Worker 源码（`sw/src/`，构建产物 `sw/dist.js`、`sw/dist.min.js`） |
 | `server/relay/` | 5.0 Rust 中继服务（WS 多路复用、认证、公钥/服务查询、可选持久化信箱；详见 `server/relay/CONTEXT.md`） |
@@ -114,11 +114,16 @@
 - [nos-lib/CONTEXT.md](nos-lib/CONTEXT.md) - nos 官方在线库（公共组件、nos-version、安装引导 `_install/`）
 - [server/relay/CONTEXT.md](server/relay/CONTEXT.md) - 5.0 Rust 中继服务（WS 多路复用、认证、服务发现、信箱）
 
-> **5.0 用户互联已完成重写**：`nos/user`、`nos/publish`、`server/handshake`、`server/client` 及旧用例已移除；新实现为 `PeerUser + PeerRuntime + RelayNode + Peer + PeerIdentity + PeerSession + Link`：SecureLink（握手 + 整帧加密）→ WS Relay → RTC → SharedWorker 多标签，配合 Rust 中继、ECDSA 身份、服务发现与离线信箱。
+> **5.1 用户互联已重写**：5.0 的 `PeerUser + PeerRuntime + RelayNode + Peer + PeerIdentity + PeerSession + Link` 演进为 `PeerUser + PeerClient + PeerCore`（账号级 SharedWorker，无 SharedWorker 环境页面内降级）：SecureLink（握手 + 整帧加密 + 密钥轮换）→ 每 peer 一个会话（多 Relay 只是候选链路，failover 无重复投递）→ WS Relay → RTC（leader 标签页托管 PC）→ Store 应答唯一（Worker 内 Responder）。
 
-- **职责边界**：`RelayNode.send()` 的数据帧始终走该 Relay（即使该 peer 会话已升级 RTC）；`PeerRuntime`/`PeerUser` 的发送才按 RTT/可用性自动选 Relay 或 RTC。业务消息带 `via: "relay" | "rtc"`；一个账号一个 SharedWorker，内部每条 Relay 一个 PeerHub/WS，`PeerSession` 当前仍按 Relay 一份。
-- `nos/peer/`（PeerUser + PeerRuntime + RelayNode + Peer + PeerIdentity + PeerCard + PeerProfile Store + Relay reconnect + PeerCredential + PeerSession + Store + Link（SecureLink）+ RelayMux + Hub + RTC，见 [nos/peer/README.md](nos/peer/README.md)）
-  - `store.js` 提供签名记录、`queryPage` cursor 分页（`from` 询问对象 / `authors` 作者白名单）、`delete` tombstone、`includeDeleted` 同步、`store.cache` 离线缓存和 `cache.share` 缓存转发；记录带单调 `version` 防回滚，单条响应超 512KB 返回 `response-too-large` 并由客户端降 `limit` 重试；查询返回 `errors/partial`、支持并发/总预算，缓存与 tombstone 提供 `prune`
+- **职责边界**：数据帧由 Core 自动选路（按 Relay RTT/可用性，RTC 升级后仍可 `via: "relay"` 强制走中继）；业务消息带 `via: "relay" | "rtc"`；一个账号一个 SharedWorker（名字恒为 `noneos-peer-${account}`，重连不换名），页面通过 `PeerClient` RPC/事件访问 Core。
+- `nos/peer/`（见 [nos/peer/README.md](nos/peer/README.md)）：
+  - `core.js` `PeerCore`：多 Relay 连接（认证/mux/探测/指数退避重连/服务重注册）、每 peer 一个 `PeerSession`、RTC 协调（`rtcDesired` + leader 端口代理）、TOFU pin、`StoreResponder`（账号内唯一应答方）
+  - `client.js` `PeerClient`：端口 RPC（全请求带超时）、事件分发、leader 标签页托管 `RtcLeader`、pagehide/pageshow 自愈、无 SharedWorker 降级
+  - `secure-link.js`：多链路挂载、收到对端新 hello 时就地密钥轮换（`onHandshake({ rotated })` → `session.resync()`）、hello 重放缓存防重放
+  - `auth.js`：签名带 `noneos-peer-auth-v1|` 域前缀（服务端 `server/relay/src/auth.rs` 同步验签，防签名 oracle）
+  - `store-local.js` + `store-wire.js`：签名记录、全序 `updatedAt DESC → id DESC → authorId ASC`（游标含 authorId，跨作者同毫秒同 id 不丢记录）、tombstone、缓存转发、`response-too-large` 降 limit 重试
+  - `user.js`：`PeerUser` 门面——`connect`/`peer`/`send`/`store.open`/`services`/`updateCard`/`relayStats()`（异步方法）/`disconnect`/`reconnect`/`close`
 
 ### 暂无 CONTEXT.md 的模块
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { mergeSharedRecords } from "../../nos/peer/store-share.js";
+import { mergeSharedRecords } from "../../nos/old-peer/store-share.js";
 
 const record = (authorId, id, updatedAt, extra = {}) => ({
   authorId,

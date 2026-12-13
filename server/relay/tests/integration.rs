@@ -62,7 +62,9 @@ async fn connect(base: &str, identity: &Identity) -> Ws {
     let challenge = receive_text(&mut ws).await;
     assert_eq!(challenge["type"], "challenge");
     let challenge = challenge["challenge"].as_str().unwrap();
-    let signature: Signature = identity.signing.sign(challenge.as_bytes());
+    // 与 nos/peer/auth.js 的 authMessage() 保持一致：签 "{AUTH_DOMAIN}|{challenge}"。
+    let auth_message = format!("noneos-peer-auth-v1|{challenge}");
+    let signature: Signature = identity.signing.sign(auth_message.as_bytes());
     ws.send(Message::Text(
         serde_json::json!({
             "type": "auth",

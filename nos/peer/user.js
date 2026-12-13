@@ -1,0 +1,264 @@
+/**
+ * PeerUser：本地用户聚合根（业务推荐入口）
+ *
+ * 把 PeerIdentity（密钥/账号/卡片）与运行时的数据、缓存、服务聚合在一起。
+ * 连接管理、选路、failover、重连、Store 应答都在账号级 PeerCore（Worker）里，
+ * 本类只做面向业务的封装与事件分发。
+ *
+ * 与旧版的差异（5.1）：
+ * - connect 只接受 relay 地址（字符串或 { relay }）；Worker 名恒为
+ *   noneos-peer-${account}，不再有 per-connect 的 name/hubOptions。
+ * - relayStats 由 getter 变为异步方法（统计在 Worker 内维护）。
+ */
+import { Emitter } from "./emitter.js";
+import { normalizeAccount } from "./accounts.js";
+import { PeerIdentity } from "./identity.js";
+import { PeerClient } from "./client.js";
+import { Peer, PeerMessage, MessageReceipt } from "./peer.js";
+import { PeerService } from "./store-wire.js";
+
+const EVENTS = new Set(["message", "card", "state", "peer", "close"]);
+
+export class PeerUser {
+  #identity;
+  #client;
+  #peers = new Map();
+  #services = new Map();
+  #emitter = new Emitter();
+  #unsubscribers = [];
+  #servicesFacade;
+
+  constructor(identity, { client } = {}) {
+    if (!(identity instanceof PeerIdentity)) {
+      throw new TypeError("PeerUser requires a PeerIdentity");
+    }
+    this.#identity = identity;
+    this.#client = client ?? new PeerClient({ account: identity.account });
+
+    this.#servicesFacade = {
+      serve: (appIds) => this._serve(appIds),
+      find: (appId, options) => this._find(appId, options),
+      lookup: (appId, options) => this.#client.lookupService(appId, options),
+      open: (appId) => this._openService(appId),
+      _remove: (appId) => this.#services.delete(appId),
+      closeAll: () => {
+        const services = [...this.#services.values()];
+        this.#services.clear();
+        for (const service of services) service.close();
+      },
+    };
+
+    this.#unsubscribers = [
+      this.#client.on("message", (event) => {
+        const peer = this.peer(event.peerId);
+        const message = new PeerMessage({
+          from: event.peerId,
+          to: this.id,
+          data: event.payload,
+          seq: event.seq ?? null,
+          via: event.via,
+        });
+        peer._receive(message);
+        this.#emitter.emit("message", message);
+      }),
+      this.#client.on("card", ({ peerId, card }) => {
+        const peer = this.peer(peerId);
+        peer._setCard(card);
+        this.#emitter.emit("card", { peer, card: peer.card });
+      }),
+      this.#client.on("peer", ({ peerId, state, reason }) => {
+        const peer = this.#peers.get(peerId);
+        if (state === "open") peer?._markOpen();
+        else peer?._close(reason || "closed");
+        this.#emitter.emit("peer", { peer, state, reason });
+      }),
+      this.#client.on("state", (event) => this.#emitter.emit("state", event)),
+      this.#client.on("close", (event) => this.#emitter.emit("close", event)),
+    ];
+  }
+
+  /**
+   * 加载/创建指定账号的本地用户。
+   * account 必填：同一 origin 下不显式指定会容易让多个功能共用身份槽。
+   */
+  static async ensure(account) {
+    if (typeof account !== "string" || !account.trim()) {
+      throw new TypeError("PeerUser.ensure requires an account name");
+    }
+    return new PeerUser(await PeerIdentity.ensure(account));
+  }
+
+  static fromIdentity(identity, options = {}) {
+    return new PeerUser(identity, options);
+  }
+
+  get identity() {
+    return this.#identity;
+  }
+
+  get id() {
+    return this.#identity.id;
+  }
+
+  get userId() {
+    return this.#identity.id;
+  }
+
+  get account() {
+    return this.#identity.account;
+  }
+
+  get card() {
+    return this.#identity.card;
+  }
+
+  /** 连接状态聚合：idle / connecting / open / reconnecting / closed。 */
+  get state() {
+    return this.#client.state;
+  }
+
+  get client() {
+    return this.#client;
+  }
+
+  on(type, handler) {
+    if (!EVENTS.has(type)) {
+      throw new TypeError(`unsupported PeerUser event: ${type}`);
+    }
+    return this.#emitter.on(type, handler);
+  }
+
+  /**
+   * 连接一条 Relay（可多次调用连接多条）。
+   * @param {string|{relay?: string, url?: string}} options
+   */
+  async connect(options = {}) {
+    const config = typeof options === "string" ? { relay: options } : options ?? {};
+    const relay = config.relay ?? config.url ?? null;
+    if (relay) {
+      await this.#client.connect({
+        url: relay,
+        identity: this.#identity,
+        account: this.account,
+      });
+    }
+    return this;
+  }
+
+  /** 同一个 userId 永远返回同一个 Peer 实例（与具体 Relay 无关）。 */
+  peer(peerId) {
+    if (typeof peerId !== "string" || !peerId) {
+      throw new TypeError("peerId must be a non-empty string");
+    }
+    if (peerId === this.id) {
+      throw new Error("cannot create a Peer for the local identity");
+    }
+    let peer = this.#peers.get(peerId);
+    if (!peer) {
+      peer = new Peer(this, peerId);
+      this.#peers.set(peerId, peer);
+      this.#emitter.emit("peer", peer);
+    }
+    return peer;
+  }
+
+  send(peerId, data, options = {}) {
+    return this.peer(peerId).send(data, options);
+  }
+
+  async ping(peerId, options = {}) {
+    return this.#client.ping(peerId, options);
+  }
+
+  /** 向所有已连接的 Relay 声明服务（Core 累积并在重连后自动重注册）。 */
+  async _serve(appIds) {
+    const list = (Array.isArray(appIds) ? appIds : [appIds]).filter(Boolean);
+    if (list.length === 0) throw new TypeError("serve requires at least one appId");
+    await this.#client.registerServices(list);
+    return this;
+  }
+
+  /** 服务发现：合并多条 Relay 并去重，返回在线提供者 Peer 列表。 */
+  async _find(appId, { limit = 10 } = {}) {
+    if (typeof appId !== "string" || !appId) {
+      throw new TypeError("find requires an appId");
+    }
+    const size = Number.isInteger(limit) && limit > 0 ? limit : 10;
+    const userIds = await this.#client.lookupService(appId, { limit: size });
+    return (userIds || [])
+      .filter((id) => typeof id === "string" && id && id !== this.id)
+      .slice(0, size)
+      .map((id) => this.peer(id));
+  }
+
+  _openService(appId, options = {}) {
+    if (typeof appId !== "string" || !appId) {
+      throw new TypeError("open requires an appId");
+    }
+    let service = this.#services.get(appId);
+    if (!service) {
+      service = new PeerService(this, appId, options);
+      this.#services.set(appId, service);
+    }
+    return service;
+  }
+
+  get services() {
+    return this.#servicesFacade;
+  }
+
+  get store() {
+    const user = this;
+    return {
+      /** 每个 appId 只创建一个 PeerService；不建立额外连接。 */
+      open(appId) {
+        return user._openService(appId);
+      },
+    };
+  }
+
+  async updateCard(patch = {}) {
+    await this.#identity.updateCard(patch);
+    // 未连接时不发 RPC：连接时会把页面身份（含卡片）整体交给 Core。
+    if (this.#client.connected) {
+      await this.#client.setCard(this.#identity.card.toJSON());
+    }
+    return this.#identity.card;
+  }
+
+  /** Relay 延迟/失败率统计（异步；统计在 Worker 内维护）。 */
+  relayStats() {
+    return this.#client.relayStats();
+  }
+
+  probeNow() {
+    return this.#client.probeNow();
+  }
+
+  disconnect(relay) {
+    return this.#client.disconnectRelay(relay);
+  }
+
+  reconnect(relay) {
+    return this.#client.reconnectRelay(relay);
+  }
+
+  /** @internal Peer.send 使用 */
+  _sendToClient(peerId, data, options = {}) {
+    return this.#client.send(peerId, data, options).then((result) => new MessageReceipt({
+      to: peerId,
+      seq: result?.seq ?? null,
+      acked: result?.acked ?? Boolean(options.reliable ?? true),
+      attempts: result?.attempts ?? 1,
+    }));
+  }
+
+  close(reason = "closed") {
+    for (const unsubscribe of this.#unsubscribers) unsubscribe?.();
+    this.#unsubscribers = [];
+    this.#servicesFacade.closeAll();
+    for (const peer of this.#peers.values()) peer._close(reason);
+    this.#peers.clear();
+    this.#client.close();
+  }
+}

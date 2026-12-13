@@ -8,10 +8,10 @@ import {
   StoreCollection,
   StoreCache,
   verifyRecord,
-} from "../../nos/peer/store.js";
-import { PeerDirectory } from "../../nos/peer/directory.js";
-import { recordPayload } from "../../nos/peer/store-record.js";
-import { createIdentity } from "../../nos/peer/identity.js";
+} from "../../nos/old-peer/store.js";
+import { PeerDirectory } from "../../nos/old-peer/directory.js";
+import { recordPayload } from "../../nos/old-peer/store-record.js";
+import { createIdentity } from "../../nos/old-peer/identity.js";
 
 class MemoryStorage {
   #map = new Map();

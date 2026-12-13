@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { PeerRuntime } from "../../nos/peer/runtime.js";
-import { RelayNode } from "../../nos/peer/relay-node.js";
-import { PeerUser } from "../../nos/peer/user.js";
-import { PeerIdentity } from "../../nos/peer/peer-identity.js";
-import { PeerMessage } from "../../nos/peer/peer.js";
-import { PeerCard } from "../../nos/peer/card.js";
-import { createIdentity, verifySignature } from "../../nos/peer/identity.js";
+import { PeerRuntime } from "../../nos/old-peer/runtime.js";
+import { RelayNode } from "../../nos/old-peer/relay-node.js";
+import { PeerUser } from "../../nos/old-peer/user.js";
+import { PeerIdentity } from "../../nos/old-peer/peer-identity.js";
+import { PeerMessage } from "../../nos/old-peer/peer.js";
+import { PeerCard } from "../../nos/old-peer/card.js";
+import { createIdentity, verifySignature } from "../../nos/old-peer/identity.js";
 
 const bytes = (value) => new TextEncoder().encode(value);
 const text = (value) => new TextDecoder().decode(value);

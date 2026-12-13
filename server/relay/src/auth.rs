@@ -2,6 +2,12 @@
 //!
 //! 服务端在 WS 建立后发送随机 challenge；客户端用私钥签名并提交
 //! userId/publicKey/signature；服务端校验 userId 与签名后才注册连接。
+//!
+//! 安全说明（签名域分离）：客户端实际签名的是
+//! `noneos-peer-auth-v1|{challenge}`，而不是 challenge 原文。挑战串完全由
+//! 服务端选取，如果没有固定前缀，恶意服务端可以让客户端对任意字符串
+//! （例如一条伪造的 Store 记录载荷）产生长期身份私钥的合法签名。
+//! 客户端实现见 nos/peer/auth.js 的 authMessage()，两端必须同步修改。
 
 use base64::{engine::general_purpose, Engine as _};
 use p256::ecdsa::{signature::Verifier, Signature, VerifyingKey};
@@ -9,6 +15,14 @@ use p256::pkcs8::DecodePublicKey;
 use rand::RngCore;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+
+/// auth 签名的域前缀，与 nos/peer/auth.js 的 AUTH_DOMAIN 保持一致。
+pub const AUTH_DOMAIN: &str = "noneos-peer-auth-v1";
+
+/// 客户端实际签名的完整消息：`{AUTH_DOMAIN}|{challenge}`。
+pub fn auth_message(challenge: &str) -> String {
+    format!("{AUTH_DOMAIN}|{challenge}")
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,7 +76,7 @@ pub fn verify_auth(request: &AuthRequest, challenge: &str) -> Result<AuthInfo, S
         .map_err(|err| format!("invalid signature bytes: {err}"))?;
 
     verifying_key
-        .verify(challenge.as_bytes(), &signature)
+        .verify(auth_message(challenge).as_bytes(), &signature)
         .map_err(|err| format!("signature verification failed: {err}"))?;
 
     Ok(AuthInfo {
@@ -98,7 +112,7 @@ mod tests {
     fn verifies_valid_auth() {
         let (signing, public_key, user_id) = identity();
         let challenge = new_challenge();
-        let signature: Signature = signing.sign(challenge.as_bytes());
+        let signature: Signature = signing.sign(auth_message(&challenge).as_bytes());
         let request = AuthRequest {
             kind: "auth".to_string(),
             user_id,
@@ -107,6 +121,22 @@ mod tests {
         };
         let info = verify_auth(&request, &challenge).unwrap();
         assert_eq!(info.user_id, request.user_id);
+    }
+
+    #[test]
+    fn rejects_raw_challenge_signature() {
+        // 域分离回归：对 challenge 原文的签名（旧协议）必须被拒绝，
+        // 否则服务端挑战就成了"对任意字符串签名"的 oracle。
+        let (signing, public_key, user_id) = identity();
+        let challenge = new_challenge();
+        let signature: Signature = signing.sign(challenge.as_bytes());
+        let request = AuthRequest {
+            kind: "auth".to_string(),
+            user_id,
+            public_key,
+            signature: general_purpose::STANDARD.encode(signature.to_bytes()),
+        };
+        assert!(verify_auth(&request, &challenge).is_err());
     }
 
     #[test]

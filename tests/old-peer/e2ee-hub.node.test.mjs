@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { createIdentity } from "../../nos/peer/identity.js";
-import { PeerHub } from "../../nos/peer/hub/hub.js";
-import { RelayMux } from "../../nos/peer/relay/mux.js";
+import { createIdentity } from "../../nos/old-peer/identity.js";
+import { PeerHub } from "../../nos/old-peer/hub/hub.js";
+import { RelayMux } from "../../nos/old-peer/relay/mux.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 const dec = (b) => new TextDecoder().decode(b);

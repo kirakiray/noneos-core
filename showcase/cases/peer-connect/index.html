@@ -100,7 +100,7 @@ console.log(rtt);              // 端到端 RTT（毫秒）
 console.log(peer.rtt);         // 最近一次 RTT
 console.log(peer.transport);   // relay / rtc</pre>
                 <div class="case-callout">
-                  <code>user.relayStats</code> 测的是本机到 Relay；<code>peer.ping()</code>
+                  <code>user.relayStats()</code> 测的是本机到 Relay；<code>peer.ping()</code>
                   测的是两个用户之间的链路。
                 </div>
               </div>
@@ -139,7 +139,7 @@ console.log(peer.transport);   // relay / rtc</pre>
         .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
       async function connect() {
-        if (userA?.nodes?.length && userB?.nodes?.length) return;
+        if (userA && userB) return;
         userA = await PeerUser.ensure("layer-a");
         userB = await PeerUser.ensure("layer-b");
         await Promise.all([userA.updateCard({ name: "连接 A" }), userB.updateCard({ name: "连接 B" })]);
@@ -147,17 +147,18 @@ console.log(peer.transport);   // relay / rtc</pre>
         setStatus(status, "已连接", "ok");
       }
 
-      function renderLinks(title = "链路") {
-        const nodes = (userA?.nodes || []).map((node) => `
-          <div class="case-code-inline">${escapeHtml(node.relay || RELAY)} · ${escapeHtml(node.state || "open")}</div>`).join("");
-        const cards = (userB?.cards?.() || []);
+      async function renderLinks(title = "链路") {
+        const stats = (await userA?.relayStats()) || [];
+        const nodes = stats.map((item) => `
+          <div class="case-code-inline">${escapeHtml(item.url || RELAY)} · ${escapeHtml(item.state || "open")}</div>`).join("");
+        const cards = userB?.peer(userA?.id)?.card ? 1 : 0;
         resultSteps.set(0, title, `
           <div class="case-profile">
             <div class="case-profile-name">A / B 已连接</div>
             <div class="case-code-inline">A · ${escapeHtml(userA?.id?.slice(0, 18))}…</div>
             <div class="case-code-inline">B · ${escapeHtml(userB?.id?.slice(0, 18))}…</div>
             ${nodes}
-            <div class="case-code-inline">cards · ${cards.length}</div>
+            <div class="case-code-inline">A→B 卡片 · ${cards ? "已交换" : "未交换"}</div>
           </div>`);
       }
 
@@ -203,6 +204,7 @@ console.log(peer.transport);   // relay / rtc</pre>
         const peer = userA.peer(userB.id);
         let rtt = null;
         try { rtt = await peer.ping({ timeout: 3000 }); } catch { /* 对端可能刚断开 */ }
+        const stats = await userA.relayStats();
         resultSteps.set(2, "延迟与链路", `
           <div class="case-profile">
             <div class="case-profile-name">A → B</div>
@@ -210,7 +212,7 @@ console.log(peer.transport);   // relay / rtc</pre>
             <div class="case-code-inline">peer.rtt · ${peer.rtt == null ? "—" : `${Math.round(peer.rtt)} ms`}</div>
             <div class="case-code-inline">transport · ${escapeHtml(peer.transport)}</div>
             <div class="case-code-inline">relay · ${escapeHtml(peer.relay || RELAY)}</div>
-            <div class="case-code-inline">A.nodes · ${userA.nodes.length}</div>
+            <div class="case-code-inline">A.relays · ${stats.length}</div>
           </div>`);
       }
 
@@ -231,7 +233,7 @@ console.log(peer.transport);   // relay / rtc</pre>
             setStatus(status, "运行中", "busy");
             if (index === 0) {
               await connect();
-              renderLinks("身份与连接");
+              await renderLinks("身份与连接");
               codeHistory.set(index, "连接两个用户", `import { PeerUser } from "/nos/peer/index.js";
 
 const userA = await PeerUser.ensure("layer-a");

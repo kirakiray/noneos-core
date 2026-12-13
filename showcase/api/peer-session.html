@@ -25,7 +25,7 @@
       <div class="api-layout">
         <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html">PeerRuntime</a><a href="/showcase/api/relay-node.html">RelayNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html" aria-current="page">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
+          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html">架构（Core/Client）</a><a href="/showcase/api/relay-node.html">RelayNode（已并入）</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory（已并入）</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html" aria-current="page">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
         </nav>
         <article class="api-doc">
           <st-markdown>
@@ -37,11 +37,21 @@
 import { PeerSession } from "/nos/peer/session.js";
 
 const session = new PeerSession({ link }).start();
-await session.send(bytes, { reliable: true });
+await session.send(bytes); // 所有消息都可靠：ACK 后 resolve
 session.onMessage((payload, { seq }) => {});
 ```
 
 `replaceLink(link)` 会按原 seq 重发未确认消息，接收端按 seq 去重。
+
+## resync
+
+```js
+session.resync(); // 链路密钥轮换后重置两侧序号空间
+```
+
+对端重建会话（SecureLink 密钥轮换）时由 `PeerCore` 自动调用：丢弃未确认
+发送（调用方收到 `"session resynced"` 错误后可重试），接收端重新从 seq=1
+开始。业务无需手动调用。
 
 ## ping
 
@@ -52,6 +62,9 @@ session.rtt; // 最近一次 RTT
 ```
 
 发送 PING，等待对端 PONG；返回毫秒数。链路切换后仍可继续测量。
+
+> 旧版的 `reliable:false`（不可靠发送）已移除：不可靠帧与可靠帧共享同一
+> seq 空间，一旦丢失会让接收端重排窗口永久卡住。
 
           </st-markdown>
         </article>

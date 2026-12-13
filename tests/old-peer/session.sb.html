@@ -16,7 +16,7 @@
         <script type="module">
           {
             const { encodeFrame, decodeFrame, FrameType, FrameFlags } =
-              await import("/nos/peer/framing.js");
+              await import("/nos/old-peer/framing.js");
 
             const payload = new TextEncoder().encode("hello");
             const bytes = encodeFrame({
@@ -70,7 +70,7 @@
       <template>
         <script type="module">
           {
-            const { ReorderBuffer } = await import("/nos/peer/reorder-buffer.js");
+            const { ReorderBuffer } = await import("/nos/old-peer/reorder-buffer.js");
             const reorder = new ReorderBuffer({ windowSize: 8 });
             const payload = (n) => new Uint8Array([n]);
 
@@ -106,7 +106,7 @@
       <template>
         <script type="module">
           {
-            const { PeerSession } = await import("/nos/peer/session.js");
+            const { PeerSession } = await import("/nos/old-peer/session.js");
             const { createFakeLinkPair } = await import(
               "/tests/peer/helpers/fake-link.js"
             );
@@ -141,7 +141,7 @@
       <template>
         <script type="module">
           {
-            const { PeerSession } = await import("/nos/peer/session.js");
+            const { PeerSession } = await import("/nos/old-peer/session.js");
             const { createFakeLinkPair } = await import(
               "/tests/peer/helpers/fake-link.js"
             );
@@ -218,7 +218,7 @@
       <template>
         <script type="module">
           {
-            const { PeerSession } = await import("/nos/peer/session.js");
+            const { PeerSession } = await import("/nos/old-peer/session.js");
             const { FakeLink } = await import("/tests/peer/helpers/fake-link.js");
 
             class FakeTimers {

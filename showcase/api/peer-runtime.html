@@ -25,71 +25,45 @@
       <div class="api-layout">
         <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html" aria-current="page">PeerRuntime</a><a href="/showcase/api/relay-node.html">RelayNode</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
+          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-runtime.html" aria-current="page">架构（Core/Client）</a><a href="/showcase/api/relay-node.html">RelayNode（已并入）</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-directory.html">PeerDirectory（已并入）</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
         </nav>
         <article class="api-doc">
           <st-markdown>
-# PeerRuntime
+# Peer 架构总览（5.1）
 
-管理一个 identity 的多条 Relay 连接。普通业务优先用 `PeerUser`。
+`PeerRuntime` / `RelayNode` / `PeerHub` 已合并为三个角色。业务仍然只面对
+`PeerUser`：
 
-```js
-import { PeerRuntime } from "/nos/peer/index.js";
+| 角色 | 运行位置 | 职责 |
+|---|---|---|
+| `PeerUser` / `Peer` | 页面 | 业务门面：身份、store、服务、事件 |
+| `PeerClient` | 页面 | 与 Core 的 RPC 与事件分发；无 SharedWorker 环境自动页面内降级 |
+| `PeerCore` | 账号级 SharedWorker（或页面内） | 多 Relay 连接、认证、每 peer 一个会话、选路/failover/重连、RTC 协调、Store 应答 |
 
-const runtime = await PeerRuntime.create(identity);
-await runtime.connect("ws://localhost:8081");
-await runtime.connect("ws://localhost:8082");
-```
+## 关键机制
 
-## 服务
+- **一 peer 一会话**：同一远端用户只有一个 seq 空间；多条 Relay 与 RTC
+  只是会话的候选链路。failover = 切换主链路 + 原 seq 重发，接收端去重，
+  不再有跨 Relay 重复投递。
+- **密钥轮换**：会话彻底重建时 SecureLink 用新临时密钥重握手，对端检测到
+  轮换即重置会话序号（`PeerSession.resync()`）。
+- **RTC**：信令走会话加密控制通道；真正的 `RTCPeerConnection` 在 leader
+  标签页的 `RtcLeader` 中，Core 只做协调。
+- **Store 应答唯一**：查询由 Worker 内的 Responder 应答，不再每个标签页
+  重复应答。
 
-```js
-const blog = await runtime.services.open("noneos-blog");
-await blog.serve();
-```
+## 事件
 
-- `serve()` 向所有连接声明
-- `find()` 合并去重
-- `peer(id)` 返回 runtime 级句柄；`send()` 负责选路
+`PeerUser.on(type)` 支持 `message` / `card` / `state` / `peer` / `close`。
 
-## 属性
-
-```js
-runtime.id;
-runtime.nodes;
-runtime.state;
-runtime.services;
-runtime.relayStats; // 各连接 RTT / 失败率
-await runtime.probeNow(); // 立即探测
-```
-
-默认每 15 秒做一次轻量 RTT 探测。延迟使用 EWMA 平滑，评分约为：
-
-RTC 由 runtime 内部的 `RtcNode` 协调：每个 peer 只向一条 Relay 请求 RTC，避免多 Relay 重复建 PC；真正的 PC 在 leader 标签页。
-
-```text
-rtt * (1 + failureRate * 4)
-```
-
-`send()` / `ping()` 会在多条连接间优先选择评分更好的路径；`peer(id)` 返回的是 runtime 级句柄，不绑定某条 Relay。
-
-## Relay 生命周期
+## 诊断
 
 ```js
-await runtime.disconnect("ws://localhost:8081");
-await runtime.reconnect("ws://localhost:8081");
-
-runtime.state;             // open / reconnecting / closed
-runtime.peers(remoteId);   // runtime 级 Peer（一个远端一个）
-runtime.relayNodes;        // 同 runtime.nodes
+await user.relayStats(); // 每条 Relay 的 RTT / 失败率（异步方法）
+await user.probeNow();   // 立即探测
+await user.disconnect(relay);
+await user.reconnect(relay);
 ```
-
-## 关闭
-
-```js
-await runtime.close();
-```
-
           </st-markdown>
         </article>
       </div>

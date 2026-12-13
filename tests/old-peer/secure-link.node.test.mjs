@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { SecureLink } from "../../nos/peer/links/secure-link.js";
+import { SecureLink } from "../../nos/old-peer/links/secure-link.js";
 import { createFakeLinkPair } from "./helpers/fake-link.js";
-import { createIdentity } from "../../nos/peer/identity.js";
-import { lookupPublicKey } from "../../nos/peer/public-keys.js";
+import { createIdentity } from "../../nos/old-peer/identity.js";
+import { lookupPublicKey } from "../../nos/old-peer/public-keys.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

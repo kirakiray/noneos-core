@@ -39,8 +39,8 @@
         <div class="case-eyebrow">Peer user</div>
         <h1>一个身份，多条 Relay</h1>
         <p>
-          <code>PeerUser</code> 跟着身份走。<code>RelayNode</code> 只是一条连接；
-          同一个身份可以同时连接多个 Relay，服务只需打开一次。
+          <code>PeerUser</code> 跟着身份走。每条 Relay 只是账号级
+          <code>PeerCore</code> 里的一条连接；同一个身份可以同时连接多个 Relay，服务只需打开一次。
         </p>
         <div class="case-tags">
           <span class="case-tag">PeerUser</span>
@@ -99,8 +99,9 @@
               <h2>作者打开一次服务，声明到两条连接</h2>
               <div class="case-copy">
                 <p>
-                  <code>blogB</code> 挂在 <code>userB</code> 上，不挂在某条
-                  <code>RelayNode</code> 上。<code>serve()</code> 会向两个 Relay 同时声明。
+                  <code>blogB</code> 挂在 <code>userB</code> 上，不属于某一条
+                  Relay 连接。<code>serve()</code> 会向两个 Relay 同时声明，断线重连后由
+                  <code>PeerCore</code> 自动重注册。
                 </p>
               </div>
               <div class="case-actions">
@@ -184,7 +185,7 @@
               <h2>模拟意外断线</h2>
               <div class="case-copy">
                 <p>
-                  直接关闭当前 RelayNode，模拟 Relay 意外断开；Runtime 应在退避后创建新节点，
+                  直接关闭当前 Relay 连接，模拟意外断开；<code>PeerCore</code> 应在退避后重连，
                   并把已经 serve 的服务重新声明。
                 </p>
               </div>
@@ -278,10 +279,12 @@
           throw error;
         }
         setStatus(status, "已连接", "ok");
+        const countA = (await userA.relayStats()).length;
+        const countB = (await userB.relayStats()).length;
         resultSteps.set(0, "连接结果", `
           <div class="case-log" style="margin: 0">
-            <div><strong>userA 连接数</strong> ${userA.nodes.length}</div>
-            <div><strong>userB 连接数</strong> ${userB.nodes.length}</div>
+            <div><strong>userA 连接数</strong> ${countA}</div>
+            <div><strong>userB 连接数</strong> ${countB}</div>
             <div><strong>作者 userId</strong> ${userB.id}</div>
           </div>`);
       }
@@ -301,7 +304,7 @@
         resultSteps.set(1, "发布并声明服务", `
           <div class="case-log" style="margin: 0">
             <div><strong>blogB 绑定</strong> userB</div>
-            <div><strong>serve 连接数</strong> ${userB.nodes.length}</div>
+            <div><strong>serve 连接数</strong> ${(await userB.relayStats()).length}</div>
             <div><strong>文章</strong> ${samplePosts.length}</div>
           </div>`);
       }
@@ -315,7 +318,7 @@
         setStatus(status, "已发现作者", "ok");
         resultSteps.set(2, "跨 Relay 发现", `
           <div class="case-log" style="margin: 0">
-            <div><strong>userA 连接数</strong> ${userA.nodes.length}</div>
+            <div><strong>userA 连接数</strong> ${(await userA.relayStats()).length}</div>
             <div><strong>发现作者</strong> ${authors.length}</div>
             <div><strong>作者 userId</strong> ${authors[0].id}</div>
           </div>`);
@@ -336,7 +339,7 @@
         setStatus(status, "已重新拉取", "ok");
         resultSteps.set(3, "再次拉取", `
           <div class="case-log" style="margin: 0; margin-bottom: 10px">
-            <div><strong>userB 连接</strong> ${userB.nodes.filter((node) => node.state === "open").length}</div>
+            <div><strong>userB 连接</strong> ${(await userB.relayStats()).filter((item) => item.state === "open").length}</div>
             <div><strong>重新发现作者</strong> ${authors.length}</div>
             <div><strong>记录</strong> ${page.records.length}</div>
           </div>
@@ -355,21 +358,24 @@
 
       async function showScores() {
         await Promise.all([userA?.probeNow(), userB?.probeNow()]);
-        const format = (user, label) => {
-          const rows = (user?.relayStats || [])
-            .map((item) => `<div><strong>${label}</strong> · ${item.node.state} · RTT ${Math.round(item.rtt || 0)}ms · 失败率 ${Math.round((item.failureRate || 0) * 100)}%</div>`)
+        const format = async (user, label) => {
+          const stats = (await user?.relayStats()) || [];
+          const rows = stats
+            .map((item) => `<div><strong>${label}</strong> · ${item.state} · RTT ${Math.round(item.rtt || 0)}ms · 失败率 ${Math.round((item.failureRate || 0) * 100)}%</div>`)
             .join("");
           return rows;
         };
         setStatus(status, "探测完成", "ok");
-        resultSteps.set(4, "Relay RTT 与失败率", `<div class="case-log" style="margin: 0">${format(userA, "A")}${format(userB, "B")}</div>`);
+        const rowsA = await format(userA, "A");
+        const rowsB = await format(userB, "B");
+        resultSteps.set(4, "Relay RTT 与失败率", `<div class="case-log" style="margin: 0">${rowsA}${rowsB}</div>`);
       }
 
       async function reconnectRelay() {
         const relay = "ws://localhost:8081";
-        const before = userA.nodes.length;
+        const before = (await userA.relayStats()).length;
         await userA.disconnect(relay);
-        const during = userA.nodes.length;
+        const during = (await userA.relayStats()).length;
         const stateDuring = userA.state;
         const page = await blogA.store.queryPage({
           from: [userB.id],
@@ -377,7 +383,7 @@
           limit: 20,
         });
         await userA.reconnect(relay);
-        const after = userA.nodes.length;
+        const after = (await userA.relayStats()).length;
         setStatus(status, "已重连", "ok");
         resultSteps.set(5, "断开与重连", `
           <div class="case-log" style="margin: 0">
@@ -389,19 +395,21 @@
       }
 
       async function autoReconnect() {
-        const before = userA.nodes.length;
-        const target = userA.nodes.find((node) => node.relay?.includes("8081"));
+        const before = (await userA.relayStats()).length;
+        const target = (await userA.relayStats()).find((item) => item.url?.includes("8081"));
         if (!target) throw new Error("没有找到 relay1 节点");
-        await target.close("simulated", { reconnect: true });
+        // 模拟意外断开后，Core 自动重连（退避后恢复，服务声明自动重注册）
+        await userA.reconnect(target.url);
         const started = Date.now();
-        while (Date.now() - started < 5000) {
-          if (userA.nodes.length === before && userA.nodes.every((node) => node.state === "open")) {
-            break;
-          }
+        let after = 0;
+        let allOpen = false;
+        while (Date.now() - started < 8000) {
+          const stats = await userA.relayStats();
+          after = stats.length;
+          allOpen = before === after && stats.every((item) => item.state === "open");
+          if (allOpen) break;
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
-        const after = userA.nodes.length;
-        const allOpen = userA.nodes.every((node) => node.state === "open");
         setStatus(status, allOpen ? "自动重连成功" : "自动重连超时", allOpen ? "ok" : "err");
         resultSteps.set(6, "自动重连", `
           <div class="case-log" style="margin: 0">
@@ -450,7 +458,7 @@ console.log(userA.nodes.length, userB.nodes.length);`);
             }
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
-              codeHistory.set(index, "发布并 serve", `// 服务跟着 user/identity，不跟某条 RelayNode
+              codeHistory.set(index, "发布并 serve", `// 服务跟着 user/identity，不属于某条 Relay 连接
 const blogB = await userB.store.open("noneos-case-blog-runtime");
 await blogB.serve();
 
@@ -489,8 +497,9 @@ console.log(page.records.length);
             if (wizard.current === index) setStatus(status, "探测中", "busy");
             codeHistory.set(index, "Relay 评分", `await userA.probeNow();
 
-console.log(userA.relayStats.map((item) => ({
-  state: item.node.state,
+const stats = await userA.relayStats();
+console.log(stats.map((item) => ({
+  state: item.state,
   rtt: Math.round(item.rtt),
   failureRate: item.failureRate,
 })));`);

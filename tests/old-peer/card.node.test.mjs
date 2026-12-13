@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { PeerCard } from "../../nos/peer/card.js";
-import { createIdentity } from "../../nos/peer/identity.js";
+import { PeerCard } from "../../nos/old-peer/card.js";
+import { createIdentity } from "../../nos/old-peer/identity.js";
 
 test("PeerCard defaults and serializes public fields", () => {
   const card = PeerCard.createDefault();

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { PeerRuntime } from "../../nos/peer/runtime.js";
-import { PeerIdentity } from "../../nos/peer/peer-identity.js";
-import { createIdentity } from "../../nos/peer/identity.js";
+import { PeerRuntime } from "../../nos/old-peer/runtime.js";
+import { PeerIdentity } from "../../nos/old-peer/peer-identity.js";
+import { createIdentity } from "../../nos/old-peer/identity.js";
 
 class FakeHub {
   constructor() {

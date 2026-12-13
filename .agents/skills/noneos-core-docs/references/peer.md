@@ -1,22 +1,33 @@
-# Peer 互联 API（5.0）
+# Peer 互联 API（5.1）
 
-5.0 用 `PeerSession + Link` 重写用户互联，旧的 `nos/user`、`nos/publish`、`server/handshake` 已移除。
+5.1 用 `PeerUser + PeerClient + PeerCore` 重写用户互联。5.0 的
+`PeerRuntime` / `RelayNode` / `PeerHub` / `PeerDirectory` 已删除；
+历史实现保留在 `nos/old-peer/`（不参与打包）。
 
 ## 分层
 
 ```text
-PeerSession（可靠序号/ACK/重传/去重，传输无关）
-  └─ SecureLink（握手 + 整帧 AEAD，生产链路）
-       ├─ RelayMux（按 from/to 复用一条 WS）
-       ├─ RtcProxyLink（SharedWorker 代理给 leader 标签页）
-       └─ Rtc DataChannel（leader 标签页直接连接）
+PeerUser / Peer（页面，业务门面）
+  └─ PeerClient（页面侧 RPC + 事件；无 SharedWorker 环境自动页面内降级）
+       └─ PeerCore（账号级 SharedWorker）
+            ├─ 多条 Relay 连接（认证 / mux / RTT 探测 / 指数退避重连 / 服务重注册）
+            ├─ 每 peer 一个 PeerSession（seq 空间全局唯一）
+            │    └─ SecureLink（握手 + 整帧 AEAD；多候选链路 + 密钥轮换）
+            │         ├─ RelayMux → WebSocketTransport × N
+            │         └─ RtcProxyLink → leader 标签页的 RTCPeerConnection
+            └─ StoreResponder（账号内唯一的查询应答方）
 
-FakeLink 只用于测试，位于 tests/peer/helpers/fake-link.js。
+FakeLink / createFakeRelay 只用于测试，位于 tests/peer/helpers/。
 ```
 
-- SharedWorker 持有 PeerSession + Relay WS；RTC 只能在 Window，所以由 leader 标签页持有。
-- 一条 WS 承载所有 peer；服务端按 mux 帧 `from/to` 路由。
-- 没有 TURN；RTC 失败自动留在 WS。
+- 关键语义：**一 peer 一会话**。多条 Relay 与 RTC 只是会话的候选链路，
+  failover = 切换主链路 + 原 seq 重发，接收端去重，没有跨 Relay 重复投递。
+- 一个账号一个 SharedWorker，名字恒为 `noneos-peer-${account}`；重连只在
+  Core 内重建 transport，不会新建 Worker。
+- RTC 只能在 Window：PC 由 leader 标签页的 `RtcLeader` 托管，Core 通过
+  端口转发信令与帧；没有 TURN，RTC 失败自动留在 WS。
+- 会话彻底重建时 SecureLink 用新临时密钥重握手；对端检测到轮换即调用
+  `PeerSession.resync()` 重置两侧序号空间。
 
 ## 身份
 
@@ -31,11 +42,11 @@ const same = await PeerIdentity.fromKeys(local.toJSON());
 const publicOnly = PeerIdentity.fromPublic({ userId, publicKey });
 
 // local.id / local.userId = SHA-256(publicKey base64) hex
-// local.publicKey / local.privateKey（base64）
+// local.publicKey / local.privateKey（base64 JWK 字符串）
 const signature = await local.sign("message");
 ```
 
-身份按账号名保存在 `nos/storage` 的 `nos-peer-identity` 空间：有则复用，没有才创建；私钥只在本机。`PeerIdentity.ensure()` 是底层 API（account 可省略为 `default`），业务入口 `PeerUser.ensure(account)` 的 account 必填。
+身份按账号名保存在 `nos/storage` 的 `nos-peer-identity` 空间：有则复用，没有才创建。`PeerIdentity.ensure()` 是底层 API（account 可省略为 `default`），业务入口 `PeerUser.ensure(account)` 的 account 必填。
 
 ### 三个概念
 
@@ -59,77 +70,51 @@ console.log(identity.card.toJSON());
 
 - 默认账号首次创建时卡片名形如 `探索者 88DB`（userId 前 4 位）
 - `identity.card`：`PeerCard`，序列化后包含 `userId` / `publicKey` / `name` / `bio` / `avatar` / `updatedAt` / `signature`；`userId` 必须等于 `SHA-256(publicKey)`
-- `identity.card.toJSON()`：自包含卡片对象，可直接 `PeerCard.verify(card)` 或 `identity.card.verify()`；验证签名以及 `userId === SHA-256(publicKey)`；`await PeerCard.userId(card)` 用于重新推导 userId
-- `PEER_PROFILE_APP_ID` / `PEER_PROFILE_COLLECTION`：标准 Profile Store，用现有 `store.put/get/cache` 持久化并读取 `PeerCard`
-- `user.disconnect(relay)` / `user.reconnect(relay)`：单条 Relay 生命周期；意外断线由 Runtime 指数退避自动重连
-- `peer.ping()`：PeerSession 端到端 RTT；`peer.rtt` / `peer.transport` 暴露当前链路指标
-- Store 请求失败会在另一条 Relay 的 Peer 上重试一次
+- `identity.card.toJSON()`：自包含卡片对象，可直接 `PeerCard.verify(card)`；`await PeerCard.userId(card)` 用于重新推导 userId
+- `PEER_PROFILE_APP_ID` / `PEER_PROFILE_COLLECTION`：标准 Profile Store
+- `user.disconnect(relay)` / `user.reconnect(relay)`：单条 Relay 生命周期；意外断线由 Core 指数退避自动重连（500ms 起步，30s 封顶）并重注册已 serve 的服务
+- `peer.ping()`：端到端 RTT；`peer.rtt` / `peer.transport` 暴露当前链路指标
 - `PeerCredential.issue({ issuer, subjectId, data })`：签发自带 `issuerPublicKey` / `signature` 的凭证对象；`PeerCredential.verify(credential)` 只验证公钥归属、签名和篡改，业务字段由应用解释
 - `identity.updateCard(patch)`：更新、签名并持久化
-- 卡片是公开资料，不包含私钥；PeerSession 建立后（通常首次发送消息时）自动交换；Hub 会拒绝 `userId` 与连接身份不一致或签名无效的卡片
+- 卡片是公开资料，不包含私钥；会话建立后自动交换；Core 会拒绝 `userId` 与连接身份不一致或签名无效的卡片
 
 ## PeerUser（推荐入口）
 
-`PeerUser` 是本地用户聚合根：identity + store/cache + 多条 Relay + 服务。
+`PeerUser` 是本地用户聚合根：identity + store/cache + 服务 + 连接。
 
 ```js
 import { PeerUser } from "/nos/peer/index.js";
 
 const user = await PeerUser.ensure("my-app");
 await user.connect("ws://localhost:8081");
-await user.connect("ws://localhost:8082");
+await user.connect("ws://localhost:8082"); // 多条 Relay
+
+const bob = user.peer(remoteUserId);
+const receipt = await bob.sendText("hello"); // ACK 后 resolve
+const rtt = await bob.ping();
+
+user.on("message", (message) => {
+  console.log(message.from, message.text, message.via); // relay / rtc
+});
 
 const blog = await user.store.open("noneos-blog");
 await blog.serve();
 
-const peers = await user.services.find("noneos-blog");
+const peers = await user.services.find("noneos-blog", { limit: 20 });
 ```
 
 - `user.store.open(appId)` 每个 appId 只创建一个 `PeerService`
-- `serve()` 向所有在线 Relay 声明；`find()` 合并去重
-- 某条连接失效时，`user.send()` 会尝试其他连接；`peer` 句柄本身不变
-- Relay 定期做轻量 RTT 探测，`user.relayStats` / `user.probeNow()` 可查看或触发；`send()` 按 EWMA 延迟和失败率选择连接
-- 多个 `appId` 的 `user.store.open(appId)` 只创建应用服务，不各建连接；底层复用同一个 `PeerRuntime` / `PeerSession`，消息按 appId 分流
+- `serve()` 由 Core 累积声明并在重连后自动重注册；`find()` 合并多条 Relay 并去重
+- 某条 Relay 失效时 Core 自动切换候选链路；`peer` 句柄本身不变
+- Relay 定期做轻量 RTT 探测，`await user.relayStats()`（异步方法）/ `user.probeNow()` 查看或触发；发送按 EWMA 延迟和失败率选路
+- 多个 `appId` 的 `store.open()` 只创建应用服务句柄，不各建连接
 - `user.close()` 关闭所有连接
-
-## RelayNode / PeerRuntime（单连接 / 多连接底层）
-
-`RelayNode` 表示一条 Relay 连接；`PeerRuntime` 管理多条 Relay 和远端 `Peer` 句柄。业务优先用 `PeerUser`。
-
-```js
-import { PeerUser, RelayNode } from "/nos/peer/index.js";
-
-const me = await PeerUser.ensure("my-app");
-
-const relayNode = new RelayNode(me);
-await relayNode.connect({ relay: "ws://localhost:8081" });
-
-const bob = me.peer(remoteUserId); // Peer 归 runtime 管
-await bob.sendText("hello");
-await bob.sendJson({ type: "ping" });
-
-// 服务发现：返回 Peer[]，已排除自己
-await me.services.serve("chat-v1");
-const peers = await me.services.find("chat-v1");
-```
-
-- `new RelayNode(me)` 会自动纳入 `me.nodes`，`me.peer/updateCard/close` 都能管到它；
-- `relayNode.send(peerId, data)` **数据帧强制走 Relay**（即使该 peer 会话已升级 RTC）；业务优先用 `me.peer(peerId).send...`，由 runtime 自动选路；
-- `RelayNode` 只负责一条 Relay（认证 / mux / 服务发现），不持有 Peer；
-- `PeerRuntime` 负责多 Relay、Peer 句柄、按 RTT 选路、断线重连、服务聚合；
-- `RtcNode` 是 runtime 内部单例：每个 peer 只向一条 Relay 请求 RTC，真正的 PC 在 leader 标签页；
-- `me.connect({ relay })` 是 `new RelayNode(me).connect(...)` 的托管语法糖；
-- `Peer.state`：`idle` → `connecting` → `open` → `closed`；
-- `PeerRuntime` 事件：`peer` / `message` / `card` / `state` / `error` / `close`；`Peer` 事件：`message` / `card` / `state` / `error`；
-- `me.card` / `me.updateCard(patch)` 管理本机卡片；`peer.card` 是远端卡片，连接建立后自动同步；
-- `message.via` 是 `relay` / `rtc`；`message.from` 是发送方 userId；
-- 一个账号一个 SharedWorker（`noneos-peer-${account}`），内部每条 Relay 一个 `PeerHub` / WS；同账号多标签共享身份和连接。当前 `PeerSession` 仍按 Relay 一份。
-- `RelayNode` 的 `name` 是 SharedWorker 通道名，不是卡片昵称。
+- 页面 pagehide 注销端口；pageshow 探活失败自动重建 Worker 并重连
 
 ## Store（存量数据 MVP）
 
 ```js
-const blog = await me.services.open("noneos-blog");
+const blog = await user.store.open("noneos-blog");
 await blog.serve(); // 仅服务提供者需要
 
 const posts = blog.store.collection("posts");
@@ -144,56 +129,26 @@ const feed = await blog.store.query({
 });
 ```
 
-- `services.open(appId)` 不自动声明；多次 `serve()` 累积声明（Relay 端整体替换）
+- `serve()` 不自动声明；多次调用由 Core 累积（Relay 端整体替换）
 - `put` 写入本地 `nos/storage` 并签名，记录带单调 `version`
-- `query` 拉取、验签、合并；首次拉取需要作者在线，`store.cache` 后可离线读取
-- `queryPage` 支持 `cursor` / `nextCursor`、多作者归并、稳定排序
-- `queryPage` 返回 `{ records, nextCursor, errors, partial }`；`errors` 是失败作者列表，`partial` 表示结果不完整
+- 排序与游标全序：`updatedAt DESC → id DESC → authorId ASC`；游标含 `authorId`，跨作者同毫秒同 id 不丢记录
+- `queryPage` 返回 `{ records, nextCursor, errors, partial }`
 - `queryPage({ concurrency, maxResponseBytes })` 限制并发作者数与总响应预算（默认 8 / 4MB）
-- `queryPage({ from, authors })`：`from` 是"向谁要"，`authors` 是"只接受谁的签名"（默认 = `from`）。转发场景用 `from: [缓存节点], authors: [原作者]`
-- 返回记录必须验签通过且 `authorId ∈ authors`；响应只接受请求目标 peer，第三方无法抢先应答
+- `queryPage({ from, authors })`：`from` 是"向谁要"，`authors` 是"只接受谁的签名"（默认 = `from`）
+- 返回记录必须验签通过且 `authorId ∈ authors`；响应只接受请求目标 peer
 - `version` 优先、`updatedAt` 其次做合并与防回滚；`updatedAt` 非法或超前 24h 的记录会被丢弃
 - 单条响应超过 512KB 返回 `response-too-large`，`queryPage` 自动降低 `limit` 重试
-- `delete` 写入 tombstone；默认查询过滤，`includeDeleted: true` 用于同步
-- `store.cache.sync` / `cache.queryPage` 提供显式读者缓存和离线读取；`sync` 返回 `errors/partial/removed`，默认清理本 collection 超过 30 天/1 万条的缓存（`autoPrune: false` 关闭）
-- `cache.prune({ maxAgeMs, maxRecords })` 清理读者缓存；`collection.pruneTombstones({ olderThanMs })` 清理作者侧旧 tombstone（默认 90 天）
-- `cache.share({ from, collection, ttl })` 允许 B 转发 A 的缓存记录；C 仍验证 A 的签名
-- 写入需要带私钥的身份
-- 暂不包含实时订阅和删除恢复
-
-## Hub 客户端（低层）
-
-`PeerRuntime` / `RelayNode` 内部使用 `PeerHubClient`；只有需要直接操作 MessagePort / 多标签页广播时才使用。
-
-```js
-import { PeerHubClient } from "/nos/peer/hub/client.js";
-
-const hub = new PeerHubClient(); // 默认 /nos/peer/hub/shared-worker.js
-await hub.connect({ url: "ws://localhost:8081" });
-console.log(hub.userId);
-
-hub.onMessage((payload, { peerId, seq }) => {
-  console.log(peerId, seq, new TextDecoder().decode(payload));
-});
-hub.onPeer(({ peerId, state }) => console.log(peerId, state));
-
-await hub.send(remoteUserId, new TextEncoder().encode("hello"));
-
-// 服务发现
-await hub.registerServices(["chat-v1"]);
-const users = await hub.lookupService("chat-v1");
-```
-
-- `connect` 会自动加载/生成身份、完成 ECDSA 挑战应答，再建立 SharedWorker。
-- 每个页面创建一个客户端；所有标签页共享同一条 WS 和身份。
-- 传入 `identity` 可覆盖默认身份。
+- `delete` 写入 tombstone；`includeDeleted: true` 用于同步
+- `store.cache.sync` / `cache.queryPage` 提供读者缓存；`cache.share({ from, collection, ttl })` 允许转发；C 仍验证 A 的签名
+- **应答唯一**：Store 查询由账号内唯一的 `StoreResponder`（Worker 内）应答，多标签页不再重复应答
+- 写入需要带私钥的身份；暂不包含实时订阅和删除恢复
 
 ## 低层 PeerSession
 
 ```js
 import { PeerSession } from "/nos/peer/session.js";
-import { RelayMux } from "/nos/peer/relay/mux.js";
-import { WebSocketTransport } from "/nos/peer/relay/websocket-transport.js";
+import { RelayMux } from "/nos/peer/mux.js";
+import { WebSocketTransport } from "/nos/peer/transport.js";
 import { authenticateTransport } from "/nos/peer/auth.js";
 
 const transport = new WebSocketTransport("ws://localhost:8081");
@@ -210,7 +165,8 @@ session.replaceLink(nextLink); // 换链路时重发未确认消息
 session.close();
 ```
 
-`send` 默认可靠；ACK 超时重传 `maxRetries` 次。`ReorderBuffer` 负责乱序/去重。
+- 所有消息都是可靠消息；ACK 超时重传 `maxRetries` 次。旧版 `reliable:false` 已移除（不可靠帧会卡死重排窗口）。
+- `resync()` 在密钥轮换后由 Core 调用：丢弃未确认发送、重置两侧序号。
 
 ## 服务端
 
@@ -221,46 +177,42 @@ npm run relay -- --port 8081 --mailbox ./mailbox.json
 npm run test:relay
 ```
 
-- 连接后先做 ECDSA 挑战应答；服务端校验 `userId == sha256(publicKey)`。
-- 公钥查询 / 服务发现使用文本控制帧。
+- 连接后先做 ECDSA 挑战应答；客户端签名 `"noneos-peer-auth-v1|" + challenge`（域分离，防签名 oracle），服务端 `auth.rs` 同步验签。
+- 公钥查询 / 服务发现使用文本控制帧；`service-lookup` 支持 `limit`，客户端 Core 会按 limit 合并去重。
 - 离线信箱默认内存，`--mailbox` 使用 JSON 文件持久化。
 
 ## 链路加密（SecureLink）
 
-Hub 同时配置了身份和 `resolvePublicKey` 时，会为每个远端 peer 包一层 `SecureLink`：
-
 - 握手：双方各生成一次性 ECDH P-256 临时密钥 + 16B nonce，hello 用身份私钥签名
 - 密钥：`HKDF(ECDH(临时密钥), salt=双方 nonce, info=双方临时公钥)`
 - 数据：整个 `PeerSession` 帧（含 seq/ack 头）做 AES-GCM
-- 公钥：`lookup` 结果校验 `userId == sha256(publicKey)`，SharedWorker 再做 TOFU pin（`nos-peer-pins`）
+- 密钥轮换：对端重建会话送来新 hello（新临时公钥）→ 验签后就地换密钥 + `resync()`；同一对端出现过的临时公钥不会被再次接受（hello 重放缓存），中继无法用旧 hello 打断新握手
+- 公钥：`lookup` 结果校验 `userId == sha256(publicKey)`，Core 再做 TOFU pin（`nos-peer-pins`）
 - 中继只能看到 mux `from/to` 与密文；改头、伪造 ACK、跨会话重放都会失败
 
-**剩余边界**：服务发现由中继应答，恶意中继可以替换返回的 userId；拿到 userId 后的链路是自证的，但“这个 userId 是不是你要找的人”需要应用层/带外确认。中继仍可拒绝服务、延迟、选择性转发，也能看到通信元数据；单中继无法根治审查。链路是会话绑定的——中继信箱里上一会话的密文帧在新会话无法解密，离线实时消息暂不保证，离线数据请用 Store + cache。
+**剩余边界**：服务发现由中继应答，恶意中继可以替换返回的 userId；拿到 userId 后的链路是自证的，但"这个 userId 是不是你要找的人"需要应用层/带外确认。中继仍可拒绝服务、延迟、选择性转发，也能看到通信元数据；单中继无法根治审查。链路是会话绑定的——中继信箱里上一会话的密文帧在新会话无法解密，离线实时消息暂不保证，离线数据请用 Store + cache。
 
 ## 限制
 
-- 真实 RTC/SharedWorker 需要浏览器环境；Node 测试使用 `tests/peer/helpers/fake-link.js` 与 fake RTCPeerConnection。
-- 没有 TURN；RTC 失败回退 WS。
+- 真实 RTC/SharedWorker 需要浏览器环境；无 SharedWorker 环境（iOS Safari）自动页面内降级。Node 测试使用 `tests/peer/helpers/fake-link.js` 与 `fake-relay.js`。
+- 没有 TURN；RTC 失败回退 WS。跨对称 NAT 需在 `PeerClient` 的 `rtcConfig` 配置自有 TURN。
 - 中继可见通信元数据，也可拒绝服务；匿名/抗审查不在当前模型内。
-- 没有应用层 profile（用户名/头像）；组件层只显示 userId。
+- 私钥以可导出 JWK 保存在 IndexedDB；non-extractable CryptoKey 在路线图中。
 
 ## Store 测试注入与限制
 
-`ServiceStore` / `PeerService` 接受可选的 `storage`，`StoreCollection` / `StoreCache` 通过 service 上的 `storage` 读取：
+`PeerService` / `ServiceStore` 接受可选的 `storage`，`StoreCollection` / `StoreCache` 通过 service 上的 `storage` 读取：
 
 ```js
 const store = new ServiceStore(node, appId, { storage: memoryStorage });
 ```
 
-生产默认仍使用 `nos/storage`（`nos-peer-store`）。Store 查询会跳过签名损坏的记录；`queryPage()` 还会校验 `authorId ∈ authors`，`get()` 校验返回记录确实属于请求的 appId / collection / id / authorId。缓存共享会按 TTL 过滤后再分页。
+生产默认仍使用 `nos/storage`（`nos-peer-store`）。Store 查询会跳过签名损坏的记录；`queryPage()` 还会校验 `authorId ∈ authors`，`get()` 校验返回记录确实属于请求的 appId / collection / id / authorId。
 
 实现要点（改 Store 前先看）：
 
-- `store-record.js` 是签名载荷、`version`、时间比较的唯一来源；`put` / `delete` / `verifyRecord` / 排序必须共用，否则会出现签名覆盖字段不一致。
-- 本地记录与缓存都写"顺序索引"（`order:` / `del:` / `corder:` / `cdel:`），查询只按索引取一页再读记录，避免全表 `getItem`；索引缺失时按旧记录自动重建（`order-ready` / `corder-ready` 标记）。
-- 响应大小由应答方按 `MAX_STORE_RESPONSE_BYTES`（512KB）检查，超限返回 `error/response-too-large`；客户端整页降低 `limit` 重试，保证全局游标不错位。
+- `store-local.js` 是签名载荷、`version`、全序与游标的唯一来源；`put` / `delete` / `verifyRecord` / 排序必须共用。
+- 本地记录与缓存都写"顺序索引"（`order:` / `del:` / `corder:` / `cdel:`），查询只按索引取一页再读记录；索引缺失时自动重建（`order-ready` / `corder-ready` 标记）。
+- 响应大小由应答方按 `MAX_STORE_RESPONSE_BYTES`（512KB）检查；客户端整页降低 `limit` 重试。
 - 回滚过滤不会让分页提前结束：`nextCursor` 按本页考察到的最后一条候选推进。
-
-- RTC 默认使用 Google / Cloudflare STUN；如需跨对称 NAT 直连，通过 `hubOptions.rtcConfig` 配置自有 TURN。
-
-- `services.find(appId, { limit = 10 })` 默认最多返回 10 个服务提供者；Relay 的 service-lookup 也接收 limit 并默认截断为 10，客户端切片只是兜底。
+- `services.find(appId, { limit = 10 })` 默认最多返回 10 个；`limit` 从页面到 Relay 端到端生效。

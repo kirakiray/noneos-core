@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { RelayMux, decodeMuxFrame, encodeMuxFrame } from "../../nos/peer/relay/mux.js";
-import { WebSocketTransport } from "../../nos/peer/relay/websocket-transport.js";
-import { PeerHub } from "../../nos/peer/hub/hub.js";
-import { PeerSession } from "../../nos/peer/session.js";
-import { encodeFrame, FrameType } from "../../nos/peer/framing.js";
-import { createIdentity } from "../../nos/peer/identity.js";
-import { PeerCard } from "../../nos/peer/card.js";
+import { RelayMux, decodeMuxFrame, encodeMuxFrame } from "../../nos/old-peer/relay/mux.js";
+import { WebSocketTransport } from "../../nos/old-peer/relay/websocket-transport.js";
+import { PeerHub } from "../../nos/old-peer/hub/hub.js";
+import { PeerSession } from "../../nos/old-peer/session.js";
+import { encodeFrame, FrameType } from "../../nos/old-peer/framing.js";
+import { createIdentity } from "../../nos/old-peer/identity.js";
+import { PeerCard } from "../../nos/old-peer/card.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const bytes = (s) => new TextEncoder().encode(s);

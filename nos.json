@@ -1,7 +1,7 @@
 {
   "version": "5.0.0",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1796575989779,
+  "signTime": 1797099716625,
   "hashes": [
     {
       "path": "crypto/crypto-aes.js",
@@ -90,13 +90,13 @@
     },
     {
       "path": "peer/accounts.js",
-      "hash": "0384d4082ae7eb68baace82aada21c48f7943c1427a0d68fd8b0b1d205ea26a0",
-      "size": 744
+      "hash": "362a9dd9bb3003ae3d037439292f4a8428adbdfcc9717de545f9431731de6a25",
+      "size": 946
     },
     {
       "path": "peer/auth.js",
-      "hash": "be2b42f50e211160af278c2222a25a9fc6455ee3748c989612d0e3e31db08783",
-      "size": 2399
+      "hash": "4be56fefe310b79fb4f28cb88a498ad89224786ec96736875911d749adbfd115",
+      "size": 2704
     },
     {
       "path": "peer/bytes.js",
@@ -109,19 +109,19 @@
       "size": 4256
     },
     {
+      "path": "peer/client.js",
+      "hash": "14e64999694506e29cc137367d8cd174208c5e6aa7229837566af3395daa0c13",
+      "size": 12744
+    },
+    {
+      "path": "peer/core.js",
+      "hash": "8bb50c8b63a3a82313f147f204faa74b121db22f08b2295bb1c81b77e2aec47c",
+      "size": 33313
+    },
+    {
       "path": "peer/credential.js",
-      "hash": "6fc808b96054f3587161fa4874b168dfc5b024e0df4a0c8d0393128ec472ae53",
-      "size": 3447
-    },
-    {
-      "path": "peer/directory.js",
-      "hash": "8feb0a5093c7df2461a667a85c0565ae46ceedd3f34ccb0e15db84f9fdd98b02",
-      "size": 2550
-    },
-    {
-      "path": "peer/e2ee.js",
-      "hash": "1a5ca296877331808806a89b70bab0d147096201da694e656cd131b8ed1d3d8a",
-      "size": 2836
+      "hash": "cff294fde3c828fb614cd9b60ec164f74d725e481f3d1e9de6576e31a0318167",
+      "size": 3442
     },
     {
       "path": "peer/emitter.js",
@@ -134,49 +134,19 @@
       "size": 3185
     },
     {
-      "path": "peer/hub/client.js",
-      "hash": "a7d4533f13165ef5779e42a2b4bb6f02f20340514f4f4943b5f076a40b269752",
-      "size": 8115
-    },
-    {
-      "path": "peer/hub/hub.js",
-      "hash": "5654c2a2d95e5f9ad6a42cea68c8c185af0aba5f1a8b7940c5e2609835497d46",
-      "size": 13922
-    },
-    {
-      "path": "peer/hub/rtc-proxy-link.js",
-      "hash": "06fcc37d7a2d2975c3af0effc5e505c72f1416ef65d440e5ef6caac5b2185ee5",
-      "size": 1320
-    },
-    {
-      "path": "peer/hub/shared-worker.js",
-      "hash": "36aabd168a5573b0015566615d2745f2e7a02c0c5dbbb04b21f2dc9c4b51956f",
-      "size": 4217
-    },
-    {
-      "path": "peer/identity-store.js",
-      "hash": "380acba84743c7874e0e72ba7014e54558b7fc7126937074aefbe0730cc35b23",
-      "size": 3092
-    },
-    {
       "path": "peer/identity.js",
-      "hash": "0f593a29bf394292bfdef6d36361468d6b3084acdff5ab54983d33bcd981bc58",
-      "size": 1690
+      "hash": "c00bc4902705d71742d7038207302b81bc67364288f983045cf39d6060977a0a",
+      "size": 7084
     },
     {
       "path": "peer/index.js",
-      "hash": "17894ffdade2a928931cb91dbfe9de2f5e89612ea9d93a65771b19d3eb01b7f6",
-      "size": 1574
+      "hash": "d14f007756b2aa7b504b4e06a7dbafee03a5d4bfca7367abf4efbe06e9841f42",
+      "size": 1358
     },
     {
-      "path": "peer/links/fake-link.js",
-      "hash": "00cd45a5848577521256cd1c1f8919d0010dc8b61ba8f8a20e4baee6a6145a84",
-      "size": 1952
-    },
-    {
-      "path": "peer/node.js",
-      "hash": "efc098d5e809969dc64f970b025ce659e46ed2d9af5b379d6462523a52b2d6eb",
-      "size": 10064
+      "path": "peer/mux.js",
+      "hash": "3bbb303d97ebd6c193fdabe14b0683c8620067ddadcf8f0b085f0bb78704eb75",
+      "size": 6121
     },
     {
       "path": "peer/outbox.js",
@@ -184,29 +154,14 @@
       "size": 810
     },
     {
-      "path": "peer/peer-identity.js",
-      "hash": "994418216d3ec221d3cd11724c8bb6b72ade25db92e193a64d35433ec3798e32",
-      "size": 3845
-    },
-    {
       "path": "peer/peer.js",
-      "hash": "3f64dc40191fa4b4d23d72299ef73e69ea7a67cb899c1f4cb9860339a2c82300",
-      "size": 4148
+      "hash": "2301bd30b10e3bacd991768380bdb1b1a69fc970c8bf6b0c2eaf33f1480ee705",
+      "size": 4223
     },
     {
       "path": "peer/public-keys.js",
-      "hash": "c0924d1fb08f64fb3534c85e03e12597942c30108a14a5dc0c478da9bcdf7c38",
-      "size": 1697
-    },
-    {
-      "path": "peer/relay/mux.js",
-      "hash": "32a31648f78d0efe96fe0e8bd651122d3c42e7c9b5500d261a614937882a37e4",
-      "size": 6122
-    },
-    {
-      "path": "peer/relay/websocket-transport.js",
-      "hash": "8e5cf096ef3266e362f39e9cc54a86d79cd59d194d33e9fe3517d468966bc044",
-      "size": 4228
+      "hash": "f839db8427944d0efc54e99a16f51d0a91d1f0a039fc9d8fd8c8a90f41141a90",
+      "size": 2116
     },
     {
       "path": "peer/reorder-buffer.js",
@@ -214,14 +169,14 @@
       "size": 1852
     },
     {
-      "path": "peer/rtc/leader.js",
-      "hash": "b784ac0616afc6194244bbbc45f21142c240b161b1a0d7203e5ecd7b83a463b4",
-      "size": 5826
+      "path": "peer/rtc.js",
+      "hash": "5b0b84de854fc6434c592a38b3783b250b2ffaa7ae369db1a7b832cac1382569",
+      "size": 5835
     },
     {
-      "path": "peer/runtime.js",
-      "hash": "b93f2c316b0d2e6ad1fa67846e5cd01c41ab238af02ce663c8fd404d088e110b",
-      "size": 10273
+      "path": "peer/secure-link.js",
+      "hash": "ca1f51904870c50a0f939c22bb878c27907ec3abe728d08a91e1da01947be5cd",
+      "size": 20568
     },
     {
       "path": "peer/services.js",
@@ -230,23 +185,33 @@
     },
     {
       "path": "peer/session.js",
-      "hash": "e4d4dc340acfe288f7af9b2b25b3ee72d6fad8e966e3ea1e8b5da7d0c97879d4",
-      "size": 11379
+      "hash": "76d96819b41c476d8c23b1ac2ff8c9898f803c6a92da775f9313132aabed89cd",
+      "size": 13249
     },
     {
-      "path": "peer/store-share.js",
-      "hash": "1b92b3eaba9007483eb50cc030054f58c1132800bc02f95612e4d29edff1f66d",
-      "size": 888
+      "path": "peer/store-local.js",
+      "hash": "582386cc9d7bc73d02a178f49f68bf0ac6615693f0079d6cc7e34f4e5903c48a",
+      "size": 30149
     },
     {
-      "path": "peer/store.js",
-      "hash": "4d226a7667c1378d161ccab7897b9ec49907d59e2d5b8d0771fe92caed84aa50",
-      "size": 22861
+      "path": "peer/store-wire.js",
+      "hash": "30ec3bfce0c40b2203297b8d1f3e4917e781112da07e72103c085b2fa9ce3fd6",
+      "size": 19438
+    },
+    {
+      "path": "peer/transport.js",
+      "hash": "8e5cf096ef3266e362f39e9cc54a86d79cd59d194d33e9fe3517d468966bc044",
+      "size": 4228
     },
     {
       "path": "peer/user.js",
-      "hash": "6cf5f3b66c1c54cdd3ead26934e576c9fd98830d04b4819e599d0de3ec43358a",
-      "size": 2419
+      "hash": "e54224c8a5b3fac035238c5b168240e6226b6d1a171ccf4314664c6b6d4ece48",
+      "size": 8047
+    },
+    {
+      "path": "peer/worker.js",
+      "hash": "33f8e1e69204947476e9d3ded1eabd056895e3c948c1a23ea45af4360de9b4dd",
+      "size": 1232
     },
     {
       "path": "root-cert.json",
@@ -255,8 +220,8 @@
     },
     {
       "path": "storage/main.js",
-      "hash": "f46f2f3cac20b645325799abeb936d827981cdbd34e96b9a31041a66b3f66a5f",
-      "size": 19961
+      "hash": "59ed211f5c7468bc8243439c2db11b75ce3bd1daa7fe4c98aca850686db43773",
+      "size": 20355
     },
     {
       "path": "util/async-pool.js",
@@ -299,5 +264,5 @@
       "size": 6211
     }
   ],
-  "signature": "m6bgvqxZxlgdTEwEDw5Lehezkskng+JS7dvCAeEMKNUWjekO5uYcrW34JoeXUxIRONpfh5iBMXLiuecg1gupSw=="
+  "signature": "QTGTarnLOhTB8Ohi3Oo1ay+ALSzkVE3+alEnfRaJE5cW67ByGhGRWtkJrT31CTpW/EGOS09JKOi6711atAme8w=="
 }
