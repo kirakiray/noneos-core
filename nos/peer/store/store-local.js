@@ -701,6 +701,8 @@ export class StoreCache {
     limit = 50,
     timeout = 3000,
     maxPages = 1000,
+    maxBytes = 16 * 1024 * 1024,
+    cursor: startCursor = null,
     concurrency = 8,
     maxResponseBytes = 4 * 1024 * 1024,
     autoPrune = true,
@@ -711,11 +713,15 @@ export class StoreCache {
       throw new TypeError("cache.sync requires a collection");
     }
     const pageSize = normalizeLimit(limit, 50);
-    let cursor = null;
+    const maxBytesLimit = Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : 0;
+    const encoder = new TextEncoder();
+    let cursor = startCursor;
     let pages = 0;
     let fetched = 0;
     let updated = 0;
     let skipped = 0;
+    let bytes = 0;
+    let truncated = false;
     const errors = [];
 
     while (pages < maxPages) {
@@ -743,7 +749,17 @@ export class StoreCache {
 
       if (!page.nextCursor) break;
       if (sameCursor(cursor, page.nextCursor)) break;
+      // 先推进游标再检查预算：截断时 cursor 必须指向"下一页起点"，
+      // 下次 sync 才能从这里续传。
       cursor = page.nextCursor;
+
+      // 单次 sync 的总下载预算（估算 JSON 字节）：超预算即停，
+      // 返回 cursor 让下次 sync 续传——冷启动大集合不会被一次拉爆。
+      bytes += encoder.encode(JSON.stringify(page.records)).byteLength;
+      if (maxBytesLimit && bytes >= maxBytesLimit) {
+        truncated = true;
+        break;
+      }
     }
 
     let removed = 0;
@@ -761,9 +777,11 @@ export class StoreCache {
       updated,
       skipped,
       pages,
+      bytes,
       cursor,
       errors,
       partial: errors.length > 0,
+      truncated,
       removed,
     };
   }

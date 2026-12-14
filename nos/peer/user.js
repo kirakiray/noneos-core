@@ -44,7 +44,7 @@ export class PeerUser {
       serve: (appIds) => this._serve(appIds),
       find: (appId, options) => this._find(appId, options),
       lookup: (appId, options) => this.#client.lookupService(appId, options),
-      open: (appId, options) => this._openService(appId, options),
+      open: (appId, options) => this._openService(appId, options), // 兼容别名，主路径是 user.openApp
       _remove: (appId) => this.#services.delete(appId),
       closeAll: () => {
         const services = [...this.#services.values()];
@@ -231,14 +231,33 @@ export class PeerUser {
     return this.#servicesFacade;
   }
 
+  /**
+   * 打开一个应用数据空间（推荐入口）。
+   *
+   * appId 是应用命名空间：`serve()` 声明"我提供这个应用的数据"，
+   * `find()` 找其他提供者，`store` / `cache` 是数据读写与读者缓存。
+   * 每个 appId 只创建一个 PeerService；不建立额外连接。
+   *
+   * @param {string} appId
+   * @param {{ storage?: object }} [options] 注入存储后端（测试用）
+   * @returns PeerService
+   */
+  openApp(appId, options = {}) {
+    return this._openService(appId, options);
+  }
+
+  /** openApp 的简写形式。 */
+  app(appId, options = {}) {
+    return this._openService(appId, options);
+  }
+
+  /**
+   * @deprecated 改用 `user.openApp(appId)`——"store" 一词两用（打开应用
+   * 命名空间 vs 数据层）是命名混乱的来源；此别名保留兼容。
+   */
   get store() {
     const user = this;
     return {
-      /**
-       * 每个 appId 只创建一个 PeerService；不建立额外连接。
-       * options: { storage } — 注入存储后端（测试用 MemoryStorage，
-       * 生产默认 nos/storage 的 nos-peer-store 空间）。
-       */
       open(appId, options) {
         return user._openService(appId, options);
       },

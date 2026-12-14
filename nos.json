@@ -1,7 +1,7 @@
 {
   "version": "5.0.0",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1797147808155,
+  "signTime": 1797222609061,
   "hashes": [
     {
       "path": "crypto/crypto-aes.js",
@@ -210,8 +210,8 @@
     },
     {
       "path": "peer/store/store-local.js",
-      "hash": "be8304604d9170933618f94a3ea0aa32cb1dfc98389bdbbb162a3474ae830eb9",
-      "size": 30165
+      "hash": "a8b852431a3b86bfbce28bd081e43db660e3e9ef51249cfe89e5d5b343fb3b0b",
+      "size": 30927
     },
     {
       "path": "peer/store/store-wire.js",
@@ -220,8 +220,8 @@
     },
     {
       "path": "peer/user.js",
-      "hash": "5da5709241680c885d2eb705acd0648091cb211b32d5ac5c3414c919f21eff13",
-      "size": 9213
+      "hash": "342ef8de2aa7bab1a3fe5ed53a990ca697be0fe7a29bf571457f900687e54e2c",
+      "size": 9854
     },
     {
       "path": "peer/worker.js",
@@ -279,5 +279,5 @@
       "size": 6211
     }
   ],
-  "signature": "afo2g+3peqzPdejMJrTpDaTBnpA1O/MFKd/AMbn4pBSQsDl1Mo8gXJ1xdvNqapLTb3YmgDCkzR55G9FL2478Sg=="
+  "signature": "zqIc8ssUAcsj3ePOaVvy40/hURlFlTA/BcCymQiDoBkf2ubAIMo6q3H8SdavWRfT5e+gHKjqWrqG3v9Z9cFWRQ=="
 }

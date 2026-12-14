@@ -27,7 +27,7 @@
         <div class="case-eyebrow">Layer 02 · service + store</div>
         <h1>声明一个服务，让别人来取数据</h1>
         <p>
-          第二层把“点对点发送”封装成应用数据接口：<code>store.open(appId)</code>
+          第二层把“点对点发送”封装成应用数据接口：<code>openApp(appId)</code>
           打开应用空间，<code>serve()</code> 向 Relay 声明能力，<code>find()</code>
           找到在线提供者，<code>queryPage()</code> 拉取经过签名的记录。
         </p>
@@ -158,7 +158,7 @@
 
       async function publish() {
         await connect();
-        blogB = await userB.store.open(APP_ID);
+        blogB = await userB.openApp(APP_ID);
         await blogB.serve();
         const notes = blogB.store.collection(COLLECTION);
         await notes.put({ title: "第一条", body: "来自作者 B 的记录" }, { id: "note-1" });
@@ -175,7 +175,7 @@
 
       async function findAuthors() {
         await connect();
-        blogA = await userA.store.open(APP_ID);
+        blogA = await userA.openApp(APP_ID);
         authors = await blogA.find();
         if (!authors.length) throw new Error("没有发现提供者，请确认 Relay 与作者在线");
         resultSteps.set(1, "服务发现", `
@@ -235,7 +235,7 @@
             setStatus(status, "运行中", "busy");
             if (index === 0) {
               await publish();
-              codeHistory.set(index, "作者发布", `const blogB = await userB.store.open("noneos-case-layer");
+              codeHistory.set(index, "作者发布", `const blogB = await userB.openApp("noneos-case-layer");
 await blogB.serve();
 
 await blogB.store.collection("notes").put(
@@ -246,7 +246,7 @@ await blogB.store.collection("notes").put(
             }
             if (index === 1) {
               await findAuthors();
-              codeHistory.set(index, "发现作者", `const blogA = await userA.store.open("noneos-case-layer");
+              codeHistory.set(index, "发现作者", `const blogA = await userA.openApp("noneos-case-layer");
 const authors = await blogA.find();
 
 console.log(authors.map((peer) => peer.id));`);

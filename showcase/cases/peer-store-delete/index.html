@@ -208,7 +208,7 @@
 
       async function publish() {
         if (!userB) throw new Error("请先完成连接");
-        blogB = await userB.store.open(SERVICE_ID);
+        blogB = await userB.openApp(SERVICE_ID);
         await blogB.serve();
         const posts = blogB.store.collection("posts");
         for (const post of samplePosts) {
@@ -239,7 +239,7 @@
 
       async function compare() {
         if (!userA) throw new Error("请先完成连接");
-        blogA = await userA.store.open(SERVICE_ID);
+        blogA = await userA.openApp(SERVICE_ID);
         authors = await blogA.find();
         if (authors.length === 0) throw new Error("没有找到作者");
         const from = authors.map((author) => author.id);
@@ -308,7 +308,7 @@ console.log(userA.relayStats().length, userB.relayStats().length);`);
             }
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
-              codeHistory.set(index, "作者发布", `const blogB = await userB.store.open(SERVICE_ID);
+              codeHistory.set(index, "作者发布", `const blogB = await userB.openApp(SERVICE_ID);
 await blogB.serve();
 
 const posts = blogB.store.collection("posts");
@@ -343,7 +343,7 @@ console.log(tombstone);
               return;
             }
             if (wizard.current === index) setStatus(status, "查询中", "busy");
-            codeHistory.set(index, "对比查询", `const blogA = await userA.store.open(SERVICE_ID);
+            codeHistory.set(index, "对比查询", `const blogA = await userA.openApp(SERVICE_ID);
 const authors = await blogA.find();
 const from = authors.map((author) => author.id);
 

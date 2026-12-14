@@ -217,3 +217,57 @@ test("store requests fail with a clear error when the author is offline", async 
   assert.match(page.errors[0]?.message ?? "", /timeout/);
   void relay;
 });
+
+test("cache.sync respects maxBytes and resumes via cursor", async () => {
+  const relay = createFakeRelay();
+  const authorStorage = new MemoryStorage();
+  const author = await makeCore({ relay, storage: authorStorage });
+  const reader = await makeCore({ relay });
+
+  const authorIdentity = new PeerIdentity(author.identity);
+  const svc = new StorageService("blog-v1", { identity: authorIdentity, storage: authorStorage });
+  for (const id of ["r1", "r2", "r3", "r4", "r5", "r6"]) {
+    await svc.collection("posts").put({ title: id, body: "x".repeat(80) }, { id });
+  }
+
+  const readerStorage = new MemoryStorage();
+  const handlers = new Set();
+  const corePost = reader.port.postMessage.bind(reader.port);
+  reader.port.postMessage = (message) => {
+    corePost(message);
+    if (message?.type === "message") {
+      for (const handler of handlers) {
+        handler(new PeerMessage({ from: message.peerId, to: reader.identity.userId, data: message.payload }));
+      }
+    }
+  };
+  const facade = {
+    id: reader.identity.userId,
+    identity: new PeerIdentity(reader.identity),
+    on: (type, handler) => { handlers.add(handler); return () => handlers.delete(handler); },
+    peer: (id) => ({ id, sendJson: async (obj) => { await reader.core.send(id, JSON.stringify(obj)); } }),
+  };
+  const store = new ServiceStore(facade, "blog-v1", { storage: readerStorage });
+  const authorId = author.identity.userId;
+
+  // 预算 400 字节：一页就超 → 截断并返回可续传 cursor。
+  const first = await store.cache.sync({
+    from: [authorId], collection: "posts", maxBytes: 400, limit: 2,
+  });
+  assert.equal(first.truncated, true);
+  assert.ok(first.cursor, "truncated sync must return a resumable cursor");
+  assert.ok(first.fetched >= 1 && first.fetched < 6, `partial fetch expected, got ${first.fetched}`);
+
+  // 续传：从上次截断的 cursor 继续（剩余 4 条一次拉完）。
+  const resumed = await store.cache.sync({
+    from: [authorId], collection: "posts", cursor: first.cursor, limit: 2,
+  });
+  assert.equal(resumed.truncated, false);
+  assert.equal(resumed.fetched, 4, "resume pulls the remaining records only");
+  assert.equal(first.fetched + resumed.fetched, 6);
+
+  const all = await store.cache.queryPage({ collection: "posts" });
+  assert.equal(all.records.length, 6);
+  assert.deepEqual(all.records.map((r) => r.id).sort(),
+    ["r1", "r2", "r3", "r4", "r5", "r6"]);
+});

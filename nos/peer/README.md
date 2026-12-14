@@ -101,7 +101,7 @@ const rtt = await bob.ping();
 ### 服务与 Store
 
 ```js
-const blog = await user.store.open("noneos-blog");
+const blog = await user.openApp("noneos-blog"); // 打开应用数据空间
 await blog.serve();                       // 声明服务（Core 累积，重连后自动重注册）
 const peers = await user.services.find("noneos-blog", { limit: 20 });
 
@@ -124,6 +124,10 @@ const feed = await blog.store.queryPage({
 - 全序 `updatedAt DESC → id DESC → authorId ASC`；游标含 `authorId`，
   跨作者同毫秒同 id 不再丢记录
 - 读者缓存 `store.cache`：`sync` / `queryPage` / `get` / `share` / `prune`
+- `sync` 是分页增量拉取，内置多层护栏：每页 ≤50 条、应答 ≤512KB、单次查询
+  预算 ≤4MB、单次 sync 总下载 ≤16MB（`maxBytes` 可调，超限停止并返回
+  `truncated: true` + `cursor` 供续传）、拉完自动剪到 ≤1 万条/30 天。
+  冷启动大集合建议配合 `since` 只拉近期数据
 - **差异**：查询应答由账号内唯一的 Responder（Worker）完成，多标签页不再
   重复应答；`ServiceStore` 的"换一条 Relay 重试"已删除（runtime 层
   failover 覆盖）

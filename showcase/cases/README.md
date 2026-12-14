@@ -7,7 +7,7 @@
 | `fs-browser-open/` | 写入 OPFS 文件，再通过 `/$cases-demo/hello.html` GET 打开、更新 |
 | `user-profile/` | 创建/加载用户，更新 `user.card` 并读取验证签名 |
 | `peer-connect/` | 第一层：PeerUser 连接 Relay、PeerSession 直发、查看 transport / relay |
-| `peer-store-layer/` | 第二层：store.open + serve、find、queryPage、cache.sync |
+| `peer-store-layer/` | 第二层：openApp + serve、find、queryPage、cache.sync |
 | `peer-user/` | 一个 `PeerUser` 连接多条 Relay，RTT 评分、手动重连与意外断线自动重连 |
 | `signature/` | ECDSA 签名、原内容验证、篡改内容验证失败 |
 | `credential/` | PeerCredential 可验证凭证、自定义 data、自验证与篡改检测 |

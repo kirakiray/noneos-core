@@ -150,8 +150,8 @@ PeerUser
 不会。
 
 ```js
-const blog = await user.store.open("noneos-blog");
-const chat = await user.store.open("noneos-chat");
+const blog = await user.openApp("noneos-blog");
+const chat = await user.openApp("noneos-chat");
 ```
 
 这里只是打开两个应用服务句柄：

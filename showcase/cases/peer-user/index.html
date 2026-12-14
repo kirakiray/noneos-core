@@ -291,7 +291,7 @@
 
       async function publish() {
         if (!userB) throw new Error("请先完成连接");
-        blogB = await userB.store.open(SERVICE_ID);
+        blogB = await userB.openApp(SERVICE_ID);
         await blogB.serve();
         const posts = blogB.store.collection("posts");
         for (const post of samplePosts) {
@@ -311,7 +311,7 @@
 
       async function discover() {
         if (!userA) throw new Error("请先完成连接");
-        blogA = await userA.store.open(SERVICE_ID);
+        blogA = await userA.openApp(SERVICE_ID);
         authors = await blogA.find();
         if (authors.length === 0) throw new Error("没有找到作者");
 
@@ -481,7 +481,7 @@ console.log(stats.length);`);
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
               codeHistory.set(index, "发布并 serve", `// 服务跟着 user/identity，不属于某条 Relay 连接
-const blogB = await userB.store.open("noneos-case-blog-runtime");
+const blogB = await userB.openApp("noneos-case-blog-runtime");
 await blogB.serve();
 
 const posts = blogB.store.collection("posts");
@@ -493,7 +493,7 @@ console.log(await posts.listLocal({ limit: 20 }));`);
             }
             if (index === 2) {
               if (wizard.current === index) setStatus(status, "发现中", "busy");
-              codeHistory.set(index, "跨 Relay 发现", `const blogA = await userA.store.open("noneos-case-blog-runtime");
+              codeHistory.set(index, "跨 Relay 发现", `const blogA = await userA.openApp("noneos-case-blog-runtime");
 const authors = await blogA.find();
 
 console.log(authors.map((author) => author.id));`);

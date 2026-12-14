@@ -229,7 +229,7 @@
 
       async function publishA() {
         if (!userA) throw new Error("请先连接");
-        blogA = await userA.store.open(SERVICE_ID);
+        blogA = await userA.openApp(SERVICE_ID);
         await blogA.serve();
         const posts = blogA.store.collection("posts");
         for (const post of POSTS) {
@@ -244,7 +244,7 @@
 
       async function cacheB() {
         if (!userB) throw new Error("请先连接");
-        blogB = await userB.store.open(SERVICE_ID);
+        blogB = await userB.openApp(SERVICE_ID);
         await blogB.serve();
         const authors = await blogB.find();
         const author = authors.find((peer) => peer.id === userA.id) ?? authors[0];
@@ -277,7 +277,7 @@
         userA = null;
         blogA = null;
 
-        blogC = await userC.store.open(SERVICE_ID);
+        blogC = await userC.openApp(SERVICE_ID);
         const authors = await blogC.find();
         if (authors.length === 0) throw new Error("C 没有找到服务提供者");
         const provider = authors.find((peer) => peer.id === userB.id) ?? authors[0];
@@ -346,7 +346,7 @@ console.log(userA.relayStats().length, userB.relayStats().length, userC.relaySta
             }
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
-              codeHistory.set(index, "A 发布", `const blogA = await userA.store.open("noneos-case-blog-share");
+              codeHistory.set(index, "A 发布", `const blogA = await userA.openApp("noneos-case-blog-share");
 await blogA.serve();
 
 const posts = blogA.store.collection("posts");
@@ -361,7 +361,7 @@ console.log(await posts.listLocal({ limit: 20 }));`);
             }
             if (index === 2) {
               if (wizard.current === index) setStatus(status, "缓存中", "busy");
-              codeHistory.set(index, "B 缓存并分享", `const blogB = await userB.store.open("noneos-case-blog-share");
+              codeHistory.set(index, "B 缓存并分享", `const blogB = await userB.openApp("noneos-case-blog-share");
 await blogB.serve();
 
 const authors = await blogB.find();
@@ -387,7 +387,7 @@ console.log("shared from:", author.id);`);
 const authorId = userA.id;
 await userA.close();
 
-const blogC = await userC.store.open("noneos-case-blog-share");
+const blogC = await userC.openApp("noneos-case-blog-share");
 const authors = await blogC.find();
 
 const provider = authors.find((peer) => peer.id === userB.id);

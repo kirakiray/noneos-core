@@ -147,9 +147,11 @@ test("PeerUser service facade forwards to the client with dedupe and self-filter
   await user.services.serve("chat-v1");
   assert.deepEqual(client.registered, [["chat-v1"]]);
 
-  const service = user.store.open("blog-v1", { storage: makeStorage() });
-  const again = user.store.open("blog-v1", { storage: makeStorage() });
+  const service = user.openApp("blog-v1", { storage: makeStorage() });
+  const again = user.openApp("blog-v1", { storage: makeStorage() });
+  const viaAlias = user.store.open("blog-v1");
   assert.equal(service, again, "same appId must reuse the same service");
+  assert.equal(viaAlias, service, "compat alias must resolve to the same instance");
   assert.equal(service.appId, "blog-v1");
   user.close();
 });
@@ -165,7 +167,7 @@ test("PeerUser.close tears down services, peers and client", async () => {
   const user = new PeerUser(identity, { client });
 
   const peer = user.peer("user-a");
-  user.store.open("blog-v1", { storage: makeStorage() });
+  user.openApp("blog-v1", { storage: makeStorage() });
   user.close();
 
   assert.equal(client.closed, true);

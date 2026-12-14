@@ -118,7 +118,7 @@
       const API_INFO = {
         PeerUser: {
           desc: "本地用户聚合根，业务层的默认入口。",
-          meta: "PeerUser.ensure(account) · fromIdentity() · connect() · store.open() · services.find() · peer() · send() · close()",
+          meta: "PeerUser.ensure(account) · fromIdentity() · connect() · openApp() · services.find() · peer() · send() · close()",
           detail: "拥有 identity、Store、缓存、服务发现和多条 Relay 连接。普通应用只需要面对 PeerUser，连接、加密与选路由账号级 PeerCore 负责。",
         },
         PeerIdentity: {
@@ -137,8 +137,8 @@
           detail: "对象自带 issuerPublicKey 和 signature；data 由应用自定义，verify() 只检查签名和篡改。适合做能力凭证、社区关系或设备配对。",
         },
         UserStore: {
-          desc: "PeerUser 上的 Store 命名空间。",
-          meta: "user.store.open(appId) → PeerService",
+          desc: "PeerUser 上的应用命名空间（推荐 user.openApp）。",
+          meta: "user.openApp(appId) → PeerService · user.store.open 为兼容别名",
           detail: "按 appId 打开服务；同一个 PeerUser 对同一个 appId 复用同一个 PeerService，不会重复创建服务实例。",
         },
         PeerService: {

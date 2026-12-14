@@ -78,7 +78,7 @@ await user.send(remoteUserId, "hello");
 ```
 
 - `PeerUser` = identity + store/cache + 多条 Relay + 共享服务
-- `user.store.open(appId)` 打开服务和数据
+- `user.openApp(appId)` 打开应用数据空间（兼容别名 `user.store.open`）
 - `user.services.find()` 跨 Relay 合并去重
 - `PeerIdentity` 只负责密钥/账号/卡片
 - 5.0 的 `PeerRuntime` / `RelayNode` / `PeerDirectory` / `PeerHubClient` 已删除，能力并入 `PeerUser` 与账号级 `PeerCore`。

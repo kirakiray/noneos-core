@@ -39,7 +39,7 @@
           <st-markdown>
 # StoreCache
 
-> **来源**：`blog.store.cache`（`PeerService` 的属性，随 `user.store.open(appId)` 而来）；
+> **来源**：`blog.store.cache`（`PeerService` 的属性，随 `user.openApp(appId)` 而来）；
 > 类型也可 `import { StoreCache } from "/nos/peer/index.js"`。
 
 缓存与作者本地记录分开，key 包含 `authorId`。
@@ -51,7 +51,16 @@ const stats = await blog.store.cache.sync({
   from: authorIds,
   collection: "posts",
 });
+
+stats.truncated; // true = 触达单次下载预算，用返回的 cursor 续传
 ```
+
+内置多层护栏：每页 ≤50 条、应答方单响应 ≤512KB、单次查询预算 ≤4MB、
+单次 sync 总下载 ≤16MB（`maxBytes` 可调）。超预算停止并返回
+`truncated: true` + `cursor`——下次把它传回 `sync({ cursor })` 续传，
+不会重复拉取（已有记录按新鲜度跳过）。拉完自动清理缓存：
+≤1 万条 / 30 天（`autoPrune: false` 关闭）。冷启动大集合建议配合
+`since` 只拉近期数据。
 
 ## 读取
 

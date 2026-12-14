@@ -297,7 +297,7 @@
       async function publish() {
         if (!userA || !userB) throw new Error("请先完成连接");
 
-        blogB = await userB.store.open(SERVICE_ID);
+        blogB = await userB.openApp(SERVICE_ID);
         await blogB.serve();
 
         const posts = blogB.store.collection("posts");
@@ -321,7 +321,7 @@
       async function findAuthors() {
         if (!userA) throw new Error("请先完成连接");
 
-        blogA = await userA.store.open(SERVICE_ID);
+        blogA = await userA.openApp(SERVICE_ID);
         authors = await blogA.find();
         if (authors.length === 0) throw new Error("没有找到在线作者");
 
@@ -408,7 +408,7 @@ console.log(userA.relayStats().length, userB.relayStats().length);`);
 
             if (index === 1) {
               if (wizard.current === index) setStatus(status, "发布中", "busy");
-              codeHistory.set(index, "作者发布", `const blogB = await userB.store.open(SERVICE_ID);
+              codeHistory.set(index, "作者发布", `const blogB = await userB.openApp(SERVICE_ID);
 
 // 声明到 Relay：让读者能通过 services.find 发现 B
 await blogB.serve();
@@ -427,7 +427,7 @@ console.log(await posts.listLocal({ limit: 20 }));`);
 
             if (index === 2) {
               if (wizard.current === index) setStatus(status, "查找作者", "busy");
-              codeHistory.set(index, "find 作者 userId", `const blogA = await userA.store.open(SERVICE_ID);
+              codeHistory.set(index, "find 作者 userId", `const blogA = await userA.openApp(SERVICE_ID);
 
 const authors = await blogA.find();
 const userIds = authors.map((author) => author.id);

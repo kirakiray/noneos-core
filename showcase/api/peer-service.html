@@ -40,17 +40,18 @@
 # PeerService / Store
 
 > **来源**：不用 import——从实例的属性/方法上获取：
-> `user.store.open(appId)` 返回 **PeerService**（`blog`）；
+> `user.openApp(appId)` 返回 **PeerService**（`blog`）；
 > `blog.store` 是 **ServiceStore**；`blog.store.collection(name)` 是 **StoreCollection**；
-> `blog.store.cache` 是 **StoreCache**（见 StoreCache 页）。
-> 需要类型提示时也可 `import { PeerService, ServiceStore, StoreCollection } from "/nos/peer/index.js"`。
+> `blog.store.cache` 是 **StoreCache**（见 StoreCache 页）。需要类型提示时也可
+> `import { PeerService, ServiceStore, StoreCollection } from "/nos/peer/index.js"`。
+> 兼容别名：`user.store.open(appId)`。
 
 ```js
-const blog = await user.store.open("noneos-blog");
+const blog = await user.openApp("noneos-blog");
 await blog.serve();
 ```
 
-> `user.store.open()` 只打开应用服务，不创建网络连接。多个 appId 会共用同一个 `PeerUser` / `PeerCore` / `PeerSession`；消息按 appId 分流。
+> `user.openApp()` 只打开应用服务，不创建网络连接。多个 appId 会共用同一个 `PeerUser` / `PeerCore` / `PeerSession`；消息按 appId 分流。
 
 ## 写入
 
