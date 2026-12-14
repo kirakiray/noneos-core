@@ -53,11 +53,11 @@ const identity = user.identity;
 ```
 
 ```js
-// 独立创建/加载（低层用法）
+// 独立创建/加载（低层用法）：账号同样显式传入，与 PeerUser 口径一致
 import { PeerIdentity } from "/nos/peer/index.js";
 
-const def = await PeerIdentity.ensure();        // 默认账号 default
-const work = await PeerIdentity.ensure("work"); // 另一个账号
+const def = await PeerIdentity.ensure("default");
+const work = await PeerIdentity.ensure("work");
 await PeerIdentity.fromKeys({ publicKey, privateKey });
 PeerIdentity.fromPublic({ userId, publicKey }); // 仅公开身份（无私钥）
 ```

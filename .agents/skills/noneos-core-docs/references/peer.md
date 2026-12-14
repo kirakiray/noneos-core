@@ -38,7 +38,7 @@ FakeLink / createFakeRelay 只用于测试，位于 tests/peer/helpers/。
 ```js
 import { PeerIdentity } from "/nos/peer/index.js";
 
-const local = await PeerIdentity.ensure();          // 默认账号 default
+const local = await PeerIdentity.ensure("default");  // 账号显式传入（口径与 PeerUser 一致）
 const work = await PeerIdentity.ensure("work");     // 同一域名下的另一个账号
 const same = await PeerIdentity.fromKeys(local.toJSON());
 const publicOnly = PeerIdentity.fromPublic({ userId, publicKey });
@@ -48,7 +48,8 @@ const publicOnly = PeerIdentity.fromPublic({ userId, publicKey });
 const signature = await local.sign("message");
 ```
 
-身份按账号名保存在 `nos/storage` 的 `nos-peer-identity` 空间：有则复用，没有才创建。`PeerIdentity.ensure()` 是底层 API（account 可省略为 `default`），业务入口 `PeerUser.ensure(account)` 的 account 必填。
+身份按账号名保存在 `nos/storage` 的 `nos-peer-identity` 空间：有则复用，没有才创建。
+口径约定：**账号始终显式传入**。底层 `PeerIdentity.ensure(account)` 的参数技术上可省略（默认 `default`，仅为兼容保留），但文档与业务代码一律显式写账号；业务入口 `PeerUser.ensure(account)` 的 account 必填。
 
 ### 三个概念
 

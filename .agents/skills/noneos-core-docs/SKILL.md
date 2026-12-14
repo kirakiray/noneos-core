@@ -53,7 +53,7 @@ await mount(handle);
 
 ```js
 import { PeerIdentity } from "/nos/peer/index.js";
-const identity = await PeerIdentity.ensure();       // 默认账号 default
+const identity = await PeerIdentity.ensure("default"); // 账号显式传入
 const work = await PeerIdentity.ensure("work");    // 同一域名下的另一个账号
 console.log(identity.id); // sha256(publicKey)
 ```
