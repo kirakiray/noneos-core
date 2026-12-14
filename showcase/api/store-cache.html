@@ -23,13 +23,24 @@
         <p>本地缓存与转发</p>
       </section>
       <div class="api-layout">
-        <nav class="api-nav">
+              <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-architecture.html">架构</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html" aria-current="page">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
-        </nav>
+          <a href="/showcase/api/peer-user.html">PeerUser</a>
+          <a href="/showcase/api/peer-architecture.html">架构</a>
+          <a href="/showcase/api/peer-identity.html">PeerIdentity</a>
+          <a href="/showcase/api/peer-card.html">PeerCard</a>
+          <a href="/showcase/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/api/store-cache.html" aria-current="page">StoreCache</a>
+          <a href="/showcase/api/peer-session.html">PeerSession</a>
+          <a href="/showcase/api/peer.html">Peer / Message</a>
+      </nav>
         <article class="api-doc">
           <st-markdown>
 # StoreCache
+
+> **来源**：`blog.store.cache`（`PeerService` 的属性，随 `user.store.open(appId)` 而来）；
+> 类型也可 `import { StoreCache } from "/nos/peer/index.js"`。
 
 缓存与作者本地记录分开，key 包含 `authorId`。
 

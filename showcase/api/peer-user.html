@@ -23,15 +23,28 @@
         <p>本地用户聚合根</p>
       </section>
       <div class="api-layout">
-        <nav class="api-nav">
+              <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html" aria-current="page">PeerUser</a><a href="/showcase/api/peer-architecture.html">架构</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
-        </nav>
+          <a href="/showcase/api/peer-user.html" aria-current="page">PeerUser</a>
+          <a href="/showcase/api/peer-architecture.html">架构</a>
+          <a href="/showcase/api/peer-identity.html">PeerIdentity</a>
+          <a href="/showcase/api/peer-card.html">PeerCard</a>
+          <a href="/showcase/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/api/store-cache.html">StoreCache</a>
+          <a href="/showcase/api/peer-session.html">PeerSession</a>
+          <a href="/showcase/api/peer.html">Peer / Message</a>
+      </nav>
         <article class="api-doc">
           <st-markdown>
 # PeerUser
 
 业务入口。一个 `PeerUser` 拥有身份、Store、缓存和多条 Relay 连接。
+
+> **来源**：`import { PeerUser } from "/nos/peer/index.js"`。
+> 其他 API 都从它的实例上获取：`user.identity`（PeerIdentity）、
+> `user.card`（PeerCard）、`user.store`（Store）、`user.services`（服务发现）、
+> `user.peer(id)`（Peer）。
 
 ```js
 import { PeerUser } from "/nos/peer/index.js";

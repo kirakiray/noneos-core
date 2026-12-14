@@ -23,17 +23,30 @@
         <p>密钥与身份</p>
       </section>
       <div class="api-layout">
-        <nav class="api-nav">
+              <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-architecture.html">架构</a><a href="/showcase/api/peer-identity.html" aria-current="page">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
-        </nav>
+          <a href="/showcase/api/peer-user.html">PeerUser</a>
+          <a href="/showcase/api/peer-architecture.html">架构</a>
+          <a href="/showcase/api/peer-identity.html" aria-current="page">PeerIdentity</a>
+          <a href="/showcase/api/peer-card.html">PeerCard</a>
+          <a href="/showcase/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/api/store-cache.html">StoreCache</a>
+          <a href="/showcase/api/peer-session.html">PeerSession</a>
+          <a href="/showcase/api/peer.html">Peer / Message</a>
+      </nav>
         <article class="api-doc">
           <st-markdown>
 # PeerIdentity
 
 只负责 ECDSA 密钥、账号、userId 和卡片，不持有连接。
 
+> **来源**：`import { PeerIdentity } from "/nos/peer/index.js"`；
+> 或从实例获取：`user.identity`（`PeerUser` 持有的身份，随账号加载）。
+
 ```js
+import { PeerIdentity } from "/nos/peer/index.js";
+
 const identity = await PeerIdentity.ensure();
 const work = await PeerIdentity.ensure("work");
 ```

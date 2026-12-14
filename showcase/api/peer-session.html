@@ -23,18 +23,30 @@
         <p>底层可靠会话</p>
       </section>
       <div class="api-layout">
-        <nav class="api-nav">
+              <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-architecture.html">架构</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html" aria-current="page">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
-        </nav>
+          <a href="/showcase/api/peer-user.html">PeerUser</a>
+          <a href="/showcase/api/peer-architecture.html">架构</a>
+          <a href="/showcase/api/peer-identity.html">PeerIdentity</a>
+          <a href="/showcase/api/peer-card.html">PeerCard</a>
+          <a href="/showcase/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/api/store-cache.html">StoreCache</a>
+          <a href="/showcase/api/peer-session.html" aria-current="page">PeerSession</a>
+          <a href="/showcase/api/peer.html">Peer / Message</a>
+      </nav>
         <article class="api-doc">
           <st-markdown>
 # PeerSession
 
 底层 API：seq、ACK、重传、交付。普通业务使用 `PeerUser` 即可。
 
+> **来源**：低层对象，业务层拿不到——它运行在账号级 `PeerCore` 内部，
+> 业务通过 `Peer` / `PeerUser` 使用。直接操作时
+> `import { PeerSession } from "/nos/peer/protocol/session.js"`。
+
 ```js
-import { PeerSession } from "/nos/peer/session.js";
+import { PeerSession } from "/nos/peer/protocol/session.js";
 
 const session = new PeerSession({ link }).start();
 await session.send(bytes); // 所有消息都可靠：ACK 后 resolve

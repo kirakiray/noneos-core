@@ -23,13 +23,25 @@
         <p>公开资料卡片</p>
       </section>
       <div class="api-layout">
-        <nav class="api-nav">
+              <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-architecture.html">架构</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html" aria-current="page">PeerCard</a><a href="/showcase/api/peer-service.html">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
-        </nav>
+          <a href="/showcase/api/peer-user.html">PeerUser</a>
+          <a href="/showcase/api/peer-architecture.html">架构</a>
+          <a href="/showcase/api/peer-identity.html">PeerIdentity</a>
+          <a href="/showcase/api/peer-card.html" aria-current="page">PeerCard</a>
+          <a href="/showcase/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/api/store-cache.html">StoreCache</a>
+          <a href="/showcase/api/peer-session.html">PeerSession</a>
+          <a href="/showcase/api/peer.html">Peer / Message</a>
+      </nav>
         <article class="api-doc">
           <st-markdown>
 # PeerCard
+
+> **来源**：`import { PeerCard } from "/nos/peer/index.js"`；
+> 从实例获取：`identity.card` / `user.card`（本地身份的卡片）、
+> `peer.card`（远端用户的卡片，会话建立后自动交换）。
 
 ```js
 {

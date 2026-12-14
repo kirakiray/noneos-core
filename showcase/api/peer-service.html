@@ -23,13 +23,27 @@
         <p>签名记录与查询</p>
       </section>
       <div class="api-layout">
-        <nav class="api-nav">
+              <nav class="api-nav">
           <strong>Peer API</strong>
-          <a href="/showcase/api/peer-user.html">PeerUser</a><a href="/showcase/api/peer-architecture.html">架构</a><a href="/showcase/api/peer-identity.html">PeerIdentity</a><a href="/showcase/api/peer-card.html">PeerCard</a><a href="/showcase/api/peer-credential.html">PeerCredential</a><a href="/showcase/api/peer-service.html" aria-current="page">PeerService / Store</a><a href="/showcase/api/store-cache.html">StoreCache</a><a href="/showcase/api/peer-session.html">PeerSession</a><a href="/showcase/api/peer.html">Peer / Message</a>
-        </nav>
+          <a href="/showcase/api/peer-user.html">PeerUser</a>
+          <a href="/showcase/api/peer-architecture.html">架构</a>
+          <a href="/showcase/api/peer-identity.html">PeerIdentity</a>
+          <a href="/showcase/api/peer-card.html">PeerCard</a>
+          <a href="/showcase/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/api/peer-service.html" aria-current="page">PeerService / Store</a>
+          <a href="/showcase/api/store-cache.html">StoreCache</a>
+          <a href="/showcase/api/peer-session.html">PeerSession</a>
+          <a href="/showcase/api/peer.html">Peer / Message</a>
+      </nav>
         <article class="api-doc">
           <st-markdown>
 # PeerService / Store
+
+> **来源**：不用 import——从实例的属性/方法上获取：
+> `user.store.open(appId)` 返回 **PeerService**（`blog`）；
+> `blog.store` 是 **ServiceStore**；`blog.store.collection(name)` 是 **StoreCollection**；
+> `blog.store.cache` 是 **StoreCache**（见 StoreCache 页）。
+> 需要类型提示时也可 `import { PeerService, ServiceStore, StoreCollection } from "/nos/peer/index.js"`。
 
 ```js
 const blog = await user.store.open("noneos-blog");
