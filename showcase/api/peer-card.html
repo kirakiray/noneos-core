@@ -39,27 +39,60 @@
           <st-markdown>
 # PeerCard
 
-> **来源**：`import { PeerCard } from "/nos/peer/index.js"`；
-> 从实例获取：`identity.card` / `user.card`（本地身份的卡片）、
-> `peer.card`（远端用户的卡片，会话建立后自动交换）。
+> **来源**：不用 import——`user.card` 直接拿到自己的卡片（`PeerUser` 的属性）；
+> `peer.card` 拿远端用户的；需要独立构造/校验时才 `import { PeerCard } from "/nos/peer/index.js"`。
+
+## 读取自己的卡片
 
 ```js
-{
-  userId, publicKey,
-  name, bio, avatar,
-  updatedAt, signature
-}
+const user = await PeerUser.ensure("my-app");
+
+user.card;          // PeerCard：自己的公开卡片
+user.card.name;
+user.card.toJSON(); // 序列化：{ userId, publicKey, name, bio, avatar, updatedAt, signature }
 ```
 
-## 读取与更新
+## 更新自己的卡片
 
 ```js
-const card = identity.card;
-card.name;
-card.toJSON();
+await user.updateCard({ name: "林墨", bio: "……" });
 
-await identity.updateCard({ name: "林墨" });
+user.card.name; // "林墨"
 ```
+
+`updateCard` 一条龙完成：更新字段 → 重新签名 → 持久化到本机 → 同步到
+所有已连接的 Relay 会话（对端会自动收到新卡片）。未连接时只写本机，
+连接建立后会带上新卡片。
+
+## 身份层访问（同一张卡片）
+
+```js
+const identity = user.identity;
+
+identity.card; // 与 user.card 是同一份数据
+await identity.updateCard({ name: "…" }); // 注意：只更新本地，不同步到会话
+```
+
+## 远端用户的卡片
+
+```js
+const bob = user.peer(remoteUserId);
+
+bob.card; // 会话建立后自动交换，无需手动拉取
+```
+
+## 验证
+
+```js
+import { PeerCard } from "/nos/peer/index.js";
+
+await PeerCard.verify(user.card.toJSON());
+```
+
+必须同时满足：
+
+- 签名有效
+- `userId === SHA-256(publicKey)`
 
 ## Profile Store
 

@@ -41,21 +41,32 @@
 
 只负责 ECDSA 密钥、账号、userId 和卡片，不持有连接。
 
-> **来源**：`import { PeerIdentity } from "/nos/peer/index.js"`；
-> 或从实例获取：`user.identity`（`PeerUser` 持有的身份，随账号加载）。
+> **来源**：业务最常用的是从用户实例获取——`user.identity`，不用 import。
+> 需要独立创建/加载时才 `import { PeerIdentity } from "/nos/peer/index.js"`。
+
+## 获取身份
 
 ```js
-import { PeerIdentity } from "/nos/peer/index.js";
-
-const identity = await PeerIdentity.ensure();
-const work = await PeerIdentity.ensure("work");
+// 业务入口：从 PeerUser 实例获取（随账号加载，与连接共享同一份）
+const user = await PeerUser.ensure("my-app");
+const identity = user.identity;
 ```
 
-## 创建
+```js
+// 独立创建/加载（低层用法）
+import { PeerIdentity } from "/nos/peer/index.js";
+
+const def = await PeerIdentity.ensure();        // 默认账号 default
+const work = await PeerIdentity.ensure("work"); // 另一个账号
+await PeerIdentity.fromKeys({ publicKey, privateKey });
+PeerIdentity.fromPublic({ userId, publicKey }); // 仅公开身份（无私钥）
+```
+
+## 卡片与签名
 
 ```js
-await PeerIdentity.fromKeys({ publicKey, privateKey });
-PeerIdentity.fromPublic({ userId, publicKey });
+await identity.updateCard({ name: "林墨" });
+const signature = await identity.sign("hello");
 ```
 
 ## 属性
