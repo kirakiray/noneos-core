@@ -62,11 +62,23 @@ await PeerIdentity.fromKeys({ publicKey, privateKey });
 PeerIdentity.fromPublic({ userId, publicKey }); // 仅公开身份（无私钥）
 ```
 
-## 签名
+## 签名与验证
 
 ```js
+import { verifySignature } from "/nos/peer/index.js";
+
 const signature = await identity.sign("hello");
+
+await verifySignature(identity.publicKey, "hello", signature);  // true
+await verifySignature(identity.publicKey, "hell0", signature); // false
+
+// 对方给的公钥 + 原始消息 + 签名，也可以直接验证
+await verifySignature(remotePublicKey, "hello", signature);
 ```
+
+`verifySignature` 只验证签名是否匹配公钥和原始消息；它不检查公钥属于谁。
+需要校验“这个公钥是否对应 userId”时，用 `PeerCard.verify(card)` 或
+`PeerCard.userId(publicKey)`。
 
 ## 属性
 

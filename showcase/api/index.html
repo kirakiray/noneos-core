@@ -123,7 +123,7 @@
         },
         PeerIdentity: {
           desc: "ECDSA P-256 密钥、账号、userId 与签名。",
-          meta: "PeerIdentity.ensure(account) · fromKeys() · fromPublic() · sign()",
+          meta: "PeerIdentity.ensure(account) · fromKeys() · fromPublic() · sign() · verifySignature()",
           detail: "只负责身份和签名，不持有 card、资料或网络连接。userId 是公钥的 SHA-256；私钥只保存在本机 nos/storage。",
         },
         PeerCard: {
