@@ -122,14 +122,14 @@
           detail: "拥有 identity、Store、缓存、服务发现和多条 Relay 连接。普通应用只需要面对 PeerUser，连接、加密与选路由账号级 PeerCore 负责。",
         },
         PeerIdentity: {
-          desc: "ECDSA P-256 密钥、账号、userId、签名和公开卡片。",
-          meta: "PeerIdentity.ensure(account) · fromKeys() · fromPublic() · updateCard() · sign()",
-          detail: "只负责身份和签名，不持有网络连接。userId 是公钥的 SHA-256；私钥只保存在本机 nos/storage。",
+          desc: "ECDSA P-256 密钥、账号、userId 与签名。",
+          meta: "PeerIdentity.ensure(account) · fromKeys() · fromPublic() · sign()",
+          detail: "只负责身份和签名，不持有 card、资料或网络连接。userId 是公钥的 SHA-256；私钥只保存在本机 nos/storage。",
         },
         PeerCard: {
           desc: "可公开、可验证的用户资料卡片。",
-          meta: "card.toJSON() · PeerCard.verify(card) · identity.updateCard()",
-          detail: "包含 userId、publicKey、name、bio、avatar、updatedAt 和 signature。验证会同时检查签名和 userId === SHA-256(publicKey)。",
+          meta: "card.toJSON() · PeerCard.verify(card) · user.updateCard()",
+          detail: "包含 userId、publicKey、name、bio、avatar、updatedAt 和 signature；由 PeerProfile/PeerUser 持有并持久化。验证会同时检查签名和 userId === SHA-256(publicKey)。",
         },
         PeerCredential: {
           desc: "可独立验证的凭证对象：权限、勋章、关注、设备配对。",

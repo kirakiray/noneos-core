@@ -1,10 +1,10 @@
 /**
- * Peer 身份：密钥、userId、账号持久化与公开卡片（合并文件）
+ * Peer 身份：密钥、userId、账号持久化与签名
  *
  * - ECDSA P-256（WebCrypto），userId = SHA-256(publicKey base64) 的 hex
  * - 身份与私钥保存在 nos/storage 的独立空间（nos-peer-identity）；
  *   同一域名下按账号名保存多个身份：ensureIdentity("work") 等
- * - PeerIdentity 是上层领域对象：封装签名、卡片与账号语义，不持有连接
+ * - PeerIdentity 只封装签名、密钥与账号语义，不持有卡片/资料/连接
  *
  * 已知取舍：私钥以可导出 JWK 字符串保存，页面内存中可见。这与整个
  * nos 的 origin 信任模型一致；升级为 non-extractable CryptoKey（可结构化
@@ -14,7 +14,6 @@ import { generateKeyPair, createSigner, createVerifier } from "../../crypto/cryp
 import { getHash } from "../../util/hash/get-hash.js";
 import { getStorage } from "../../storage/main.js";
 import { normalizeAccount } from "../accounts.js";
-import { PeerCard } from "./card.js";
 
 const toBase64 = (buffer) =>
   btoa(String.fromCharCode(...new Uint8Array(buffer)));
@@ -67,27 +66,15 @@ const store = () => getStorage(STORAGE_ID);
 
 const keyFor = (account) => `${ACCOUNT_PREFIX}${account}`;
 
-const serializeIdentity = (identity) => ({
-  ...identityToJSON(identity),
-  card: identity.card?.toJSON?.() ?? identity.card,
-});
-
-const ensureSignedCard = async (identity) => {
-  const card = PeerCard.from(identity.card);
-  card.bindIdentity(identity);
-  if (!(await PeerCard.verify(card))) await card.sign(identity);
-  identity.card = card;
-  return card;
-};
+const serializeIdentity = (identity) => identityToJSON(identity);
 
 export const loadIdentity = async (account = "default") => {
   const name = normalizeAccount(account);
   const saved = await store().getItem(keyFor(name));
   if (!saved?.publicKey || !saved?.privateKey) return null;
-  const identity = await identityFromKeys(saved);
-  identity.card = PeerCard.from(saved.card);
-  await ensureSignedCard(identity);
-  return identity;
+  // 旧版 identity 记录里可能还带 card；卡片迁移由 PeerProfile 负责，
+  // Identity 层只读取密钥与账号信息。
+  return identityFromKeys(saved);
 };
 
 export const ensureIdentity = async (account = "default") => {
@@ -96,15 +83,12 @@ export const ensureIdentity = async (account = "default") => {
   if (existing) return existing;
 
   const identity = await createIdentity();
-  identity.card = PeerCard.createDefault(name, identity.userId);
-  await ensureSignedCard(identity);
   await store().setItem(keyFor(name), serializeIdentity(identity));
   return identity;
 };
 
 export const saveIdentity = async (identity, account = "default") => {
   const name = normalizeAccount(account);
-  if (typeof identity.sign === "function") await ensureSignedCard(identity);
   await store().setItem(keyFor(name), serializeIdentity(identity));
 };
 
@@ -131,24 +115,19 @@ export class PeerIdentity {
   constructor(identity, account = "default") {
     assertIdentity(identity);
     this.#account = normalizeAccount(account);
-    identity.card = PeerCard.from(
-      identity.card || PeerCard.createDefault(this.#account, identity.userId),
-    ).bindIdentity(identity);
     this.#identity = identity;
   }
 
   static async fromKeys({ publicKey, privateKey } = {}, account = "default") {
-    const identity = new PeerIdentity(
+    return new PeerIdentity(
       await identityFromKeys({ publicKey, privateKey }),
       account,
     );
-    await identity.card.sign(identity);
-    return identity;
   }
 
   /** 仅有公开身份（例如只读展示、或私钥由 Worker 独占管理的场景）。 */
-  static fromPublic({ userId, publicKey, card } = {}, account = "default") {
-    return new PeerIdentity({ userId, publicKey, card }, account);
+  static fromPublic({ userId, publicKey } = {}, account = "default") {
+    return new PeerIdentity({ userId, publicKey }, account);
   }
 
   /**
@@ -184,16 +163,6 @@ export class PeerIdentity {
     return typeof this.#identity.sign === "function";
   }
 
-  get card() {
-    return this.#identity.card;
-  }
-
-  /** @internal 由 Client / Core 同步卡片时使用 */
-  _setCard(card) {
-    this.#identity.card = PeerCard.from(card).bindIdentity(this.#identity);
-    return this.#identity.card;
-  }
-
   async sign(message) {
     if (!this.hasPrivateKey) {
       throw new Error("PeerIdentity has no private key");
@@ -201,30 +170,16 @@ export class PeerIdentity {
     return this.#identity.sign(message);
   }
 
-  /**
-   * 更新公开卡片。有私钥时写回 nos/storage；
-   * Worker 管理的公开身份由 Core 负责持久化。
-   */
-  async updateCard(patch = {}) {
-    this.#identity.card.update(patch);
-    if (this.hasPrivateKey) {
-      await saveIdentity(this.#identity, this.#account);
-    }
-    return this.#identity.card;
-  }
-
   toJSON() {
-    const base = this.hasPrivateKey
+    return this.hasPrivateKey
       ? identityToJSON(this.#identity)
       : this.toPublicJSON();
-    return { ...base, card: this.card.toJSON() };
   }
 
   toPublicJSON() {
     return {
       userId: this.userId,
       publicKey: this.publicKey,
-      card: this.card.toJSON(),
     };
   }
 }

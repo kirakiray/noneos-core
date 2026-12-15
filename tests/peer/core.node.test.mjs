@@ -69,7 +69,7 @@ const makeCore = async ({
       userId: identity.userId,
       publicKey: identity.publicKey,
       privateKey: identity.privateKey,
-      card: identity.card?.toJSON?.() ?? null,
+      card: null,
     },
   });
   return { core, port, identity, snapshot };

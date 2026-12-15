@@ -31,8 +31,9 @@ nos/peer/
 | `client.js` | `PeerClient`：页面侧 RPC + 事件 + 降级 + bfcache 自愈 |
 | `core.js` | `PeerCore`：Worker 内编排（会话 / 候选链路 / 端口协议 / pin / 应答） |
 | `relay-pool.js` | `RelayPool`：连接生命周期（建连/认证/退避/探测评分） |
-| `identity/identity.js` | 密钥 / userId / 持久化 / `PeerIdentity` |
-| `identity/card.js` | `PeerCard`：自签名公开资料卡片 |
+| `identity/identity.js` | 密钥 / userId / 签名 / 持久化 / `PeerIdentity`（不含 card） |
+| `identity/card.js` | `PeerCard`：自签名公开资料卡片（依赖 identity 签名，反向不依赖） |
+| `profile.js` | `PeerProfile`：本机 card 持久化、更新/签名与旧身份数据迁移 |
 | `identity/credential.js` | `PeerCredential`：可独立验证的自定义凭证 |
 | `protocol/session.js` | `PeerSession`：seq/ACK/重传/交付/心跳 + `resync()` |
 | `protocol/secure-link.js` | `SecureLink`：握手 + 整帧 AEAD，多链路与密钥轮换 |
@@ -79,7 +80,7 @@ const receipt = await bob.sendText("hello"); // ACK 后 resolve
 const rtt = await bob.ping();
 ```
 
-- `user.identity` 是密钥/卡片，`user.id` 是 userId
+- `user.identity` 是纯签名身份（密钥、userId、sign），`user.card` / `user.profile` 是本机公开资料；`user.id` 是 userId
 - `user.connect()` 可以连接多条 Relay；Worker 名恒为 `noneos-peer-${account}`，
   重连只在 Core 内重建 transport，不会新建 Worker
 - 同一远端只有一个会话：多条 Relay / RTC 是会话的候选链路，failover =

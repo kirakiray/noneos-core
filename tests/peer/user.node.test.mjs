@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { PeerUser, PeerIdentity, PeerMessage, createIdentity } from "../../nos/peer/index.js";
+import { PeerUser, PeerIdentity, PeerProfile, PeerMessage, createIdentity } from "../../nos/peer/index.js";
 import { Emitter } from "../../nos/peer/emitter.js";
 import { MemoryStorage } from "./helpers/memory-storage.js";
 
@@ -185,6 +185,22 @@ test("PeerMessage decodes text and JSON payloads", async () => {
   assert.equal(message.json().type, "hi");
   assert.equal(message.text, JSON.stringify({ type: "hi" }));
   assert.ok(message.byteLength > 0);
+});
+
+test("PeerUser owns the card while PeerIdentity stays signing-only", async () => {
+  const identity = new PeerIdentity(await createIdentity(), "work");
+  const profile = PeerProfile.fromIdentity(identity, { storage: makeStorage() });
+  const client = new FakeClient();
+  client.connected = true;
+  const user = new PeerUser(identity, { client, profile });
+
+  assert.equal(user.card, profile.card);
+  assert.equal(user.identity.card, undefined);
+  await user.updateCard({ name: "林墨", bio: "profile owner" });
+  assert.equal(user.card.name, "林墨");
+  assert.equal(client.card.name, "林墨");
+  assert.equal(user.identity.card, undefined);
+  user.close();
 });
 
 test("PeerUser.ensure requires an explicit account name", async () => {

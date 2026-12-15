@@ -133,7 +133,7 @@ export class PeerClient {
    * 连接一条 Relay（可多次调用连接多条）。
    * identity 必须带私钥：页面加载身份后交给 Core 使用。
    */
-  async connect({ url, identity, account, rtc } = {}) {
+  async connect({ url, identity, account, rtc, card = null } = {}) {
     if (identity && (!identity.publicKey || !identity.privateKey)) {
       throw new TypeError("identity must include publicKey and privateKey");
     }
@@ -144,12 +144,12 @@ export class PeerClient {
       url,
       account: this.#account,
       rtc,
+      card: card?.toJSON?.() ?? card ?? this.#card?.toJSON?.() ?? this.#card ?? null,
       identity: identity
         ? {
             userId: identity.userId,
             publicKey: identity.publicKey,
             privateKey: identity.privateKey,
-            card: identity.card?.toJSON?.() ?? identity.card ?? null,
           }
         : undefined,
     });
@@ -353,7 +353,12 @@ export class PeerClient {
 
     try {
       for (const url of relays) {
-        await this.connect({ url, identity, account: this.#account });
+        await this.connect({
+          url,
+          identity,
+          account: this.#account,
+          card: this.#card,
+        });
       }
     } catch (err) {
       console.warn("[PeerClient] resurrect failed:", err);

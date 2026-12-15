@@ -64,14 +64,19 @@ user.card.name; // "林墨"
 所有已连接的 Relay 会话（对端会自动收到新卡片）。未连接时只写本机，
 连接建立后会带上新卡片。
 
-## 身份层访问（同一张卡片）
+## 与 identity 的关系
+
+卡片是独立业务资料，不属于身份层；身份只负责签名：
 
 ```js
-const identity = user.identity;
+const identity = user.identity; // 只有密钥 / userId / sign，没有 card
+const profile = user.profile;   // PeerProfile：持有 card 与持久化
 
-identity.card; // 与 user.card 是同一份数据
-await identity.updateCard({ name: "…" }); // 注意：只更新本地，不同步到会话
+await user.updateCard({ name: "…" }); // 推荐：更新 + 签名 + 持久化 + 会话同步
+await PeerCard.verify(user.card.toJSON());
 ```
+
+`PeerCard.sign(identity)` 可以让卡片调用身份签名，但 `PeerIdentity` 不反向持有 card。
 
 ## 远端用户的卡片
 

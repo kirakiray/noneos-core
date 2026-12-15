@@ -57,28 +57,31 @@ const signature = await local.sign("message");
 |---|---|---|
 | `account` | 本机账号槽，用来定位保存的私钥；`default` / `work` | 否 |
 | `userId` | 由公钥哈希得到的稳定公开身份 | 是 |
-| `card` | 随身份保存的公开资料：userId、publicKey、名字、简介、头像、签名 | 是（会话建立后交换） |
+| `card` | 独立 PeerProfile 保存的公开资料：userId、publicKey、名字、简介、头像、签名 | 是（会话建立后交换） |
 
 `account` 不是用户名，也不能用 `card.name` 代替：卡片名字会变、可能重复，而且收到远端卡片时还没法用它定位本机私钥。
 
-## 身份卡片
+## PeerProfile（卡片）
+
+`PeerIdentity` 不持有 card；卡片由 `PeerProfile` 管理，`PeerUser` 持有 profile：
 
 ```js
-await identity.updateCard({
+await user.updateCard({
   name: "林墨",
   bio: "正在用 NoneOS Core 做一个去中心化应用。",
 });
-console.log(identity.card.toJSON());
+console.log(user.card.toJSON());
 ```
 
-- 默认账号首次创建时卡片名形如 `探索者 88DB`（userId 前 4 位）
-- `identity.card`：`PeerCard`，序列化后包含 `userId` / `publicKey` / `name` / `bio` / `avatar` / `updatedAt` / `signature`；`userId` 必须等于 `SHA-256(publicKey)`
-- `identity.card.toJSON()`：自包含卡片对象，可直接 `PeerCard.verify(card)`；`await PeerCard.userId(card)` 用于重新推导 userId
+- `user.card`：当前 PeerCard，序列化后包含 `userId` / `publicKey` / `name` / `bio` / `avatar` / `updatedAt` / `signature`；`userId` 必须等于 `SHA-256(publicKey)`
+- `user.card.toJSON()`：自包含卡片对象，可直接 `PeerCard.verify(card)`；`await PeerCard.userId(card)` 用于重新推导 userId
+- `user.updateCard(patch)`：更新、用 identity 签名、持久化，并在连接时同步会话
+- `PeerCard.sign(identity)` / `PeerCard.verify(card)`：卡片可以依赖身份签名，身份不反向依赖卡片
+- `user.identity.card` **不存在**；`user.identity` 只有密钥、userId、账号和签名
 - `PEER_PROFILE_APP_ID` / `PEER_PROFILE_COLLECTION`：标准 Profile Store
 - `user.disconnect(relay)` / `user.reconnect(relay)`：单条 Relay 生命周期；意外断线由 Core 指数退避自动重连（500ms 起步，30s 封顶）并重注册已 serve 的服务
 - `peer.ping()`：端到端 RTT；`peer.rtt` / `peer.transport` 暴露当前链路指标
 - `PeerCredential.issue({ issuer, subjectId, data })`：签发自带 `issuerPublicKey` / `signature` 的凭证对象；`PeerCredential.verify(credential)` 只验证公钥归属、签名和篡改，业务字段由应用解释
-- `identity.updateCard(patch)`：更新、签名并持久化
 - 卡片是公开资料，不包含私钥；会话建立后自动交换；Core 会拒绝 `userId` 与连接身份不一致或签名无效的卡片
 
 ## PeerUser（推荐入口）

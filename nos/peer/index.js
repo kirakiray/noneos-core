@@ -24,6 +24,7 @@ export {
   clearIdentity,
 } from "./identity/identity.js";
 export { PeerCard, PEER_PROFILE_APP_ID, PEER_PROFILE_COLLECTION } from "./identity/card.js";
+export { PeerProfile, PROFILE_STORAGE_ID } from "./profile.js";
 export { PeerCredential } from "./identity/credential.js";
 export { authenticateTransport, AUTH_DOMAIN, authMessage } from "./auth.js";
 export { lookupPublicKey } from "./public-keys.js";

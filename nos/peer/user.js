@@ -1,7 +1,8 @@
 /**
  * PeerUser：本地用户聚合根（业务推荐入口）
  *
- * 把 PeerIdentity（密钥/账号/卡片）与运行时的数据、缓存、服务聚合在一起。
+ * 把 PeerIdentity（密钥/账号/签名）与 PeerProfile（公开卡片）、
+ * 运行时的数据、缓存、服务聚合在一起。
  * 连接管理、选路、failover、重连、Store 应答都在账号级 PeerCore（Worker）里，
  * 本类只做面向业务的封装与事件分发。
  *
@@ -13,6 +14,7 @@
 import { Emitter } from "./emitter.js";
 import { normalizeAccount } from "./accounts.js";
 import { PeerIdentity } from "./identity/identity.js";
+import { PeerProfile } from "./profile.js";
 import { PeerClient } from "./client.js";
 import { Peer, PeerMessage, MessageReceipt } from "./peer.js";
 import { PeerService } from "./store/store-wire.js";
@@ -21,6 +23,7 @@ const EVENTS = new Set(["message", "card", "state", "peer", "close"]);
 
 export class PeerUser {
   #identity;
+  #profile;
   #client;
   #peers = new Map();
   #services = new Map();
@@ -28,11 +31,25 @@ export class PeerUser {
   #unsubscribers = [];
   #servicesFacade;
 
-  constructor(identity, { client, rtcConfig, forceLocal, name } = {}) {
+  constructor(identity, {
+    client,
+    rtcConfig,
+    forceLocal,
+    name,
+    profile = null,
+    card = null,
+  } = {}) {
     if (!(identity instanceof PeerIdentity)) {
       throw new TypeError("PeerUser requires a PeerIdentity");
     }
     this.#identity = identity;
+    this.#profile = profile ?? PeerProfile.fromIdentity(identity, {
+      card,
+      account: identity.account,
+    });
+    if (this.#profile.identity.userId !== identity.userId) {
+      throw new TypeError("PeerUser profile identity does not match");
+    }
     this.#client = client ?? new PeerClient({
       account: identity.account,
       rtcConfig,
@@ -88,15 +105,21 @@ export class PeerUser {
    */
   /**
    * @param {string} account 账号名（必填）
-   * @param {{ client?: PeerClient, rtcConfig?: object, forceLocal?: boolean, name?: string }} [options]
+   * @param {{ client?: PeerClient, rtcConfig?: object, forceLocal?: boolean, name?: string, storage?: object }} [options]
    *   rtcConfig：替换/追加 STUN、配置 TURN（默认 Google + Cloudflare STUN）
    *   forceLocal：无 SharedWorker 环境的强制页面内模式（测试用）
+   *   storage：注入 PeerProfile 的存储后端（测试用）
    */
   static async ensure(account, options = {}) {
     if (typeof account !== "string" || !account.trim()) {
       throw new TypeError("PeerUser.ensure requires an account name");
     }
-    return new PeerUser(await PeerIdentity.ensure(account), options);
+    const identity = await PeerIdentity.ensure(account);
+    const profile = options.profile ?? await PeerProfile.load(identity, {
+      account,
+      storage: options.storage,
+    });
+    return new PeerUser(identity, { ...options, profile });
   }
 
   static fromIdentity(identity, options = {}) {
@@ -119,8 +142,12 @@ export class PeerUser {
     return this.#identity.account;
   }
 
+  get profile() {
+    return this.#profile;
+  }
+
   get card() {
-    return this.#identity.card;
+    return this.#profile.card;
   }
 
   /** 连接状态聚合：idle / connecting / open / reconnecting / closed。 */
@@ -152,6 +179,7 @@ export class PeerUser {
       await this.#client.connect({
         url: relay,
         identity: this.#identity,
+        card: this.#profile.card.toJSON(),
         account: this.account,
         rtc: config.rtc,
       });
@@ -265,12 +293,12 @@ export class PeerUser {
   }
 
   async updateCard(patch = {}) {
-    await this.#identity.updateCard(patch);
-    // 未连接时不发 RPC：连接时会把页面身份（含卡片）整体交给 Core。
+    const card = await this.#profile.update(patch);
+    // 未连接时不发 RPC：连接时会把当前卡片整体交给 Core。
     if (this.#client.connected) {
-      await this.#client.setCard(this.#identity.card.toJSON());
+      await this.#client.setCard(card.toJSON());
     }
-    return this.#identity.card;
+    return card;
   }
 
   /** Relay 延迟/失败率统计（异步；统计在 Worker 内维护）。 */

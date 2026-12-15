@@ -39,7 +39,7 @@
           <st-markdown>
 # PeerIdentity
 
-只负责 ECDSA 密钥、账号、userId 和卡片，不持有连接。
+只负责 ECDSA 密钥、账号、userId 和签名，不持有卡片与连接。卡片由 `PeerProfile` / `user.card` 管理。
 
 > **来源**：业务最常用的是从用户实例获取——`user.identity`，不用 import。
 > 需要独立创建/加载时才 `import { PeerIdentity } from "/nos/peer/index.js"`。
@@ -62,10 +62,9 @@ await PeerIdentity.fromKeys({ publicKey, privateKey });
 PeerIdentity.fromPublic({ userId, publicKey }); // 仅公开身份（无私钥）
 ```
 
-## 卡片与签名
+## 签名
 
 ```js
-await identity.updateCard({ name: "林墨" });
 const signature = await identity.sign("hello");
 ```
 
@@ -76,16 +75,11 @@ identity.id;
 identity.userId;
 identity.publicKey;
 identity.account;
-identity.card;
 identity.hasPrivateKey;
 ```
 
-## 卡片与签名
-
-```js
-await identity.updateCard({ name: "林墨" });
-const signature = await identity.sign("hello");
-```
+`identity.card` 和 `identity.updateCard()` 已移除：身份层不再持有业务资料，
+请使用 `user.card` / `user.updateCard()`（见 PeerCard 与 PeerUser）。
 
           </st-markdown>
         </article>

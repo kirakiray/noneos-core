@@ -47,10 +47,11 @@ Peer ─────┤→ PeerClient ──RPC──→ PeerCore               
 6. **auth 签名域分离**：客户端签名 `noneos-peer-auth-v1|{challenge}`
    （`auth.js` 的 `AUTH_DOMAIN`）；服务端 `server/relay/src/auth.rs` 的
    `verify_auth` 必须对同样拼接串验签。**改动必须两端同步。**
-7. **Store 应答唯一**：查询由 Worker 内 `StoreResponder` 应答，页面侧
+7. **身份与资料分离**：`PeerIdentity` 只负责密钥、userId、签名；`PeerProfile` 负责 card 的更新/签名/持久化；`PeerUser` 持有 profile，`user.card`/`user.updateCard` 是业务入口。旧版把 card 存在 identity 记录里，`PeerProfile.load` 只读迁移一次。
+8. **Store 应答唯一**：查询由 Worker 内 `StoreResponder` 应答，页面侧
    `ServiceStore` 只发请求。`forget`/防回滚/游标全序见
    `store-local.js` 头注释。
-8. **RTC pending 有超时**：`rtc-open` 超过 `requestTimeout`（默认 10s）
+9. **RTC pending 有超时**：`rtc-open` 超过 `requestTimeout`（默认 10s）
    必须清 pending；`requested` 保留，后续 `send`/`requestRtc` 或 leader
    切换后的 `reRequestAll()` 仍可重试，不能让 pending 永久卡死。
 
@@ -69,7 +70,8 @@ Peer ─────┤→ PeerClient ──RPC──→ PeerCore               
 
 | 空间 | 内容 |
 |---|---|
-| `nos-peer-identity` | 身份与私钥（JWK）+ 卡片，按账号名 |
+| `nos-peer-identity` | 身份与私钥（JWK），按账号名；不含 card |
+| `nos-peer-profile` | 本机 PeerProfile 卡片（name/bio/avatar/signature），按账号名 |
 | `nos-peer-pins` | 远端公钥 TOFU pin |
 | `nos-peer-store` | Store 记录 / 顺序索引（`order:` `del:` `corder:` `cdel:`）/ 读者缓存 / share 配置 |
 
@@ -82,8 +84,9 @@ authorId）。实现细节与陷阱见 `store-local.js` 头注释与 README。
 nos/peer/
 ├─ index.js / worker.js                       导出面 / SharedWorker 入口
 ├─ user.js / peer.js / client.js              业务门面与页面侧 RPC
+├─ profile.js                                本机公开资料（PeerProfile），独立于 identity
 ├─ core.js / relay-pool.js                    Worker 内编排与连接生命周期
-├─ identity/                                  identity / card / credential
+├─ identity/                                  identity（纯签名）/ card / credential
 ├─ protocol/                                  session / secure-link / mux /
 │                                             transport / framing /
 │                                             reorder-buffer / outbox / bytes
@@ -104,7 +107,8 @@ nos/peer/
 | `rtc/rtc.js` | leader 标签页的 `RtcLeader`（托管真 PC） |
 | `worker.js` | SharedWorker 入口（粘合层） |
 | `protocol/` | 协议层：session / secure-link / mux / transport / framing / reorder-buffer / outbox / bytes |
-| `identity/` | 密钥 / userId / 持久化 / 卡片 / 凭证 |
+| `identity/` | 密钥 / userId / 持久化 / 卡片对象 / 凭证；`PeerIdentity` 不持有 card |
+| `profile.js` | `PeerProfile`：card 更新/签名/持久化、旧 identity 数据迁移 |
 | `store/` | Store 本地数据层（store-local）与线协议（store-wire） |
 | `auth.js` / `public-keys.js` / `services.js` | 认证 / 公钥 / 服务发现控制帧 |
 | `emitter.js` / `accounts.js` | 基础设施 |

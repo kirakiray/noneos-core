@@ -22,7 +22,8 @@ import { registerServices, lookupService } from "./services.js";
 import { RelayPool } from "./relay-pool.js";
 import { RtcCoordinator } from "./rtc/rtc-coordinator.js";
 import { PeerCard } from "./identity/card.js";
-import { ensureIdentity, identityFromKeys, saveIdentity } from "./identity/identity.js";
+import { PeerProfile } from "./profile.js";
+import { ensureIdentity, identityFromKeys } from "./identity/identity.js";
 import { normalizeAccount } from "./accounts.js";
 import { getStorage } from "../storage/main.js";
 import { StoreResponder } from "./store/store-wire.js";
@@ -38,6 +39,7 @@ const MAX_HELLO_HISTORY = 8;
 export class PeerCore {
   #account;
   #identity = null;
+  #profile = null;
   #identityPromise = null;
   #ports = new Set();
   #leaderPort = null;
@@ -125,7 +127,7 @@ export class PeerCore {
   }
 
   get card() {
-    return this.#identity?.card?.toJSON?.() ?? null;
+    return this.#profile?.card?.toJSON?.() ?? null;
   }
 
   /* ------------------------------- 端口管理 ------------------------------- */
@@ -270,20 +272,20 @@ export class PeerCore {
   }
 
   /** 首次连接：绑定账号身份，建立第一条 Relay，注册端口。 */
-  async #connect(port, { url, account, identity, rtc } = {}) {
+  async #connect(port, { url, account, identity, rtc, card } = {}) {
     const requestedAccount = normalizeAccount(account ?? this.#account);
     if (requestedAccount !== this.#account) {
       throw new Error(`this core is bound to account "${this.#account}"`);
     }
     // rtc 开关是账号级设置，以首次 connect 的取值为准（默认开启自动升级）。
     if (rtc === false) this.#rtcAuto = false;
-    await this.#ensureIdentity(identity);
+    await this.#ensureIdentity(identity, card);
     if (url) await this.ensureRelay(url);
     this.addPort(port);
     return this.snapshot();
   }
 
-  async #ensureIdentity(identity) {
+  async #ensureIdentity(identity, card = null) {
     if (this.#identity) return this.#identity;
     if (this.#identityPromise) return this.#identityPromise;
 
@@ -298,11 +300,13 @@ export class PeerCore {
       if (identity?.userId && identity.userId !== object.userId) {
         throw new Error("identity userId does not match its keys");
       }
-      object.card = PeerCard.from(identity?.card ?? object.card).bindIdentity(object);
-      if (!(await PeerCard.verify(object.card))) {
-        await object.card.sign(object);
-      }
       this.#identity = object;
+      this.#profile = PeerProfile.fromIdentity(object, {
+        card,
+        account: this.#account,
+        storage: this.#storage,
+      });
+      await this.#profile.ensureValid();
       this.#responder = new StoreResponder({
         identity: object,
         storage: this.#storage ?? undefined,
@@ -644,30 +648,22 @@ export class PeerCore {
 
   async setCard(card) {
     if (!this.#identity) await this.#ensureIdentity();
-    this.#identity.card = PeerCard.from(card);
-    try {
-      await saveIdentity(this.#identity, this.#account);
-    } catch (err) {
-      console.warn("[PeerCore] persist card failed:", err);
-    }
+    if (!this.#profile) throw new Error("PeerCore has no profile");
+    await this.#profile.setCard(card);
     for (const peerId of this.#sessions.keys()) {
       this.#sendCard(peerId).catch((err) => {
         if (!this.#closed) console.warn("[PeerCore] send card failed:", err);
       });
     }
-    return this.#identity.card.toJSON();
+    return this.#profile.card.toJSON();
   }
 
   async #sendCard(peerId) {
-    const identity = this.#identity;
-    if (!identity?.card) return;
+    const profile = this.#profile;
+    if (!profile) return;
     const entry = this.#sessions.get(peerId);
     if (!entry) return;
-    const card = PeerCard.from(identity.card).bindIdentity(identity);
-    if (!(await PeerCard.verify(card))) {
-      await card.sign(identity);
-    }
-    identity.card = card;
+    const card = await profile.ensureValid();
     const json = new TextEncoder().encode(JSON.stringify(card.toJSON()));
     const payload = new Uint8Array(json.byteLength + 1);
     payload[0] = CARD;
