@@ -125,6 +125,8 @@ const feed = await blog.store.queryPage({
 - 全序 `updatedAt DESC → id DESC → authorId ASC`；游标含 `authorId`，
   跨作者同毫秒同 id 不再丢记录
 - 读者缓存 `store.cache`：`sync` / `queryPage` / `get` / `share` / `prune`
+- `cache.share({from, collection, ttl})` 只开放 **query 转发**：B 先 `cache.sync` 缓存 A，C 用 `queryPage({from:[B], authors:[A], collection})` 从 B 读取 A 的缓存；`get(B, collection, id)` 只读 B 自己的本地记录，不走共享缓存。默认 `authors=from`，所以向 B 要 A 数据时必须显式传 `authors`。
+- `from` 是**实际询问的节点**，不会自动寻找 cache.share 节点，也不会先读本地缓存：A 离线而 B 在线时，C 必须把 B 放进 `from` 且指定 `authors:[A]`；失败的 from 节点进入 `errors`，其他节点仍返回，结果 `partial: true`。B 离线且 C 没有提前同步缓存时无法读取；`ServiceStore.queryPage()` 不会自动回退到本地 cache。
 - `sync` 是分页增量拉取，内置多层护栏：每页 ≤50 条、应答 ≤512KB、单次查询
   预算 ≤4MB、单次 sync 总下载 ≤16MB（`maxBytes` 可调，超限停止并返回
   `truncated: true` + `cursor` 供续传）、拉完自动剪到 ≤1 万条/30 天。

@@ -75,6 +75,8 @@ Peer ─────┤→ PeerClient ──RPC──→ PeerCore               
 | `nos-peer-pins` | 远端公钥 TOFU pin |
 | `nos-peer-store` | Store 记录 / 顺序索引（`order:` `del:` `corder:` `cdel:`）/ 读者缓存 / share 配置 |
 
+Store 转发：`cache.share()` 只开放 query 转发（`from`=缓存节点、`authors`=原作者）；`get()` 不支持转发，只读目标节点自己的本地记录。`queryPage` 的 `from` 是实际询问节点，不自动寻找转发者、不先读本地 cache；某个 from 离线进 `errors` 且 `partial:true`；C 已 `cache.sync` 后才能离线读自己的 cache。
+
 排序与游标全序：`updatedAt DESC → id DESC → authorId ASC`（游标含
 authorId）。实现细节与陷阱见 `store-local.js` 头注释与 README。
 

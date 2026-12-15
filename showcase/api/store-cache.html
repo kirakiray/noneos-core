@@ -77,14 +77,49 @@ const one = await blog.store.cache.get(authorId, "posts", "first-post");
 ## 分享 / 转发
 
 ```js
-await blog.store.cache.share({
+// B：先缓存 A 的记录，再允许别人通过 B 的 query 读取这些缓存
+await blogB.store.cache.sync({
+  from: [authorA.id],
+  collection: "posts",
+});
+await blogB.store.cache.share({
   from: [authorA.id],
   collection: "posts",
   ttl: 60 * 60 * 1000,
 });
 ```
 
-B 返回 A 的缓存记录时，C 仍验证 A 的签名。
+`cache.share()` 本身不拉取数据，只是把 B **已经缓存**的 A 记录开放给
+B 的 `StoreResponder`；过期（TTL）的记录不会再被返回。
+
+C 需要**查询 B**，并明确把 `from` 和 `authors` 分开：
+
+```js
+const page = await blogC.store.queryPage({
+  from: [userB.id],       // 向 B 要
+  authors: [authorA.id],  // 只接受 A 签名的记录
+  collection: "posts",
+  limit: 20,
+});
+```
+
+- 这样 C 拿到的是 B 缓存里的 A 记录；C 仍会用 A 的 `publicKey` 验证签名。
+- `authors` 默认等于 `from`。只写 `from: [userB.id]` 时，请求里只接受 B
+  自己签名的记录，A 的共享缓存会被过滤掉。
+- **`get()` 不参与转发**：`blogC.store.get(userB.id, "posts", id)` 只查 B
+  自己的本地记录；`blogC.store.get(authorA.id, "posts", id)` 是直接问 A。
+  要读共享缓存中的单条记录，用 `queryPage` 后按 `id` 选取；或者先
+  `cache.sync({ from: [userB.id], authors: [authorA.id], collection: "posts" })`
+  把记录同步到 C 自己的缓存，再用 `blogC.store.cache.get(authorA.id, ...)`。
+- `blogC.store.query()` 是 `queryPage().records` 的别名，行为相同。
+- B 必须先有 A 的缓存（例如调用过 `cache.sync` / `cache.queryPage`），否则
+  `share` 不会凭空产生数据。
+- `from` 是实际被询问的节点，不会自动寻找转发者：A 离线时，必须把在线的 B
+  放进 `from`，并指定 `authors: [A]`；B 不在 `from` 就不会被问，查询失败会进入
+  `errors` / `partial`。
+- B 离线时，除非 C 自己之前已经同步到本地缓存，否则 `cache.queryPage()` /
+  `cache.get()` 也读不到 A 的记录；`ServiceStore.queryPage()` 不会自动回退到
+  本地缓存，也不会自动改问其他节点。
 
 ## 清理
 

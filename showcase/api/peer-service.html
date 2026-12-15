@@ -83,8 +83,49 @@ const one = await blog.store.get(authorId, "posts", "first-post");
 
 `from` 与 `authors` 分开后，可以 `from: [缓存节点], authors: [原作者]`
 从第三方缓存读取离线作者的数据；返回记录仍必须通过原作者签名校验。
-单条响应超过 512KB 时返回 `response-too-large`，`queryPage` 会自动降低
-`limit` 重试。
+
+注意：**`get(authorId, collection, id)` 不支持转发者**。它把 `authorId`
+同时当作请求目标，只读取该作者/该节点自己的本地记录；要读 B 缓存的 A
+记录，请用：
+
+```js
+const page = await blog.store.queryPage({
+  from: [userB.id],
+  authors: [authorA.id],
+  collection: "posts",
+  limit: 20,
+});
+```
+
+### from、离线与缓存
+
+- `from` 是你**明确指定要询问的节点**；`queryPage` 会向每个 `from` 节点实际发送
+  query，不会先读本地 cache，也不会自动寻找“设置了 cache.share 的节点”。
+- `from: [A]` 时如果 A 离线，请求会超时并记入 `errors`，`partial` 为 `true`；
+  不会自动改问 B。
+- 要读离线作者 A，必须把**在线的转发节点 B**放进 `from`，并明确指定原作者：
+
+```js
+const page = await blog.store.queryPage({
+  from: [userB.id],       // 实际被询问的节点
+  authors: [authorA.id],  // 只接受 A 签名的记录
+  collection: "posts",
+});
+```
+
+  此时 A 可以离线；但 B 必须在线、之前已 `cache.sync` 缓存 A 的记录，并且已经
+  `cache.share({ from: [authorA.id], collection })`。B 不在 `from` 里就不会被询问。
+- `cache.share()` 不会自动注册服务或广播自己；要让 C 用 `services.find()` 发现 B，
+  B 仍要 `serve()`，否则 C 需要自己知道 B 的 userId 并显式放进 `from`。
+- 如果某个 `from` 节点离线，其他在线的 `from` 节点仍会返回；结果是部分成功
+  （`partial: true`）。
+- 如果 C 之前已经把记录同步到自己的缓存，`cache.queryPage()` / `cache.get()` 可以
+  离线读取本地缓存；`ServiceStore.queryPage()` 本身不会自动回退到本地缓存。
+- `authors` 默认等于 `from`。只写 `from: [B]` 时只接受 B 签名的记录，A 的共享
+  缓存会被过滤掉。
+
+`cache.share()` 只开放 query 转发，不开放 get。单条响应超过 512KB 时返回
+`response-too-large`，`queryPage` 会自动降低 `limit` 重试。
 
 ## tombstone
 

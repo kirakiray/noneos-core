@@ -145,7 +145,8 @@ const feed = await blog.store.query({
 - `version` 优先、`updatedAt` 其次做合并与防回滚；`updatedAt` 非法或超前 24h 的记录会被丢弃
 - 单条响应超过 512KB 返回 `response-too-large`，`queryPage` 自动降低 `limit` 重试
 - `delete` 写入 tombstone；`includeDeleted: true` 用于同步
-- `store.cache.sync` / `cache.queryPage` 提供读者缓存；`cache.share({ from, collection, ttl })` 允许转发；C 仍验证 A 的签名
+- `store.cache.sync` / `cache.queryPage` 提供读者缓存；`cache.share({ from, collection, ttl })` 只开放 **query 转发**：B 先有 A 的缓存，C 用 `queryPage({ from: [B], authors: [A], collection })` 读取，C 仍验证 A 的签名。`get(B, collection, id)` 只读 B 的本地记录，不走共享缓存；`query` 是 `queryPage` 的记录别名
+- `queryPage` 的 `from` 是**实际询问的节点**：不会先读本地缓存、不会自动寻找转发者；A 离线时要显式 `from:[B], authors:[A]`。某个 from 离线会进入 `errors`，其他节点仍返回且 `partial:true`；C 已同步到自己 cache 时 `cache.queryPage/get` 才可离线读
 - `sync` 内置多层护栏：每页 ≤50 条、应答 ≤512KB、单次查询 ≤4MB、单次 sync 总下载 ≤16MB（`maxBytes` 可调）。超预算停止并返回 `truncated: true` + `cursor`，下次传回 `cursor` 续传；拉完自动剪到 ≤1 万条/30 天。冷启动大集合建议配合 `since` 只拉近期数据
 - **应答唯一**：Store 查询由账号内唯一的 `StoreResponder`（Worker 内）应答，多标签页不再重复应答
 - 写入需要带私钥的身份；暂不包含实时订阅和删除恢复
