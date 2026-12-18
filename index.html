@@ -511,8 +511,8 @@
           <span class="case-num">04</span>
           <div>
             <h2>第二层：服务与数据</h2>
-            <p>store.open + serve 声明服务，find 发现作者，queryPage 拉取签名记录，cache 支持离线读取。</p>
-            <div class="case-tags"><span>Store</span><span>find</span><span>cache</span></div>
+            <p>openApp + serve 声明服务，find 发现作者，queryPage 拉取并验证签名记录。</p>
+            <div class="case-tags"><span>Store</span><span>find</span><span>queryPage</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>
@@ -622,8 +622,8 @@
               <h3>Store Sandbox</h3>
               <span>↗</span>
             </div>
-            <p>作者打开 appId 并 serve，读者 find / queryPage 拉取签名记录，展示 cache.sync 离线缓存。</p>
-            <div class="lib-tags"><span>peer-store-sandbox</span><span>Store</span><span>cache</span></div>
+            <p>作者打开 appId 并 serve，读者 find / queryPage 拉取并验证签名记录。</p>
+            <div class="lib-tags"><span>peer-store-sandbox</span><span>Store</span><span>queryPage</span></div>
           </a>
         </div>
 

@@ -36,7 +36,6 @@ export {
   PROTOCOL,
 } from "./store/store-wire.js";
 export {
-  StoreCache,
   StoreCollection,
   StorageService,
   compareFreshness,

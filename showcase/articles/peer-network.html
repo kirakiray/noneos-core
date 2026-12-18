@@ -48,7 +48,7 @@
       <section class="article-hero">
         <div class="article-eyebrow">Architecture note</div>
         <h1>Peer 网络连接与数据流</h1>
-        <p>从 PeerUser、PeerClient、PeerCore、WebSocket、RTC，到 Store、缓存和各种“为什么”的完整解释。</p>
+        <p>从 PeerUser、PeerClient、PeerCore、WebSocket、RTC，到 Store 查询和各种“为什么”的完整解释。</p>
       </section>
       <div class="article-layout">
         <article class="article-body">
@@ -162,7 +162,7 @@ const chat = await user.openApp("noneos-chat");
 
 底层仍然是同一个 PeerUser / PeerCore / PeerSession。`open()` 本身不联网。
 
-## 07 · Store、缓存和转发
+## 07 · Store 查询与验签
 
 Store 是作者本地数据：
 
@@ -170,23 +170,9 @@ Store 是作者本地数据：
 作者 put → 本地 nos/storage → 读者 query → 验签
 ```
 
-缓存是读者本地副本：
-
-```text
-cache.sync → 本地缓存 → cache.queryPage
-```
-
-缓存可以显式分享：
-
-```text
-B cache.share(A 的记录)
-→ A 离线
-→ C 从 B 查询 A 的记录（from: [B]，authors: [A]）
-→ C 仍验证 A 的签名
-```
-
-`from` 是"向谁要"，`authors` 是"只要谁签名的"。两者分开后，
-任何人都可以转发别人的缓存，但读者只接受目标作者的签名记录。
+`from` 是“向谁要”，`authors` 是“只接受谁签名的”。查询会向每个 `from`
+节点实际发送；离线或超时的节点进入 `errors`，其他节点仍会返回，结果中
+`partial` 为 `true`。读到的每条记录都必须验签通过且作者属于 `authors`。
 
 所以去中心化的是**内容和传播**，发现和信令仍然依赖 Relay。
 
@@ -222,7 +208,7 @@ issuer → subject → appId → scopes → expiresAt → signature
 
 ### Q1 · `find()` 之后为什么 `peer.card` 是空的
 
-因为 `find()` 只返回 Peer，`peer.card` 通常要等 PeerSession 建立后才交换。需要持久卡片时，应用可以把 `user.card.toJSON()` 写进标准 Profile Store（例如 appId `noneos-profile`、collection `cards`），再通过 `store.get()` 和缓存读取；卡片本身带签名，收到后仍要用 `PeerCard.verify()` 验证。
+因为 `find()` 只返回 Peer，`peer.card` 通常要等 PeerSession 建立后才交换。需要持久卡片时，应用可以把 `user.card.toJSON()` 写进标准 Profile Store（例如 appId `noneos-profile`、collection `cards`），再通过 `store.get()` 读取；卡片本身带签名，收到后仍要用 `PeerCard.verify()` 验证。
 
 ### Q2 · 为什么 `blog.close()` 后还能聊天
 
@@ -241,7 +227,7 @@ issuer → subject → appId → scopes → expiresAt → signature
           <a href="#sec-04" data-target="04">04 · RTC 信令走哪里</a>
           <a href="#sec-05" data-target="05">05 · 两条 Relay</a>
           <a href="#sec-06" data-target="06">06 · 多个 appId</a>
-          <a href="#sec-07" data-target="07">07 · Store 与缓存</a>
+          <a href="#sec-07" data-target="07">07 · Store 查询与验签</a>
           <a href="#sec-08" data-target="08">08 · 签名与授权</a>
           <a href="#sec-09" data-target="09">09 · 常见疑问</a>
           <a class="sub" href="#q1" data-target="Q1">Q1 · 卡片为空</a>

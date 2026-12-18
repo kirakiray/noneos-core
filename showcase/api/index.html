@@ -21,7 +21,7 @@
         <div class="api-eyebrow">API reference</div>
         <h1>Peer API 结构</h1>
         <p>
-          业务从 <code>PeerUser</code> 进入：它拥有身份、Store、缓存和多条 Relay 连接。
+          业务从 <code>PeerUser</code> 进入：它拥有身份、Store 和多条 Relay 连接。
           下面按使用频率排列所有公开 API。
         </p>
       </section>
@@ -50,18 +50,10 @@
                 <a class="api-chip" href="/showcase/api/peer-service.html">UserStore</a>
                 <span class="api-arrow">→</span>
                 <a class="api-chip" href="/showcase/api/peer-service.html">PeerService</a>
-                <div class="api-fork">
-                  <div class="api-fork-branch">
-                    <span class="api-arrow">→</span>
-                    <a class="api-chip" href="/showcase/api/peer-service.html">ServiceStore</a>
-                    <span class="api-arrow">→</span>
-                    <a class="api-chip" href="/showcase/api/peer-service.html">StoreCollection</a>
-                  </div>
-                  <div class="api-fork-branch">
-                    <span class="api-arrow">→</span>
-                    <a class="api-chip" href="/showcase/api/store-cache.html">StoreCache</a>
-                  </div>
-                </div>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" href="/showcase/api/peer-service.html">ServiceStore</a>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" href="/showcase/api/peer-service.html">StoreCollection</a>
               </div>
 
               <div class="api-mind-row api-mind-row--stack">
@@ -101,7 +93,6 @@
             <a href="/showcase/api/peer-credential.html">PeerCredential</a>
             
             <a href="/showcase/api/peer-service.html">PeerService / Store</a>
-            <a href="/showcase/api/store-cache.html">StoreCache</a>
             <a href="/showcase/api/peer-session.html">PeerSession</a>
             <a href="/showcase/api/peer.html">Peer / Message</a>
           </div>
@@ -119,7 +110,7 @@
         PeerUser: {
           desc: "本地用户聚合根，业务层的默认入口。",
           meta: "PeerUser.ensure(account) · fromIdentity() · connect() · openApp() · services.find() · peer() · send() · close()",
-          detail: "拥有 identity、Store、缓存、服务发现和多条 Relay 连接。普通应用只需要面对 PeerUser，连接、加密与选路由账号级 PeerCore 负责。",
+          detail: "拥有 identity、Store、服务发现和多条 Relay 连接。普通应用只需要面对 PeerUser，连接、加密与选路由账号级 PeerCore 负责。",
         },
         PeerIdentity: {
           desc: "ECDSA P-256 密钥、账号、userId 与签名。",
@@ -143,23 +134,18 @@
         },
         PeerService: {
           desc: "一个 appId 的应用服务句柄。",
-          meta: "blog.serve() · blog.find() · blog.store · blog.cache · blog.close()",
+          meta: "blog.serve() · blog.find() · blog.store · blog.close()",
           detail: "作者用它声明服务、打开 Store；读者用它发现作者并查询远端记录。PeerService 由 PeerUser 持有，跟着身份走。",
         },
         ServiceStore: {
           desc: "远端记录读取层：查询、分页和单条读取。",
           meta: "query({ from, authors }) · queryPage({ cursor }) · get(authorId, collection, id)",
-          detail: "负责找 Peer、发请求、验签、按版本/updatedAt 合并和 cursor 分页。from 是向谁要，authors 是只接受谁的签名；响应只接受目标 peer，记录带 version 防回滚；失败作者进 errors，partial 表示结果不完整。",
+          detail: "负责找 Peer、发请求、验签、按版本/updatedAt 合并和 cursor 分页。from 是向谁要，authors 是只接受谁的签名；响应只接受目标 peer，合并时优先更高 version；失败作者进 errors，partial 表示结果不完整。",
         },
         StoreCollection: {
           desc: "作者自己的本地记录集合。",
           meta: "put(payload, { id }) · delete(id) · getLocal(id) · listLocal()",
           detail: "put 是 upsert：同 collection + id 会更新原记录；delete 写入 deleted: true 的 tombstone，不做物理删除。",
-        },
-        StoreCache: {
-          desc: "读者的本地缓存和缓存转发配置。",
-          meta: "cache.sync() · cache.queryPage() · cache.prune() · cache.share({ from, collection, ttl }) · cache.unshare() · cache.clear()",
-          detail: "缓存按 authorId + collection + id 保存；sync 从远端拉取并验签，share 允许其他读者通过本机读取这些作者的缓存。",
         },
         PeerClient: {
           desc: "页面侧客户端：与账号级 Core 的 RPC 与事件。",

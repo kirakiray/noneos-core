@@ -87,7 +87,7 @@ API structure and per-API docs: [`showcase/api/index.html`](showcase/api/index.h
 - [`fs-browser-open/`](showcase/cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
 - [`user-profile/`](showcase/cases/user-profile/index.html) — create a user, update the signed card, and verify it
 - [`peer-connect/`](showcase/cases/peer-connect/index.html) — layer 1: connect, PeerSession send, transport / relay
-- [`peer-store-layer/`](showcase/cases/peer-store-layer/index.html) — layer 2: serve, find, queryPage, cache
+- [`peer-store-layer/`](showcase/cases/peer-store-layer/index.html) — layer 2: serve, find, queryPage
 - [`peer-user/`](showcase/cases/peer-user/index.html) — one identity across multiple Relays, RTT scoring and reconnect
 - [`signature/`](showcase/cases/signature/index.html) — ECDSA sign, verify, and tamper detection
 - [`credential/`](showcase/cases/credential/index.html) — self-verifying PeerCredential with arbitrary custom data

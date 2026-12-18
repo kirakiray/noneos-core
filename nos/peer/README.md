@@ -44,7 +44,7 @@ nos/peer/
 | `rtc/rtc-coordinator.js` / `rtc-proxy-link.js` | Core 内 RTC 状态机与代理链路 |
 | `worker.js` | SharedWorker 入口 |
 | `auth.js` / `public-keys.js` / `services.js` | 认证 / 公钥查询 / 服务发现控制帧 |
-| `store/store-local.js` | 作者侧签名记录 + 读者缓存/转发 + 排序/游标全序 |
+| `store/store-local.js` | 作者侧签名记录、排序/游标全序与 tombstone |
 | `store/store-wire.js` | Store 线协议、页面侧 `ServiceStore`、Worker 内 `StoreResponder` |
 | `emitter.js` / `accounts.js` | 事件发射器 / 账号名规范 |
 
@@ -120,17 +120,12 @@ const feed = await blog.store.queryPage({
 
 ### Store 语义（与 5.0 一致的部分）
 
-- 记录带单调 `version`（防回滚）、tombstone 删除、`queryPage` 游标分页、
+- 记录带单调 `version`，合并时优先更高版本；支持 tombstone 删除、`queryPage` 游标分页、
   `errors/partial`、`response-too-large` 自动降 limit 重试
 - 全序 `updatedAt DESC → id DESC → authorId ASC`；游标含 `authorId`，
   跨作者同毫秒同 id 不再丢记录
-- 读者缓存 `store.cache`：`sync` / `queryPage` / `get` / `share` / `prune`
-- `cache.share({from, collection, ttl})` 只开放 **query 转发**：B 先 `cache.sync` 缓存 A，C 用 `queryPage({from:[B], authors:[A], collection})` 从 B 读取 A 的缓存；`get(B, collection, id)` 只读 B 自己的本地记录，不走共享缓存。默认 `authors=from`，所以向 B 要 A 数据时必须显式传 `authors`。
-- `from` 是**实际询问的节点**，不会自动寻找 cache.share 节点，也不会先读本地缓存：A 离线而 B 在线时，C 必须把 B 放进 `from` 且指定 `authors:[A]`；失败的 from 节点进入 `errors`，其他节点仍返回，结果 `partial: true`。B 离线且 C 没有提前同步缓存时无法读取；`ServiceStore.queryPage()` 不会自动回退到本地 cache。
-- `sync` 是分页增量拉取，内置多层护栏：每页 ≤50 条、应答 ≤512KB、单次查询
-  预算 ≤4MB、单次 sync 总下载 ≤16MB（`maxBytes` 可调，超限停止并返回
-  `truncated: true` + `cursor` 供续传）、拉完自动剪到 ≤1 万条/30 天。
-  冷启动大集合建议配合 `since` 只拉近期数据
+- `from` 是**实际询问的节点**，`authors` 只接受这些作者的签名（默认等于
+  `from`）。查询失败或超时的节点进入 `errors`，其他节点仍返回，结果 `partial: true`
 - **差异**：查询应答由账号内唯一的 Responder（Worker）完成，多标签页不再
   重复应答；`ServiceStore` 的"换一条 Relay 重试"已删除（runtime 层
   failover 覆盖）

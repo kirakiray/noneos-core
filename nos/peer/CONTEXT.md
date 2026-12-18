@@ -49,7 +49,7 @@ Peer ─────┤→ PeerClient ──RPC──→ PeerCore               
    `verify_auth` 必须对同样拼接串验签。**改动必须两端同步。**
 7. **身份与资料分离**：`PeerIdentity` 只负责密钥、userId、签名；`PeerProfile` 负责 card 的更新/签名/持久化；`PeerUser` 持有 profile，`user.card`/`user.updateCard` 是业务入口。旧版把 card 存在 identity 记录里，`PeerProfile.load` 只读迁移一次。
 8. **Store 应答唯一**：查询由 Worker 内 `StoreResponder` 应答，页面侧
-   `ServiceStore` 只发请求。`forget`/防回滚/游标全序见
+   `ServiceStore` 只发请求。游标全序与 tombstone 见
    `store-local.js` 头注释。
 9. **RTC pending 有超时**：`rtc-open` 超过 `requestTimeout`（默认 10s）
    必须清 pending；`requested` 保留，后续 `send`/`requestRtc` 或 leader
@@ -73,9 +73,9 @@ Peer ─────┤→ PeerClient ──RPC──→ PeerCore               
 | `nos-peer-identity` | 身份与私钥（JWK），按账号名；不含 card |
 | `nos-peer-profile` | 本机 PeerProfile 卡片（name/bio/avatar/signature），按账号名 |
 | `nos-peer-pins` | 远端公钥 TOFU pin |
-| `nos-peer-store` | Store 记录 / 顺序索引（`order:` `del:` `corder:` `cdel:`）/ 读者缓存 / share 配置 |
+| `nos-peer-store` | Store 记录 / 顺序索引（`order:` `del:`）/ 索引就绪标记 |
 
-Store 转发：`cache.share()` 只开放 query 转发（`from`=缓存节点、`authors`=原作者）；`get()` 不支持转发，只读目标节点自己的本地记录。`queryPage` 的 `from` 是实际询问节点，不自动寻找转发者、不先读本地 cache；某个 from 离线进 `errors` 且 `partial:true`；C 已 `cache.sync` 后才能离线读自己的 cache。
+查询应答由账号内唯一的 Worker Responder 完成。`queryPage` 的 `from` 是实际询问节点，`authors` 是接受的作者集合；某个 `from` 离线进 `errors` 且 `partial:true`。
 
 排序与游标全序：`updatedAt DESC → id DESC → authorId ASC`（游标含
 authorId）。实现细节与陷阱见 `store-local.js` 头注释与 README。

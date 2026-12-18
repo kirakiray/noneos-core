@@ -87,12 +87,12 @@ API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.
 - [`fs-browser-open/`](showcase/cases/fs-browser-open/index.html) — 写入 OPFS 文件，再通过浏览器 GET 打开
 - [`user-profile/`](showcase/cases/user-profile/index.html) — 创建用户、更新签名卡片并验证
 - [`peer-connect/`](showcase/cases/peer-connect/index.html) — 第一层：连接、PeerSession 直发、transport / relay
-- [`peer-store-layer/`](showcase/cases/peer-store-layer/index.html) — 第二层：serve、find、queryPage、cache
+- [`peer-store-layer/`](showcase/cases/peer-store-layer/index.html) — 第二层：serve、find、queryPage
 - [`peer-user/`](showcase/cases/peer-user/index.html) — 一个身份连接多条 Relay，RTT 评分与自动重连
 - [`signature/`](showcase/cases/signature/index.html) — ECDSA 签名、验签与篡改检测
 - [`credential/`](showcase/cases/credential/index.html) — 自带公钥的 PeerCredential 可验证凭证
 
-更细的 Store 分页、删除、缓存、转发案例仍保留在 `showcase/cases/`，但不再作为首页推荐教程。
+更细的 Store 分页、删除案例仍保留在 `showcase/cases/`，但不再作为首页推荐教程。
 
 ### 虚拟文件系统(`nos/fs/`)
 - 基于 **OPFS** 的沙箱化文件系统(`navigator.storage.getDirectory()`)

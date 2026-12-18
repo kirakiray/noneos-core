@@ -41,7 +41,7 @@
 
       <main class="case-layout">
         <aside class="case-rail">
-          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 4</span></div>
+          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 3</span></div>
           <div class="case-progress"><i id="case-progress"></i></div>
           <ol class="case-steps" id="case-rail"></ol>
         </aside>
@@ -96,20 +96,6 @@
             </div>
           </article>
 
-          <article class="case-step" data-step="3">
-            <div class="case-panel">
-              <div class="case-step-kicker">Step 04</div>
-              <h2>读者本地缓存</h2>
-              <div class="case-copy">
-                <p>
-                  <code>cache.sync()</code> 把作者记录复制到读者本地。
-                  作者离线时，<code>cache.queryPage()</code> 仍能读取。
-                </p>
-              </div>
-              <div class="case-actions"><st-button variant="outlined" class="case-run">同步并读取缓存</st-button></div>
-            </div>
-          </article>
-
           <div class="case-actions" style="margin-top: 14px">
             <st-button id="case-prev" variant="text">上一步</st-button>
             <st-button id="case-next">下一步</st-button>
@@ -118,7 +104,7 @@
 
         <aside class="case-side">
           <section class="case-side-card">
-            <div class="case-side-head">数据与缓存 <span id="case-status" class="case-status">等待运行</span></div>
+            <div class="case-side-head">数据 <span id="case-status" class="case-status">等待运行</span></div>
             <div class="case-result" id="case-result"><div class="case-result-empty">发布后显示记录。</div></div>
           </section>
         </aside>
@@ -203,26 +189,11 @@
         setStatus(status, "签名记录已返回", "ok");
       }
 
-      async function cache() {
-        await connect();
-        if (!authors.length) await findAuthors();
-        await blogA.store.cache.sync({ from: [authors[0].id], collection: COLLECTION, limit: 20 });
-        const page = await blogA.store.cache.queryPage({ from: [authors[0].id], collection: COLLECTION, limit: 20 });
-        resultSteps.set(3, "缓存读取", `
-          <div class="case-profile">
-            <div class="case-profile-name">cache · ${page.records.length} 条</div>
-            <div class="case-code-inline">作者离线时仍可读取</div>
-            ${page.records.map((record) => `<div class="case-code-inline">${escapeHtml(record.payload?.title)}</div>`).join("")}
-          </div>`);
-        setStatus(status, "已写入读者缓存", "ok");
-      }
-
       const wizard = createCaseWizard({
         steps: [
           { title: "发布到 Store", description: "put + serve" },
           { title: "发现作者", description: "find()" },
           { title: "拉取记录", description: "queryPage" },
-          { title: "本地缓存", description: "cache.sync" },
         ],
         railElement: $("#case-rail"),
         stepElements: document.querySelectorAll(".case-step"),
@@ -261,20 +232,6 @@ console.log(authors.map((peer) => peer.id));`);
 });
 
 console.log(page.records);`);
-              return;
-            }
-            if (index === 3) {
-              await cache();
-              codeHistory.set(index, "读写缓存", `await blogA.store.cache.sync({
-  from: [authors[0].id],
-  collection: "notes",
-  limit: 20,
-});
-
-const page = await blogA.store.cache.queryPage({
-  from: [authors[0].id],
-  collection: "notes",
-});`);
               return;
             }
           } catch (error) {

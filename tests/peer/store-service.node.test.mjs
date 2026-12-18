@@ -150,39 +150,11 @@ test("tombstones are excluded from queries and honored across pages", async () =
   });
   assert.deepEqual(page.records.map((record) => record.id), ["keep"]);
 
-  // includeDeleted 与远端 get 的防回滚/过滤行为一致。
+  // includeDeleted 与远端 get 的 tombstone 过滤行为一致。
   const single = await store.get(author.identity.userId, "posts", "keep");
   assert.equal(single?.payload?.title, "keep");
   const deleted = await store.get(author.identity.userId, "posts", "gone");
   assert.equal(deleted, null);
-});
-
-test("reader cache anti-rollback rejects stale versions after sync", async () => {
-  const { author, authorService, reader, store } = await setup();
-
-  await authorService.collection("posts").put({ title: "v1" }, { id: "doc" });
-
-  // 读者先缓存 v1。
-  const cache = store.cache;
-  const record = await store.get(author.identity.userId, "posts", "doc");
-  assert.equal(record?.payload?.title, "v1");
-  await cache.remember([record]);
-
-  // 作者发布 v2，但读者被喂了旧版本（转发者作恶/网络乱序）。
-  await authorService.collection("posts").put({ title: "v2" }, { id: "doc" });
-  const stale = { ...record, payload: { title: "v1-stale" } };
-
-  const result = await cache.remember([stale]);
-  assert.equal(result.updated, 0, "stale version must be skipped");
-  const cached = await cache.get(author.identity.userId, "posts", "doc");
-  assert.equal(cached?.payload?.title, "v1");
-
-  // 拉取到 v2 后可更新。
-  const fresh = await store.get(author.identity.userId, "posts", "doc");
-  await cache.remember([fresh]);
-  const upgraded = await cache.get(author.identity.userId, "posts", "doc");
-  assert.equal(upgraded?.payload?.title, "v2");
-  void reader;
 });
 
 test("store requests fail with a clear error when the author is offline", async () => {
@@ -216,58 +188,4 @@ test("store requests fail with a clear error when the author is offline", async 
   assert.equal(page.partial, true);
   assert.match(page.errors[0]?.message ?? "", /timeout/);
   void relay;
-});
-
-test("cache.sync respects maxBytes and resumes via cursor", async () => {
-  const relay = createFakeRelay();
-  const authorStorage = new MemoryStorage();
-  const author = await makeCore({ relay, storage: authorStorage });
-  const reader = await makeCore({ relay });
-
-  const authorIdentity = new PeerIdentity(author.identity);
-  const svc = new StorageService("blog-v1", { identity: authorIdentity, storage: authorStorage });
-  for (const id of ["r1", "r2", "r3", "r4", "r5", "r6"]) {
-    await svc.collection("posts").put({ title: id, body: "x".repeat(80) }, { id });
-  }
-
-  const readerStorage = new MemoryStorage();
-  const handlers = new Set();
-  const corePost = reader.port.postMessage.bind(reader.port);
-  reader.port.postMessage = (message) => {
-    corePost(message);
-    if (message?.type === "message") {
-      for (const handler of handlers) {
-        handler(new PeerMessage({ from: message.peerId, to: reader.identity.userId, data: message.payload }));
-      }
-    }
-  };
-  const facade = {
-    id: reader.identity.userId,
-    identity: new PeerIdentity(reader.identity),
-    on: (type, handler) => { handlers.add(handler); return () => handlers.delete(handler); },
-    peer: (id) => ({ id, sendJson: async (obj) => { await reader.core.send(id, JSON.stringify(obj)); } }),
-  };
-  const store = new ServiceStore(facade, "blog-v1", { storage: readerStorage });
-  const authorId = author.identity.userId;
-
-  // 预算 400 字节：一页就超 → 截断并返回可续传 cursor。
-  const first = await store.cache.sync({
-    from: [authorId], collection: "posts", maxBytes: 400, limit: 2,
-  });
-  assert.equal(first.truncated, true);
-  assert.ok(first.cursor, "truncated sync must return a resumable cursor");
-  assert.ok(first.fetched >= 1 && first.fetched < 6, `partial fetch expected, got ${first.fetched}`);
-
-  // 续传：从上次截断的 cursor 继续（剩余 4 条一次拉完）。
-  const resumed = await store.cache.sync({
-    from: [authorId], collection: "posts", cursor: first.cursor, limit: 2,
-  });
-  assert.equal(resumed.truncated, false);
-  assert.equal(resumed.fetched, 4, "resume pulls the remaining records only");
-  assert.equal(first.fetched + resumed.fetched, 6);
-
-  const all = await store.cache.queryPage({ collection: "posts" });
-  assert.equal(all.records.length, 6);
-  assert.deepEqual(all.records.map((r) => r.id).sort(),
-    ["r1", "r2", "r3", "r4", "r5", "r6"]);
 });

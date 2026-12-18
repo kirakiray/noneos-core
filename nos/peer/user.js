@@ -2,7 +2,7 @@
  * PeerUser：本地用户聚合根（业务推荐入口）
  *
  * 把 PeerIdentity（密钥/账号/签名）与 PeerProfile（公开卡片）、
- * 运行时的数据、缓存、服务聚合在一起。
+ * 运行时的数据、服务聚合在一起。
  * 连接管理、选路、failover、重连、Store 应答都在账号级 PeerCore（Worker）里，
  * 本类只做面向业务的封装与事件分发。
  *
@@ -263,7 +263,7 @@ export class PeerUser {
    * 打开一个应用数据空间（推荐入口）。
    *
    * appId 是应用命名空间：`serve()` 声明"我提供这个应用的数据"，
-   * `find()` 找其他提供者，`store` / `cache` 是数据读写与读者缓存。
+   * `find()` 找其他提供者，`store` 是数据读写入口。
    * 每个 appId 只创建一个 PeerService；不建立额外连接。
    *
    * @param {string} appId

@@ -10,8 +10,8 @@
  *
  * 数据完整性约束：
  * - 所有返回记录都必须通过作者签名校验，且 authorId 必须属于请求的 authors；
- * - 响应只接受本次请求的目标 peer（缓存转发也由该 peer 应答），防止第三方抢占；
- * - 记录带单调 version，读者缓存过更高版本后拒绝回滚；
+ * - 响应只接受本次请求的目标 peer，防止第三方抢占；
+ * - 同一批结果里优先保留更高 version / updatedAt 的记录；
  * - 单条响应超过帧预算时返回明确错误，由调用方降低 limit 重试。
  *
  * 与旧版的差异（5.1）：
@@ -58,20 +58,6 @@ const runPool = async (items, concurrency, worker) => {
 };
 
 const encoder = new TextEncoder();
-
-/** 合并本地记录与转发缓存：同一 authorId:id 只保留更新的一份，再按全序截断。 */
-const mergeRecords = ({ local = [], shared = [], limit = 20, matches = () => true } = {}) => {
-  const byKey = new Map();
-  for (const record of [...local, ...shared]) {
-    if (!record || !matches(record)) continue;
-    const key = `${record.authorId}:${record.id}`;
-    const existing = byKey.get(key);
-    if (!existing || compareFreshness(record, existing) > 0) {
-      byKey.set(key, record);
-    }
-  }
-  return [...byKey.values()].sort(compareRecords).slice(0, limit);
-};
 
 /* --------------------------- 应答方（PeerCore 内） -------------------------- */
 
@@ -156,15 +142,10 @@ export class StoreResponder {
       cursor: data.cursor,
       includeDeleted: data.includeDeleted,
     });
-    const shared = await service.cache.sharedPage({
-      collection: data.collection,
-      since: data.since,
-      limit,
-      cursor: data.cursor,
-      includeDeleted: data.includeDeleted,
-    });
-
-    const records = mergeRecords({ local, shared, limit, matches });
+    const records = local
+      .filter(matches)
+      .sort(compareRecords)
+      .slice(0, limit);
     await this.#reply(from, {
       [PROTOCOL]: 1,
       appId: data.appId,
@@ -239,7 +220,6 @@ export class ServiceStore {
     this.#local = new StorageService(appId, {
       identity: node.identity ?? null,
       storage,
-      queryPage: (options) => this.queryPage(options),
     });
     this.#unbindMessage = node.on("message", (message) => {
       this.#handleMessage(message);
@@ -262,10 +242,6 @@ export class ServiceStore {
     return this.#local.identity;
   }
 
-  get cache() {
-    return this.#local.cache;
-  }
-
   collection(name) {
     return this.#local.collection(name);
   }
@@ -273,7 +249,7 @@ export class ServiceStore {
   /**
    * 按稳定顺序分页拉取记录。
    *
-   * - from：要询问的 peer（缓存转发场景传转发者）
+   * - from：要询问的 peer
    * - authors：可接受的作者集合，默认等于 from；返回记录必须由集合内作者签名
    *
    * 返回 { records, nextCursor, errors, partial }；cursor 为 { updatedAt, id, authorId? }。
@@ -357,9 +333,6 @@ export class ServiceStore {
       record.authorId !== author
     ) return null;
     if (record.deleted && !includeDeleted) return null;
-    // 已知更高版本时拒绝回滚。
-    const known = await this.cache._versionOf(author, collection, id);
-    if (known && compareFreshness(known, record) > 0) return null;
     return record;
   }
 
@@ -448,18 +421,8 @@ export class ServiceStore {
 
     const candidates = [...recordsByKey.values()].sort(compareRecords);
     const window = candidates.slice(0, pageSize);
-    const records = [];
-    for (const record of window) {
-      // 缓存里已有更高版本时不接受旧版本（防回滚）。
-      const known = await this.cache._versionOf(record.authorId, collection, record.id);
-      if (known && compareFreshness(known, record) > 0) continue;
-      records.push(record);
-    }
-
-    // 游标必须按"本页考察到的最后一条候选"推进：被防回滚丢弃的记录
-    // 不能让分页提前结束，否则后面的旧记录永远拿不到。
     return {
-      records,
+      records: window,
       nextCursor: candidates.length >= pageSize && window.length > 0
         ? {
             updatedAt: window.at(-1).updatedAt,

@@ -77,7 +77,7 @@ bob.on("message", (message) => console.log(message.text));
 await user.send(remoteUserId, "hello");
 ```
 
-- `PeerUser` = identity + store/cache + 多条 Relay + 共享服务
+- `PeerUser` = identity + Store + 多条 Relay + 共享服务
 - `user.openApp(appId)` 打开应用数据空间（兼容别名 `user.store.open`）
 - `user.services.find()` 跨 Relay 合并去重
 - `PeerIdentity` 只负责密钥/账号/卡片
@@ -109,7 +109,7 @@ const feed = await blog.store.query({
 });
 ```
 
-记录写入本地并签名；读者按需拉取、验签。支持 `queryPage` cursor 分页、`delete` tombstone、`store.cache` 离线读取和 `cache.share` 缓存转发；同步按 `updatedAt` 合并，不做 version/CAS；写入需要带私钥的身份。
+记录写入本地并签名；读者按需拉取、验签。支持 `queryPage` cursor 分页、`delete` tombstone 和按 `version`/`updatedAt` 合并；写入需要带私钥的身份。
 
 ### 低层 API
 

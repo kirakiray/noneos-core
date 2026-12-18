@@ -3,8 +3,6 @@ import assert from "node:assert/strict";
 
 import {
   StorageService,
-  StoreCache,
-  compareFreshness,
   compareRecords,
   isAfterCursor,
   isValidRecordTime,
@@ -175,76 +173,6 @@ test("pruneTombstones removes old tombstones and keeps recent ones", async () =>
   assert.equal(aggressive.removed, 1);
   const remaining = await posts.listLocal({ includeDeleted: true });
   assert.deepEqual(remaining.map((record) => record.id), ["fresh"]);
-});
-
-test("cache remember dedupes by freshness (version first, updatedAt second)", async () => {
-  const storage = new MemoryStorage();
-  const identity = await makeIdentity();
-  const cache = makeService(storage, identity).cache;
-
-  const v1 = await signRecord(identity, { id: "d", payload: { v: 1 }, version: 1 });
-  const v2 = await signRecord(identity, { id: "d", payload: { v: 2 }, version: 2 });
-  assert.equal(compareFreshness(v2, v1) > 0, true);
-
-  assert.equal((await cache.remember([v1])).updated, 1);
-  assert.equal((await cache.remember([v1])).updated, 0, "same version skipped");
-  assert.equal((await cache.remember([v2])).updated, 1, "higher version applied");
-  assert.equal((await cache.remember([v1])).updated, 0, "rollback skipped");
-});
-
-test("cache queryPage verifies signatures before returning records", async () => {
-  const storage = new MemoryStorage();
-  const identity = await makeIdentity();
-  const cache = makeService(storage, identity).cache;
-
-  const good = await signRecord(identity, { id: "good", payload: { ok: true } });
-  const tampered = { ...good, id: "evil", payload: { ok: false } };
-  await cache.remember([good, tampered]);
-
-  const page = await cache.queryPage({ collection: "notes" });
-  assert.deepEqual(page.records.map((record) => record.id), ["good"]);
-});
-
-test("cache share + sharedPage applies TTL and author filters", async () => {
-  const storage = new MemoryStorage();
-  const identity = await makeIdentity();
-  const service = makeService(storage, identity);
-  const cache = service.cache;
-
-  const fresh = await signRecord(identity, { id: "fresh", payload: { ok: 1 } });
-  await cache.remember([fresh]);
-  const expiredRecord = { ...fresh, id: "expired", cachedAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString() };
-  await cache.remember([expiredRecord]);
-
-  await cache.share({ from: [identity.id], collection: "notes", ttl: 60 * 60 * 1000 });
-  const page = await cache.sharedPage({ collection: "notes" });
-  assert.deepEqual(page.map((record) => record.id), ["fresh"], "expired cachedAt excluded by TTL");
-});
-
-test("cache prune removes by maxAge and caps record count", async () => {
-  const storage = new MemoryStorage();
-  const identity = await makeIdentity();
-  const cache = makeService(storage, identity).cache;
-
-  const now = Date.now();
-  await cache.remember([
-    await signRecord(identity, { id: "old", payload: {} }),
-    await signRecord(identity, { id: "recent", payload: {} }),
-  ]);
-
-  // remember 会写入当前 cachedAt；此处直接回写以模拟"很久之前缓存"。
-  await storage.setItem(
-    `cache:app:notes:${identity.id}:old`,
-    { appId: "app", collection: "notes", id: "old", authorId: identity.id,
-      publicKey: identity.publicKey, createdAt: new Date(now).toISOString(),
-      updatedAt: new Date(now).toISOString(), version: 1, payload: {},
-      signature: "bogus", cachedAt: new Date(now - 40 * 24 * 60 * 60 * 1000).toISOString() },
-  );
-
-  const result = await cache.prune({ maxAgeMs: 30 * 24 * 60 * 60 * 1000, now });
-  assert.equal(result.removed, 1);
-  assert.equal(await cache.get(identity.id, "notes", "old"), null);
-  assert.notEqual(await cache.get(identity.id, "notes", "recent"), null);
 });
 
 test("cursor ordering is a total order across authors (same ms, same id)", async () => {

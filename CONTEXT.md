@@ -125,7 +125,7 @@
   - `client.js` `PeerClient`：端口 RPC（全请求带超时）、事件分发、leader 标签页托管 `RtcLeader`、pagehide/pageshow 自愈、无 SharedWorker 降级
   - `secure-link.js`：多链路挂载、收到对端新 hello 时就地密钥轮换（`onHandshake({ rotated })` → `session.resync()`）、hello 重放缓存防重放
   - `auth.js`：签名带 `noneos-peer-auth-v1|` 域前缀（服务端 `server/relay/src/auth.rs` 同步验签，防签名 oracle）
-  - `store-local.js` + `store-wire.js`：签名记录、全序 `updatedAt DESC → id DESC → authorId ASC`（游标含 authorId，跨作者同毫秒同 id 不丢记录）、tombstone、缓存转发、`response-too-large` 降 limit 重试
+  - `store-local.js` + `store-wire.js`：签名记录、全序 `updatedAt DESC → id DESC → authorId ASC`（游标含 authorId，跨作者同毫秒同 id 不丢记录）、tombstone、`response-too-large` 降 limit 重试
   - `user.js`：`PeerUser` 门面——`connect`/`peer`/`send`/`store.open`/`services`/`updateCard`/`relayStats()`（异步方法）/`disconnect`/`reconnect`/`close`
 
 ### 暂无 CONTEXT.md 的模块
