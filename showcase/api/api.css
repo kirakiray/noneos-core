@@ -49,11 +49,53 @@ a { color: var(--md-sys-color-primary); }
 .api-nav a:hover, .api-nav a[aria-current="page"] { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container-high); }
 
 .api-doc { min-width: 0; padding: 8px 0; }
-.api-doc st-markdown { display: block; font-size: 0.9rem; line-height: 1.8; }
-.api-doc st-markdown h1 { font-size: 1.6rem; }
-.api-doc st-markdown h2 { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--md-sys-color-outline-variant); font-size: 1.2rem; }
-.api-doc st-markdown code { font-size: 0.82em; }
-.api-doc st-markdown pre { overflow: auto; padding: 14px; border-radius: 12px; background: var(--md-sys-color-surface-container-lowest); border: 1px solid var(--md-sys-color-outline-variant); }
+.api-doc st-markdown {
+  display: block;
+  font-size: 0.9rem;
+  --st-markdown-line-height: 1.75;
+  --st-markdown-gap: 1rem;
+  --st-markdown-heading-gap: 2rem;
+  --st-markdown-heading-bottom: 0.75rem;
+  --st-markdown-code-font-size: 0.82em;
+  --st-markdown-code-radius: 12px;
+  --st-markdown-code-border: var(--md-sys-color-outline-variant);
+}
+
+/*
+ * st-markdown 的内容在 Shadow DOM 中，普通后代选择器进不去，必须用 ::part。
+ * 这里显式覆盖组件内置的 :last-of-type 零边距，避免最后一个同类型元素
+ * 突然失去下间距，造成段落/引用/代码块之间的节奏不一致。
+ */
+.api-doc st-markdown::part(h1) {
+  margin: 0 0 1rem;
+  font-size: 1.6rem;
+}
+.api-doc st-markdown::part(h2) {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.2rem;
+}
+.api-doc st-markdown::part(h3) {
+  margin: 1.5rem 0 0.6rem;
+  font-size: 1.05rem;
+}
+.api-doc st-markdown::part(h4),
+.api-doc st-markdown::part(h5),
+.api-doc st-markdown::part(h6) {
+  margin: 1.25rem 0 0.5rem;
+}
+.api-doc st-markdown::part(p),
+.api-doc st-markdown::part(blockquote),
+.api-doc st-markdown::part(ul),
+.api-doc st-markdown::part(ol),
+.api-doc st-markdown::part(code-block),
+.api-doc st-markdown::part(table-wrap) {
+  margin-bottom: 1rem;
+}
+.api-doc st-markdown::part(blockquote) {
+  /* 引用内部最后一个 p 的 margin-bottom 会留在引用块里，
+     造成引用块底部多出一截空白；去掉底部 padding 让该 margin 正常塌陷。 */
+  padding-bottom: 0;
+}
 
 .api-mind {
   display: grid;

@@ -128,19 +128,6 @@ const record = await profile.store.get(
 await PeerCard.verify(record?.payload);
 ```
 
-## 验证
-
-```js
-import { PeerCard } from "/nos/peer/index.js";
-
-await PeerCard.verify(card.toJSON());
-```
-
-必须同时满足：
-
-- 签名有效
-- `userId === SHA-256(publicKey)`
-
           </st-markdown>
         </article>
       </div>
