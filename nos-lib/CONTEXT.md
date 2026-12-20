@@ -6,10 +6,11 @@
 
 `nos-lib` 是 NoneOS Core 的**官方在线库**：由官方 CDN（`core.noneos.com`）分发、**不进入 `nos.tgz` 签名包**的公共资源目录。与 `nos/` 的边界：必须随系统安装、参与哈希签名校验的核心能力放 `nos/`；官方在线分发的可复用资源放 `nos-lib/`。
 
-包含两部分：
+包含三类内容：
 
 1. **安装/版本设施**：`_install/` 引导与 `<nos-version>` 组件；
 2. **通用 UI 基础设施**：`<locale-text>` 组件与 `getLocaleText()` 运行时、`<n-icon>` 图标组件。
+3. **试验性领域模块**：`sns-kit/`，建立在 Peer / Store 之上的 SNS 资料、博客、关注、个人页、广场与公开分享 API。**它明确处于试验阶段，接口可能变更或移除。**
 
 基于 `nos` 的上层项目可通过 `/nos-lib/{path}` 路径直接引用。
 
@@ -26,6 +27,9 @@ nos-lib/
 │   └── README.md               # 使用说明
 ├── n-icon/
 │   └── n-icon.html             # <n-icon> 图标组件
+├── sns-kit/
+│   ├── index.js               # Sns、SNS_APP_ID、SNS_COLLECTIONS、SNS_SCHEMA_VERSION
+│   └── README.md              # 试验性声明、API 与数据约定
 ├── nos-version/
 │   └── nos-version.html        # 安装/版本入口组件
 └── _install/
@@ -60,6 +64,15 @@ nos-lib/
 - `util.js`：导出 `verifyRootStatus` / `verifyRootCert` / `getOnlineData` / `registerSw` / `clearSw`；内置 `PINNED_ROOT_KEY_HASHES` 信任锚（由 `scripts/rotate-root.js` 自动重写，路径硬编码于该脚本，移动目录时必须同步）。`getOnlineData({ allowCache = false } = {})`：`allowCache` 为 `true` 时 root-cert.json / nos.json 在线拉取失败降级用 `nos-root-trust` 空间的缓存（`cached-root-cert` / `cached-nos-json`，写入时机 = 每次在线拉取且校验通过后；降级数据不回写），无缓存抛带 cause 的可读错误；默认 `false` 原样抛网络错误。
 - `register.js`：测试环境快速注册 SW，测试文件以 `import registration from "/nos-lib/_install/register.js"` 引用。
 - 信任链机制详见 [CONTEXT.md「根证书信任集」](../CONTEXT.md#根证书信任集与发布签名链) 与 skill 的 `references/root-cert.md`。
+
+### `sns-kit/`（试验性 SNS 领域层）
+
+- **入口**：`import { Sns } from "/nos-lib/sns-kit/index.js"`，使用 `Sns.open(user)` 打开默认 `noneos-sns` 命名空间。
+- **能力**：`updateProfile` / `publishPost` / `editPost` / `deletePost` / `follow` / `following` / `user` / `square` / `sharedBy` / `viewPost` / `unshare`。
+- **规则**：`viewPost(post)` 仅在原作者在关注列表中时，把原始签名帖子作为快照存进自己的 `shares`，供其他人通过 `sharedBy`、个人页或 `square` 读取；不是自动缓存系统。
+- **数据**：`profiles`、`posts`、`follows`、`shares` 四个普通 Store 集合，默认 `appId = noneos-sns`，当前 schema `v = 1`。
+- **边界**：无全局索引，广场只聚合当前 `services.find()` 可发现的在线用户及本地内容；公开 Store 数据没有私密性；快照不能撤回；接口和 schema 均可能调整或移除。
+- 完整 API 与注意事项见 [sns-kit/README.md](sns-kit/README.md)。
 
 ## 四、使用方式
 

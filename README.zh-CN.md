@@ -58,12 +58,14 @@ nos-lib/              # nos 官方在线库(CDN 分发,不进签名包)
   _install/           #   SW 注册与系统安装器引导
   locale-text/        #   轻量国际化(<locale-text> + getLocaleText)
   n-icon/             #   图标组件
+  sns-kit/            #   试验性 SNS 领域层(资料、博客、关注、分享)
   nos-lib.json        #   签名清单（由 SW 校验）
 nos-tool/             # 内置工具集,任何基于 NoneOS Core 的系统都可直接使用
   file-explore/       #   文件浏览器(浏览/导入/下载 OPFS 文件)
   system-info/        #   系统信息与更新管理(版本、SW、安装)
   locale-text-tool/   #   提取 <locale-text> 文案并生成 locale-text.json
   rtc-tool/           #   管理 WebRTC 的 STUN/TURN 服务器列表
+  sns/                #   基于 sns-kit 的 SNS 试验应用
 sw/                   # Service Worker(请求拦截、路由、缓存)
 server/relay/         # Rust WebSocket 中继（认证、信箱、服务发现）
 tests/                # 浏览器测试套件(.sb.html)
@@ -147,6 +149,7 @@ API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.
 | **系统信息** | [`/nos-tool/system-info/`](nos-tool/system-info/) | 查看本地版本 / 线上版本 / SW 版本与更新状态,查看已注册的 Service Worker 及当前控制器;可检查更新、注册或卸载 SW、仅更新 SW,以及执行带进度反馈的完整系统更新(SW → `nos.tgz` → 哈希校验 → 写入 OPFS)。 |
 | **Locale Text 工具** | [`/nos-tool/locale-text-tool/`](nos-tool/locale-text-tool/) | 扫描 HTML 中的 `<locale-text>` 文案,生成 `locale-text.json` 翻译索引。 |
 | **RTC 工具** | [`/nos-tool/rtc-tool/`](nos-tool/rtc-tool/) | 管理 WebRTC 的 STUN/TURN 服务器列表:测试连通性与延迟、调整顺序、临时启停。 |
+| **SNS 试验场** | [`/nos-tool/sns/`](nos-tool/sns/) | 使用试验性的 `nos-lib/sns-kit`：个人资料、博客、广场、用户主页、关注，以及看过关注作者的博客后保存公开分享快照。 |
 
 ---
 

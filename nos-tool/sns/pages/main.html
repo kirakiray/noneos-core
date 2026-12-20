@@ -1,0 +1,1451 @@
+<template page>
+  <l-m src="/nos-lib/n-icon/n-icon.html"></l-m>
+  <l-m src="/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+  <l-m src="/gh/ofajs/senti-ui@latest/packages/list/list.html"></l-m>
+  <l-m src="/gh/ofajs/senti-ui@latest/packages/input/input.html"></l-m>
+  <l-m src="/gh/ofajs/senti-ui@latest/packages/textarea/textarea.html"></l-m>
+  <style>
+    :host {
+      display: block;
+      min-height: 100%;
+      overflow-x: hidden;
+      color: var(--md-sys-color-on-surface);
+      background: var(--md-sys-color-surface);
+    }
+    * { box-sizing: border-box; }
+    button { font: inherit; color: inherit; }
+    .app {
+      display: grid;
+      grid-template-columns: 256px minmax(0, 1fr) 340px;
+      width: 100%;
+      max-width: 1280px;
+      min-height: 100vh;
+      margin: 0 auto;
+    }
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .sidebar-inner {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 10px 16px 12px 18px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .sidebar-inner::-webkit-scrollbar { display: none; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      width: fit-content;
+      padding: 6px 8px 20px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+      font-size: 1.12rem;
+      font-weight: 850;
+      letter-spacing: -.06em;
+    }
+    .brand-text {
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: -.035em;
+      white-space: nowrap;
+    }
+    .brand-text em { font-style: normal; color: var(--md-sys-color-on-surface-variant); font-weight: 500; }
+    .side-nav { width: 100%; }
+    .side-list { --st-list-step: 0; width: 100%; gap: 3px; }
+    .side-list st-list-item {
+      width: 100%;
+      --st-list-item-height: 3.29em;
+      --st-list-item-padding: 0.63em 0.8em;
+      --st-list-item-radius: 999px;
+      --st-list-item-radius-outer: 999px;
+      font-size: 1.05rem;
+      font-weight: 500;
+    }
+    .side-list st-list-item.active {
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      font-weight: 850;
+    }
+    .side-list st-list-item.active .icon { color: var(--md-sys-color-on-primary-container); }
+    .side-list st-list-item.active .icon svg { stroke-width: 2.2; }
+    .icon { display: inline-flex; flex: none; width: 24px; height: 24px; }
+    .icon svg { width: 100%; height: 100%; }
+    .post-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      width: 100%;
+      height: 50px;
+      margin: 17px 0 13px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+      font-size: .95rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: filter .15s ease;
+    }
+    .post-button:hover { filter: brightness(1.06); }
+    .side-spacer { flex: 1; min-height: 18px; }
+    .experiment-label {
+      margin: 8px 4px 10px;
+      color: var(--md-sys-color-on-surface-variant);
+      font-size: .55rem;
+      font-weight: 800;
+      letter-spacing: .09em;
+    }
+    .experiment-label span { color: var(--md-sys-color-primary); }
+    .account-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 999px;
+    }
+    #who { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+    .account-copy { display: grid; gap: 2px; min-width: 0; }
+    .account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .77rem; font-weight: 750; }
+    .account-handle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--md-sys-color-on-surface-variant); font-size: .6rem; }
+    .field { display: grid; gap: 5px; min-width: 0; }
+    .field-label { color: var(--md-sys-color-on-surface-variant); font-size: .62rem; font-weight: 700; }
+    st-input, st-textarea { width: 100%; }
+    .timeline {
+      min-width: 0;
+      min-height: 100vh;
+      border-right: 1px solid var(--md-sys-color-outline-variant);
+      border-left: 1px solid var(--md-sys-color-outline-variant);
+    }
+    .notice {
+      position: sticky;
+      top: 0;
+      z-index: 18;
+      margin: 0;
+      padding: 9px 16px;
+      border-bottom: 1px solid var(--md-sys-color-outline-variant);
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      font-size: .68rem;
+      line-height: 1.5;
+    }
+    .notice[data-tone="success"] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+    .notice[data-tone="error"] { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+    .notice[data-tone="warn"] { background: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container); }
+    .timeline-header {
+      position: sticky;
+      top: 0;
+      z-index: 15;
+      border-bottom: 1px solid var(--md-sys-color-outline-variant);
+      background: color-mix(in srgb, var(--md-sys-color-surface) 88%, transparent);
+      backdrop-filter: blur(12px);
+    }
+    .header-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 11px 16px 5px; }
+    .timeline-title { margin: 0; font-size: 1.22rem; font-weight: 800; letter-spacing: -.025em; }
+    .timeline-sub { margin: 4px 0 0; color: var(--md-sys-color-on-surface-variant); font-size: .68rem; line-height: 1.5; }
+    .feed-tabs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 2px; }
+    .feed-tab {
+      position: relative;
+      padding: 11px 8px 12px;
+      border: 0;
+      background: transparent;
+      color: var(--md-sys-color-on-surface-variant);
+      font-size: .76rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .feed-tab:hover { background: var(--md-sys-color-surface-container-low); }
+    .feed-tab.active { color: var(--md-sys-color-on-surface); font-weight: 800; }
+    .feed-tab.active::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      width: 54px;
+      height: 3px;
+      border-radius: 999px 999px 0 0;
+      background: var(--md-sys-color-primary);
+      transform: translateX(-50%);
+    }
+    .icon-button {
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+      width: 37px;
+      height: 37px;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--md-sys-color-on-surface-variant);
+      cursor: pointer;
+      transition: background .15s ease;
+    }
+    .icon-button:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
+    .icon-button .icon { width: 20px; height: 20px; }
+    .composer {
+      display: flex;
+      gap: 11px;
+      padding: 13px 16px 10px;
+      border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    }
+    .composer-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
+    .composer st-input, .composer st-textarea { font-size: 14px; }
+    .composer st-input, .composer st-textarea {
+      --st-field-filled-bg: transparent;
+      --st-field-underline: transparent;
+      border-color: transparent;
+      border-radius: 0;
+      padding-right: 0;
+      padding-left: 0;
+    }
+    .composer st-input { font-weight: 650; }
+    .composer-bar { display: flex; align-items: center; justify-content: flex-end; gap: 9px; }
+    .composer-hint { flex: 1; color: var(--md-sys-color-on-surface-variant); font-size: .61rem; }
+    .composer-actions { display: flex; align-items: center; gap: 5px; }
+    .composer-actions st-button { font-size: .76rem; }
+    .timeline-loading, .timeline-empty {
+      padding: 34px 20px;
+      color: var(--md-sys-color-on-surface-variant);
+      font-size: .75rem;
+      line-height: 1.65;
+      text-align: center;
+    }
+    .timeline-empty strong { display: block; margin-bottom: 6px; color: var(--md-sys-color-on-surface); font-size: .95rem; }
+    .warning {
+      margin: 8px 16px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: var(--md-sys-color-tertiary-container);
+      color: var(--md-sys-color-on-tertiary-container);
+      font-size: .64rem;
+      line-height: 1.5;
+    }
+    .post-card {
+      display: flex;
+      gap: 11px;
+      padding: 12px 16px 8px;
+      border-bottom: 1px solid var(--md-sys-color-outline-variant);
+      background: var(--md-sys-color-surface-container-lowest);
+      transition: background .12s ease;
+    }
+    .post-card:hover { background: var(--md-sys-color-surface-container-low); }
+    .post-main { flex: 1; min-width: 0; }
+    .post-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+    .author-btn {
+      max-width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--md-sys-color-on-surface);
+      font-size: .78rem;
+      font-weight: 800;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .handle, .meta { color: var(--md-sys-color-on-surface-variant); font-size: .64rem; }
+    .dot-sep { color: var(--md-sys-color-on-surface-variant); font-size: .6rem; }
+    .avatar {
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+      width: 39px;
+      height: 39px;
+      overflow: hidden;
+      border-radius: 50%;
+      background: var(--md-sys-color-secondary-container);
+      color: var(--md-sys-color-on-secondary-container);
+      font-size: .8rem;
+      font-weight: 800;
+    }
+    .avatar.large { width: 88px; height: 88px; border: 4px solid var(--md-sys-color-surface); font-size: 1.9rem; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .shared-by {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+      color: var(--md-sys-color-on-surface-variant);
+      font-size: .62rem;
+    }
+    .shared-by .icon { width: 14px; height: 14px; }
+    .inline-person {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font-size: inherit;
+      font-weight: 750;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .post-title { margin: 6px 0 3px; font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere; }
+    .post-content {
+      margin: 0;
+      color: var(--md-sys-color-on-surface);
+      font-size: .77rem;
+      line-height: 1.58;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .post-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 4px 0 0 -7px; }
+    .post-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 7px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--md-sys-color-on-surface-variant);
+      font-size: .63rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .post-action:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
+    .post-action .icon { width: 17px; height: 17px; }
+    .post-action.danger:hover { color: var(--md-sys-color-error); }
+    .post-badge {
+      display: inline-flex;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      font-size: .58rem;
+      font-weight: 700;
+    }
+    .post-badge.muted { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); }
+    .post-spacer { flex: 1; }
+    .following-strip { padding: 12px 16px 11px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+    .strip-head, .section-label { color: var(--md-sys-color-on-surface-variant); font-size: .62rem; font-weight: 750; letter-spacing: .04em; }
+    .strip-head span, .section-label span { color: var(--md-sys-color-primary); }
+    .following-people { display: flex; gap: 7px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
+    .follow-chip {
+      display: inline-flex;
+      align-items: center;
+      flex: none;
+      gap: 6px;
+      padding: 4px 9px 4px 4px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 999px;
+      background: var(--md-sys-color-surface-container-lowest);
+      font-size: .64rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .follow-chip:hover { background: var(--md-sys-color-surface-container-high); }
+    .follow-chip .avatar { width: 25px; height: 25px; font-size: .55rem; }
+    .section-label { padding: 13px 16px 8px; }
+    .section-label span { margin-left: 4px; }
+    .profile-top { display: flex; align-items: center; gap: 12px; padding: 4px 10px 4px 8px; }
+    .profile-top .header-line { flex: 1; padding: 7px 6px; }
+    .profile-banner {
+      height: 135px;
+      background:
+        radial-gradient(circle at 24% 18%, color-mix(in srgb, var(--md-sys-color-primary) 50%, transparent) 0 22%, transparent 45%),
+        linear-gradient(125deg, var(--md-sys-color-primary-container), var(--md-sys-color-tertiary-container) 56%, var(--md-sys-color-secondary-container));
+    }
+    .profile-block { padding: 0 16px 10px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+    .profile-avatar-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; min-height: 82px; margin-top: -47px; }
+    .profile-avatar-row .avatar.large { box-shadow: 0 0 0 3px var(--md-sys-color-surface); }
+    .profile-actions { display: flex; align-items: center; gap: 6px; padding-bottom: 4px; }
+    .profile-name { margin: 8px 0 0; font-size: 1.2rem; font-weight: 850; letter-spacing: -.025em; overflow-wrap: anywhere; }
+    .profile-handle { color: var(--md-sys-color-on-surface-variant); font-size: .68rem; }
+    .profile-bio { margin: 11px 0 0; font-size: .77rem; line-height: 1.57; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .profile-id { display: flex; align-items: center; gap: 5px; margin-top: 9px; color: var(--md-sys-color-on-surface-variant); font: .62rem ui-monospace, monospace; overflow-wrap: anywhere; }
+    .profile-id .icon { width: 15px; height: 15px; }
+    .profile-stats { display: flex; gap: 16px; margin-top: 10px; color: var(--md-sys-color-on-surface-variant); font-size: .66rem; }
+    .profile-stats strong { color: var(--md-sys-color-on-surface); }
+    .profile-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+    .profile-tab {
+      position: relative;
+      padding: 12px 8px 11px;
+      border: 0;
+      background: transparent;
+      color: var(--md-sys-color-on-surface-variant);
+      font-size: .75rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .profile-tab:hover { background: var(--md-sys-color-surface-container-low); }
+    .profile-tab.active { color: var(--md-sys-color-on-surface); font-weight: 800; }
+    .profile-tab.active::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      width: 54px;
+      height: 3px;
+      border-radius: 999px 999px 0 0;
+      background: var(--md-sys-color-primary);
+      transform: translateX(-50%);
+    }
+    .settings-wrap { padding: 14px 16px 0; }
+    .settings-preview {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0 16px;
+      border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    }
+    .settings-preview strong { display: block; font-size: .95rem; }
+    .settings-preview small { display: block; margin-top: 3px; color: var(--md-sys-color-on-surface-variant); font-size: .66rem; }
+    .settings-card {
+      display: grid;
+      gap: 12px;
+      margin-top: 16px;
+      padding: 15px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 16px;
+      background: var(--md-sys-color-surface-container-lowest);
+    }
+    .settings-card h3 { margin: 0; font-size: .88rem; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .form-actions .meta { flex: 1; min-width: 110px; }
+    .rightbar {
+      position: sticky;
+      top: 0;
+      align-self: start;
+      display: grid;
+      gap: 12px;
+      max-height: 100vh;
+      padding: 12px 16px 24px 22px;
+      overflow-y: auto;
+    }
+    .rail-card {
+      padding: 13px 14px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 17px;
+      background: var(--md-sys-color-surface-container-lowest);
+    }
+    .rail-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .rail-title { margin: 0 0 9px; font-size: .86rem; font-weight: 800; }
+    .rail-more { padding: 0; border: 0; background: transparent; color: var(--md-sys-color-primary); font-size: .63rem; cursor: pointer; }
+    .rail-me { display: flex; align-items: center; gap: 9px; }
+    .rail-me strong { display: block; font-size: .78rem; }
+    .rail-me small { display: block; margin-top: 2px; color: var(--md-sys-color-on-surface-variant); font-size: .63rem; }
+    .rail-bio { margin: 9px 0; color: var(--md-sys-color-on-surface-variant); font-size: .67rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .rail-link { padding: 0; border: 0; background: transparent; color: var(--md-sys-color-primary); font-size: .65rem; font-weight: 700; cursor: pointer; }
+    .rail-empty { margin: 0; color: var(--md-sys-color-on-surface-variant); font-size: .67rem; line-height: 1.55; }
+    .rail-people { display: grid; gap: 8px; }
+    .rail-person {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+    }
+    .rail-person:hover strong { text-decoration: underline; }
+    .rail-person .avatar { width: 32px; height: 32px; font-size: .68rem; }
+    .rail-person strong { display: block; font-size: .68rem; }
+    .rail-person small { color: var(--md-sys-color-on-surface-variant); font-size: .59rem; }
+    .rail-about .rail-kicker { color: var(--md-sys-color-primary); font-size: .56rem; font-weight: 800; letter-spacing: .1em; }
+    .rail-about p { margin: 7px 0 0; color: var(--md-sys-color-on-surface-variant); font-size: .67rem; line-height: 1.62; }
+    .rail-about .rail-foot { color: var(--md-sys-color-on-surface-variant); opacity: .78; font-size: .6rem; }
+    .welcome-panel { padding: 64px 32px; text-align: center; }
+    .welcome-mark { display: inline-grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); font-size: 1.5rem; font-weight: 850; }
+    .welcome-panel h2 { margin: 17px 0 8px; font-size: 1.35rem; letter-spacing: -.03em; }
+    .welcome-panel p { max-width: 380px; margin: 0 auto 9px; color: var(--md-sys-color-on-surface-variant); font-size: .75rem; line-height: 1.65; }
+    .welcome-connect {
+      display: grid;
+      gap: 11px;
+      width: min(410px, 100%);
+      margin: 22px auto 0;
+      padding: 15px;
+      border: 1px solid var(--md-sys-color-outline-variant);
+      border-radius: 17px;
+      background: var(--md-sys-color-surface-container-lowest);
+      text-align: left;
+    }
+    .welcome-connect st-button { font-size: .78rem; }
+    .welcome-hint { margin: 0; color: var(--md-sys-color-on-surface-variant); font-size: .61rem; line-height: 1.55; }
+    @media (max-width: 1120px) {
+      .app { grid-template-columns: 88px minmax(0, 1fr); }
+      .rightbar { display: none; }
+      .sidebar-inner { padding: 10px 10px 12px; align-items: center; }
+      .brand { padding: 5px 0 18px; }
+      .brand-text, .nav-label, .experiment-label, .account-copy { display: none; }
+      .side-nav { width: 100%; }
+      .side-list st-list-item { width: 52px; align-self: center; }
+      .post-button { width: 50px; height: 50px; padding: 0; border-radius: 50%; }
+      .post-button .nav-label { display: none; }
+      .account-card { width: 52px; height: 52px; justify-content: center; padding: 6px; }
+      #who { justify-content: center; }
+    }
+    @media (max-width: 720px) {
+      .app { display: block; }
+      .sidebar { position: sticky; top: 0; z-index: 40; width: 100%; height: auto; border-bottom: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface); }
+      .sidebar-inner { flex-direction: row; align-items: center; height: auto; padding: 6px 8px; overflow: visible; gap: 3px; }
+      .brand { padding: 0 2px 0 0; }
+      .brand-mark { width: 36px; height: 36px; font-size: .95rem; }
+      .side-nav { flex: 1; min-width: 0; width: auto; overflow-x: auto; }
+      .side-list { flex-direction: row; width: max-content; gap: 0; }
+      .side-list st-list-item { flex: none; width: auto; --st-list-item-padding: 0.45em 0.5em; }
+      .side-list st-list-item .icon { width: 21px; height: 21px; }
+      .post-button, .side-spacer, .experiment-label { display: none; }
+      .account-card { width: 42px; height: 42px; padding: 4px; }
+      .account-card .avatar { width: 32px; height: 32px; }
+      .timeline { border: 0; }
+      .timeline-header { top: 68px; }
+      .composer { padding: 11px 12px 8px; }
+      .post-card { padding: 11px 12px 7px; gap: 9px; }
+      .post-avatar .avatar { width: 36px; height: 36px; }
+      .profile-banner { height: 104px; }
+      .profile-avatar-row { margin-top: -37px; }
+      .profile-avatar-row .avatar.large { width: 73px; height: 73px; font-size: 1.55rem; }
+      .profile-block { padding: 0 12px 10px; }
+      .form-row { grid-template-columns: 1fr; }
+      .settings-wrap { padding: 11px 12px 0; }
+      .notice { position: relative; top: 0; }
+    }
+  </style>
+  <div class="app">
+    <aside class="sidebar" aria-label="侧边导航">
+      <div class="sidebar-inner">
+        <button class="brand" data-tab="square" aria-label="NoneOS SNS 首页">
+          <span class="brand-mark">N</span>
+          <span class="brand-text">NoneOS <em>SNS</em></span>
+        </button>
+        <nav class="side-nav" aria-label="SNS 导航">
+          <st-list class="side-list">
+            <st-list-item button class="side-item" data-tab="square" title="广场" aria-label="广场">
+              <span slot="prefix" data-icon="home"></span><span class="nav-label">广场</span>
+            </st-list-item>
+            <st-list-item button class="side-item" data-tab="following" title="关注" aria-label="关注">
+              <span slot="prefix" data-icon="users"></span><span class="nav-label">关注</span>
+            </st-list-item>
+            <st-list-item button class="side-item" data-tab="mine" title="我的博客" aria-label="我的博客">
+              <span slot="prefix" data-icon="compose"></span><span class="nav-label">我的博客</span>
+            </st-list-item>
+            <st-list-item button class="side-item" data-tab="me" title="我的资料" aria-label="我的资料">
+              <span slot="prefix" data-icon="user"></span><span class="nav-label">我的资料</span>
+            </st-list-item>
+          </st-list>
+        </nav>
+        <button class="post-button" data-action="compose" aria-label="发帖">
+          <span data-icon="compose"></span><span class="nav-label">发帖</span>
+        </button>
+        <div class="side-spacer"></div>
+        <div class="experiment-label">EXPERIMENTAL <span>sns-kit</span></div>
+        <div class="account-card"><span id="who"></span></div>
+      </div>
+    </aside>
+
+    <main class="timeline" aria-label="SNS 内容">
+      <p class="notice" id="notice" role="status" hidden></p>
+      <div id="content">
+        <div class="timeline-loading">正在加载 sns-kit…</div>
+      </div>
+    </main>
+
+    <aside class="rightbar" aria-label="侧栏信息">
+      <section class="rail-card">
+        <h3 class="rail-title">当前身份</h3>
+        <div id="rail-account"></div>
+      </section>
+      <section class="rail-card">
+        <div class="rail-title-row">
+          <h3 class="rail-title">我关注的人</h3>
+          <button class="rail-more" data-tab="following">全部</button>
+        </div>
+        <div id="rail-following"></div>
+      </section>
+      <section class="rail-card rail-about">
+        <div class="rail-kicker">SNS-KIT / EXPERIMENT</div>
+        <p>建立在 Peer 与签名 Store 上的试验性社交层。你公开分享的内容，会成为其他人获取原作者帖子的一个入口。</p>
+        <p class="rail-foot">试验中的 API 与数据结构可能调整或移除。</p>
+      </section>
+    </aside>
+  </div>
+
+  <script>
+    export default ({ load }) => {
+      const DEFAULT_ACCOUNT = "sns-me";
+      const DEFAULT_RELAY = "ws://localhost:8081";
+      const ICONS = {
+        home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5V21h-6v-6H9v6H3v-10.5Z"/></svg>',
+        users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        compose: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+        user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+        refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4"/></svg>',
+        back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
+        eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+        edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+        trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>',
+        repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11V8a2 2 0 0 1 2-2h16"/><path d="m7 22-4-4 4-4"/><path d="M21 13v3a2 2 0 0 1-2 2H3"/></svg>',
+        link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.1-1.1"/></svg>',
+      };
+      let root = document;
+      let PeerUser = null;
+      let Sns = null;
+      let owner = null;
+      let sns = null;
+      let loginAccount = "sns-me";
+      let loginRelay = "ws://localhost:8081";
+      let connecting = false;
+      let activeTab = "square";
+      let profileView = null;
+      let profileTab = "posts";
+      let postRegistry = new Map();
+      let profileCache = new Map();
+      let expandedKeys = new Set();
+      let readingKeys = new Set();
+      let squareData = { posts: [], errors: [], partial: false };
+      let followingList = [];
+      let followingFeedData = { posts: [], errors: [], partial: false };
+      let myPostsData = { records: [], nextCursor: null };
+      let mySharedData = { records: [], nextCursor: null };
+      let loading = { square: false, following: false, mine: false };
+      let editPostId = null;
+      let postDraft = { title: "", content: "" };
+      let profileDraft = { name: "", bio: "", avatar: "" };
+
+      const $ = (selector) => root.querySelector(selector);
+      const icon = (name) => `<span class="icon" aria-hidden="true">${ICONS[name] || ""}</span>`;
+      const esc = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+      const shortId = (id) => {
+        const value = String(id ?? "");
+        return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value;
+      };
+      const timeText = (value) => {
+        const date = new Date(value);
+        return Number.isFinite(date.getTime())
+          ? date.toLocaleString("zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+          : "";
+      };
+      const excerpt = (text, size = 180) => {
+        const value = String(text ?? "");
+        return value.length > size ? `${value.slice(0, size).trimEnd()}…` : value;
+      };
+      const keyOfPost = (post) => `${post.authorId}:${post.id}`;
+      const displayName = (userId) => {
+        const card = userId === owner?.id ? owner.card : profileCache.get(userId);
+        return card?.name || `用户 ${shortId(userId)}`;
+      };
+      const avatarHtml = (profile, userId, large = false) => {
+        const name = profile?.name || `用户 ${String(userId ?? "").slice(0, 4)}`;
+        const src = typeof profile?.avatar === "string" ? profile.avatar.trim() : "";
+        const safeSrc = /^(https?:\/\/|data:image\/)/i.test(src) ? src : "";
+        const content = safeSrc
+          ? `<img src="${esc(safeSrc)}" alt="" loading="lazy">`
+          : esc(Array.from(name)[0]?.toUpperCase() || "?");
+        return `<span class="avatar${large ? " large" : ""}" aria-hidden="true">${content}</span>`;
+      };
+
+      function setNotice(message, tone = "info") {
+        const el = $("#notice");
+        if (!el) return;
+        el.hidden = !message;
+        el.textContent = message || "";
+        if (message) el.dataset.tone = tone;
+      }
+
+      function paintStaticIcons() {
+        for (const el of root.querySelectorAll("[data-icon]")) {
+          el.classList.add("icon");
+          el.innerHTML = ICONS[el.dataset.icon] || "";
+        }
+      }
+
+      function renderRail(connLabel) {
+        const account = $("#rail-account");
+        const following = $("#rail-following");
+        if (account) {
+          account.innerHTML = owner
+            ? `<div class="rail-me">${avatarHtml(owner.card, owner.id)}<div><strong>${esc(owner.card.name || displayName(owner.id))}</strong><small>@${esc(shortId(owner.id))} · ${connLabel}</small></div></div>
+               <p class="rail-bio">${esc(owner.card.bio || "还没有简介。")}</p>
+               <button class="rail-link" data-tab="me">编辑个人资料</button>`
+            : `<p class="rail-empty">连接本地账号后，这里会显示当前身份。</p>`;
+        }
+        if (following) {
+          if (!owner) {
+            following.innerHTML = `<p class="rail-empty">连接后会显示你的关注列表。</p>`;
+          } else if (followingList.length) {
+            following.innerHTML = `<div class="rail-people">${followingList.slice(0, 5).map(({ userId, profile }) => `
+              <button class="rail-person" data-action="open-profile" data-user-id="${esc(userId)}">
+                ${avatarHtml(profile, userId)}
+                <span><strong>${esc(profile?.name || displayName(userId))}</strong><small>@${esc(shortId(userId))}</small></span>
+              </button>`).join("")}</div>`;
+          } else {
+            following.innerHTML = `<p class="rail-empty">还没有关注任何人。进入用户主页后点“关注”。</p>`;
+          }
+        }
+      }
+
+      function updateShell() {
+        const connLabel = connecting ? "连接中…" : owner ? "已连接" : "未连接";
+        const who = $("#who");
+        if (who) {
+          who.innerHTML = owner
+            ? `${avatarHtml(owner.card, owner.id)}<span class="account-copy"><span class="account-name">${esc(owner.card.name || displayName(owner.id))}</span><span class="account-handle">@${esc(shortId(owner.id))} · ${connLabel}</span></span>`
+            : `<span class="avatar" aria-hidden="true">?</span><span class="account-copy"><span class="account-name">${connecting ? "连接中…" : "未连接"}</span><span class="account-handle">在中央连接</span></span>`;
+        }
+        const highlighted = profileView ? profileView.returnTab : activeTab;
+        for (const link of root.querySelectorAll(".side-item")) {
+          link.classList.toggle("active", link.dataset.tab === highlighted);
+        }
+        renderRail(connLabel);
+      }
+
+      function registerPost(post) {
+        const key = keyOfPost(post);
+        postRegistry.set(key, post);
+        return key;
+      }
+
+      function postCard(post, { mode = "feed" } = {}) {
+        const key = registerPost(post);
+        const expanded = expandedKeys.has(key);
+        const authorProfile = post.authorId === owner.id ? owner.card : profileCache.get(post.authorId);
+        const sharedProfile = post.sharedBy
+          ? (post.sharedBy === owner.id ? owner.card : profileCache.get(post.sharedBy))
+          : null;
+        const content = mode === "shared" ? excerpt(post.content, 240) : (expanded ? post.content : excerpt(post.content));
+        const sharedLine = post.sharedBy
+          ? `<div class="shared-by">${icon("repeat")} 由 <button class="inline-person" data-action="open-profile" data-user-id="${esc(post.sharedBy)}">${esc(sharedProfile?.name || displayName(post.sharedBy))}</button> 公开分享</div>`
+          : "";
+        let actions;
+        if (mode === "own") {
+          actions = `<span class="post-badge">我的博客</span><span class="post-spacer"></span>
+            <button class="post-action" data-action="edit-post" data-post-key="${esc(key)}">${icon("edit")}<span>编辑</span></button>
+            <button class="post-action danger" data-action="delete-post" data-post-key="${esc(key)}">${icon("trash")}<span>删除</span></button>`;
+        } else if (mode === "shared") {
+          actions = `<span class="post-badge muted">公开分享</span><span class="post-spacer"></span>
+            <button class="post-action danger" data-action="unshare" data-post-key="${esc(key)}">${icon("trash")}<span>取消分享</span></button>`;
+        } else {
+          actions = `<button class="post-action" data-action="view-post" data-post-key="${esc(key)}">${icon("eye")}<span>${expanded ? "已读" : "阅读全文"}</span></button>`;
+        }
+        return `
+          <article class="post-card">
+            <div class="post-avatar">${avatarHtml(authorProfile, post.authorId)}</div>
+            <div class="post-main">
+              <div class="post-heading">
+                <button class="author-btn" data-action="open-profile" data-user-id="${esc(post.authorId)}">${esc(displayName(post.authorId))}</button>
+                <span class="handle">@${esc(shortId(post.authorId))}</span>
+                <span class="dot-sep">·</span>
+                <span class="meta">${esc(timeText(post.updatedAt))}</span>
+              </div>
+              ${sharedLine}
+              <h3 class="post-title">${esc(post.title)}</h3>
+              <p class="post-content">${esc(content)}</p>
+              <div class="post-actions">${actions}</div>
+            </div>
+          </article>`;
+      }
+
+      function warningBar(errors) {
+        if (!errors?.length) return "";
+        const first = errors[0];
+        return `<div class="warning">部分来源未能加载（${errors.length}）：${esc(first?.message || first?.code || "网络超时")}</div>`;
+      }
+
+      function emptyState(title, detail) {
+        return `<div class="timeline-empty"><strong>${esc(title)}</strong>${esc(detail)}</div>`;
+      }
+
+      function renderWelcome() {
+        return `<div class="welcome-panel">
+          <div class="welcome-mark" aria-hidden="true">N</div>
+          <h2>把消息变成关系，把关系变成可读的内容。</h2>
+          <p>这里是建立在新 NoneOS Peer 与 Store 之上的 SNS 试验场：签名博客、关注、公开分享和可发现的广场。</p>
+          <div class="welcome-connect">
+            <label class="field">
+              <span class="field-label">本地账号</span>
+              <st-input id="account-input" default-value="${esc(loginAccount)}" placeholder="sns-me" aria-label="本地账号"></st-input>
+            </label>
+            <label class="field">
+              <span class="field-label">Relay 地址</span>
+              <st-input id="relay-input" default-value="${esc(loginRelay)}" placeholder="ws://localhost:8081" aria-label="Relay 地址"></st-input>
+            </label>
+            <st-button id="connect-btn" data-action="connect">${connecting ? "连接中…" : "连接并进入"}</st-button>
+            <p class="welcome-hint">页面不提供切换账号。需要体验多个用户时，请打开另一个标签页，用 <code>?account=另一个账号名</code> 进入。</p>
+          </div>
+        </div>`;
+      }
+
+      function feedHeader(mode) {
+        const isFollowing = mode === "following";
+        return `<header class="timeline-header">
+          <div class="header-line">
+            <div>
+              <h2 class="timeline-title">${isFollowing ? "关注" : "广场"}</h2>
+              <p class="timeline-sub">${isFollowing
+                ? "你关注的人当前可读取的博客与公开分享。"
+                : "此刻在线的 SNS 用户，以及他们公开保存的分享；没有全局索引。"}</p>
+            </div>
+            <button class="icon-button" data-action="${isFollowing ? "refresh-following" : "refresh-square"}" aria-label="刷新" title="刷新">${icon("refresh")}</button>
+          </div>
+          <div class="feed-tabs">
+            <button class="feed-tab${isFollowing ? "" : " active"}" data-tab="square">广场</button>
+            <button class="feed-tab${isFollowing ? " active" : ""}" data-tab="following">关注</button>
+          </div>
+        </header>`;
+      }
+
+      function composerCard() {
+        const editing = Boolean(editPostId);
+        return `<section class="composer">
+          <div class="composer-avatar">${avatarHtml(owner.card, owner.id)}</div>
+          <div class="composer-main">
+            <st-input id="post-title" maxlength="120" variant="filled" default-value="${esc(postDraft.title)}" placeholder="标题" aria-label="博客标题"></st-input>
+            <st-textarea id="post-content" rows="2" autosize maxlength="50000" variant="filled" default-value="${esc(postDraft.content)}" placeholder="写下你的想法…" aria-label="博客正文"></st-textarea>
+            <div class="composer-bar">
+              <span class="composer-hint">${editing ? "正在编辑这篇博客" : "发到广场和你的个人主页"}</span>
+              <div class="composer-actions">
+                ${editing ? `<st-button variant="text" data-action="cancel-edit">取消</st-button>` : ""}
+                <st-button data-action="save-post">${editing ? "保存" : "发帖"}</st-button>
+              </div>
+            </div>
+          </div>
+        </section>`;
+      }
+
+      function renderSquare() {
+        const body = loading.square
+          ? `<div class="timeline-loading">正在从在线用户拉取广场…</div>`
+          : squareData.posts.length
+            ? squareData.posts.map((post) => postCard(post)).join("")
+            : emptyState("广场还没有帖子", "发第一篇博客，或者换一个已连接的账号来看看。");
+        return `${feedHeader("square")}
+          ${composerCard()}
+          ${warningBar(squareData.errors)}
+          ${body}`;
+      }
+
+      function renderFollowing() {
+        let body;
+        if (loading.following && !followingList.length) {
+          body = `<div class="timeline-loading">正在读取关注列表…</div>`;
+        } else if (!followingList.length) {
+          body = emptyState("还没有关注任何人", "进入别人的主页后点“关注”。之后你阅读 ta 的博客时，才会保存公开分享。");
+        } else {
+          const strip = `<div class="following-strip">
+            <div class="strip-head">已关注 <span>${followingList.length}</span> 人</div>
+            <div class="following-people">${followingList.map(({ userId, profile }) => `
+              <button class="follow-chip" data-action="open-profile" data-user-id="${esc(userId)}">
+                ${avatarHtml(profile, userId)}<span>${esc(profile?.name || displayName(userId))}</span>
+              </button>`).join("")}</div>
+          </div>`;
+          const feed = loading.following
+            ? `<div class="timeline-loading">正在读取关注动态…</div>`
+            : followingFeedData.posts.length
+              ? followingFeedData.posts.map((post) => postCard(post)).join("")
+              : emptyState("暂时没有关注动态", "被关注的人还没有公开内容，或者他们此刻不在线。");
+          body = `${strip}${warningBar(followingFeedData.errors)}${feed}`;
+        }
+        return `${feedHeader("following")}
+          ${composerCard()}
+          ${body}`;
+      }
+
+      function renderMine() {
+        const body = loading.mine && !myPostsData.records.length
+          ? `<div class="timeline-loading">正在读取我的博客…</div>`
+          : myPostsData.records.length
+            ? myPostsData.records.map((post) => postCard(post, { mode: "own" })).join("")
+            : emptyState("还没有博客", "在上面的框里写下标题和正文，发帖后会由当前身份签名。");
+        return `<header class="timeline-header">
+          <div class="header-line">
+            <div>
+              <h2 class="timeline-title">我的博客</h2>
+              <p class="timeline-sub">签名、可编辑、可删除的 Store 记录。</p>
+            </div>
+            <st-button variant="outlined" data-action="open-profile" data-user-id="${esc(owner.id)}">我的主页</st-button>
+          </div>
+        </header>
+        ${composerCard()}
+        <div class="section-label">已发布 <span>${myPostsData.records.length}</span></div>
+        ${body}`;
+      }
+
+      function renderMe() {
+        const shares = mySharedData.records.length
+          ? mySharedData.records.map((post) => postCard(post, { mode: "shared" })).join("")
+          : emptyState("还没有公开分享", "去广场或关注动态，打开一篇已关注作者的博客。作者还在你的关注列表中时，sns.viewPost() 会把它保存到这里。");
+        return `<header class="timeline-header">
+          <div class="header-line">
+            <div>
+              <h2 class="timeline-title">我的资料</h2>
+              <p class="timeline-sub">修改的是现有 PeerCard，保存后重新签名并发布到 SNS。</p>
+            </div>
+            <st-button variant="outlined" data-action="open-profile" data-user-id="${esc(owner.id)}">我的主页</st-button>
+          </div>
+        </header>
+        <div class="settings-wrap">
+          <div class="settings-preview">
+            ${avatarHtml(owner.card, owner.id, true)}
+            <div><strong>${esc(owner.card.name || "未命名用户")}</strong><small>@${esc(shortId(owner.id))}</small></div>
+          </div>
+          <div class="settings-card">
+            <h3>编辑个人资料</h3>
+            <div class="form-row">
+              <label class="field">
+                <span class="field-label">昵称</span>
+                <st-input id="profile-name" maxlength="80" default-value="${esc(profileDraft.name)}" placeholder="你的昵称" aria-label="昵称"></st-input>
+              </label>
+              <label class="field">
+                <span class="field-label">头像地址（可选）</span>
+                <st-input id="profile-avatar" default-value="${esc(profileDraft.avatar)}" placeholder="https://… 或 data:image/…" aria-label="头像地址"></st-input>
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-label">简介</span>
+              <st-textarea id="profile-bio" rows="3" maxlength="500" default-value="${esc(profileDraft.bio)}" placeholder="介绍一下自己…" aria-label="个人简介"></st-textarea>
+            </label>
+            <div class="form-actions">
+              <st-button data-action="save-profile">保存资料</st-button>
+              <span class="meta">公开资料、博客和分享都使用普通 Store 的可见性，请不要放私密内容。</span>
+            </div>
+          </div>
+        </div>
+        <div class="section-label">我的公开分享 <span>${mySharedData.records.length}</span></div>
+        ${shares}`;
+      }
+
+      function renderProfileView() {
+        const view = profileView;
+        const page = view.page;
+        const cached = profileCache.get(view.id);
+        const headerTitle = page?.profile?.name || cached?.name || "个人主页";
+        if (view.loading && !page) {
+          return `<header class="timeline-header profile-top">
+            <button class="icon-button" data-action="back" aria-label="返回">${icon("back")}</button>
+            <div class="header-line"><div><h2 class="timeline-title">${esc(headerTitle)}</h2><p class="timeline-sub">正在读取资料…</p></div></div>
+          </header>
+          <div class="timeline-loading">正在读取用户资料与内容…</div>`;
+        }
+        if (!page) {
+          return `<header class="timeline-header profile-top">
+            <button class="icon-button" data-action="back" aria-label="返回">${icon("back")}</button>
+            <div class="header-line"><div><h2 class="timeline-title">${esc(headerTitle)}</h2></div></div>
+          </header>
+          ${emptyState("无法读取这个用户", view.error || "用户可能不在线。")}`;
+        }
+
+        const profile = page.profile || cached || null;
+        const self = view.id === owner.id;
+        const posts = page.posts.records;
+        const shared = page.shared.records;
+        const activeProfileTab = profileTab === "shared" ? "shared" : "posts";
+        const tabBody = activeProfileTab === "shared"
+          ? (shared.length
+              ? shared.map((post) => postCard(post)).join("")
+              : emptyState("还没有公开分享", "这个用户还没有保存并公开分享任何内容。"))
+          : (posts.length
+              ? posts.map((post) => postCard(post)).join("")
+              : emptyState("还没有博客", "这个用户还没有发布任何博客。"));
+
+        return `<header class="timeline-header profile-top">
+          <button class="icon-button" data-action="back" aria-label="返回">${icon("back")}</button>
+          <div class="header-line">
+            <div>
+              <h2 class="timeline-title">${esc(profile?.name || displayName(view.id))}</h2>
+              <p class="timeline-sub">${posts.length} 篇博客</p>
+            </div>
+          </div>
+        </header>
+        <div class="profile-banner"></div>
+        <div class="profile-block">
+          <div class="profile-avatar-row">
+            ${avatarHtml(profile, view.id, true)}
+            <div class="profile-actions">
+              ${self
+                ? `<st-button variant="outlined" data-tab="me">编辑资料</st-button>`
+                : `<st-button variant="${page.isFollowing ? "outlined" : "filled"}" data-action="toggle-follow" data-user-id="${esc(view.id)}">${page.isFollowing ? "已关注" : "关注"}</st-button>`}
+            </div>
+          </div>
+          <h2 class="profile-name">${esc(profile?.name || displayName(view.id))}</h2>
+          <div class="profile-handle">@${esc(shortId(view.id))}</div>
+          <p class="profile-bio">${esc(profile?.bio || "还没有简介。")}</p>
+          <div class="profile-id">${icon("link")}<span>${esc(view.id)}</span></div>
+          <div class="profile-stats"><span><strong>${posts.length}</strong> 博客</span><span><strong>${shared.length}</strong> 公开分享</span></div>
+        </div>
+        <div class="profile-tabs">
+          <button class="profile-tab${activeProfileTab === "posts" ? " active" : ""}" data-action="profile-tab" data-profile-tab="posts">博客</button>
+          <button class="profile-tab${activeProfileTab === "shared" ? " active" : ""}" data-action="profile-tab" data-profile-tab="shared">公开分享</button>
+        </div>
+        ${warningBar(page.errors)}
+        ${tabBody}`;
+      }
+
+      function render() {
+        if (!root || !$("#content")) return;
+        postRegistry.clear();
+        const content = $("#content");
+        if (!owner || !sns) {
+          content.innerHTML = renderWelcome();
+        } else if (profileView) {
+          content.innerHTML = renderProfileView();
+        } else if (activeTab === "following") {
+          content.innerHTML = renderFollowing();
+        } else if (activeTab === "mine") {
+          content.innerHTML = renderMine();
+        } else if (activeTab === "me") {
+          content.innerHTML = renderMe();
+        } else {
+          content.innerHTML = renderSquare();
+        }
+        updateShell();
+      }
+
+      function rememberProfile(card) {
+        if (!card?.userId) return;
+        profileCache.set(card.userId, card);
+      }
+
+      async function loadProfileCard(userId) {
+        if (!userId) return null;
+        if (userId === owner?.id) return owner.card;
+        if (profileCache.has(userId)) return profileCache.get(userId);
+        try {
+          const card = await sns.profileOf(userId);
+          if (card) {
+            rememberProfile(card);
+            return card;
+          }
+        } catch {
+          // 单个资料读取失败不阻断广场或页面主体。
+        }
+        return null;
+      }
+
+      async function hydrateProfiles(ids) {
+        const unique = [...new Set(ids.filter(Boolean))];
+        await Promise.all(unique.map((id) => loadProfileCard(id)));
+      }
+
+      function resetStateForOwner() {
+        activeTab = "square";
+        profileView = null;
+        profileTab = "posts";
+        setNotice("");
+        expandedKeys = new Set();
+        readingKeys = new Set();
+        squareData = { posts: [], errors: [], partial: false };
+        followingList = [];
+        followingFeedData = { posts: [], errors: [], partial: false };
+        myPostsData = { records: [], nextCursor: null };
+        mySharedData = { records: [], nextCursor: null };
+        loading = { square: false, following: false, mine: false };
+        editPostId = null;
+        postDraft = { title: "", content: "" };
+        profileDraft = {
+          name: owner.card.name || "",
+          bio: owner.card.bio || "",
+          avatar: owner.card.avatar || "",
+        };
+        profileCache = new Map();
+        profileCache.set(owner.id, owner.card);
+        postRegistry = new Map();
+      }
+
+      async function refreshSquare() {
+        if (!sns) return;
+        const currentSns = sns;
+        loading.square = true;
+        render();
+        try {
+          const page = await currentSns.square({ limit: 30, timeout: 4000 });
+          if (sns !== currentSns) return;
+          squareData = page;
+          await hydrateProfiles(page.posts.flatMap((post) => [post.authorId, post.sharedBy]));
+          if (sns !== currentSns) return;
+          if (page.errors.length) setNotice("广场有部分来源没有返回，结果可能不完整。", "warn");
+        } catch (error) {
+          if (sns === currentSns) setNotice(`广场加载失败：${error?.message || error}`, "error");
+        } finally {
+          if (sns === currentSns) {
+            loading.square = false;
+            render();
+          }
+        }
+      }
+
+      async function refreshFollowing() {
+        if (!sns) return;
+        const currentSns = sns;
+        loading.following = true;
+        render();
+        try {
+          const ids = await currentSns.following();
+          if (sns !== currentSns) return;
+          const profiles = await Promise.all(ids.map(async (userId) => ({
+            userId,
+            profile: await loadProfileCard(userId),
+          })));
+          let feed = { posts: [], errors: [], partial: false };
+          if (ids.length) feed = await currentSns.followingFeed({ limit: 30, timeout: 4000 });
+          if (sns !== currentSns) return;
+          await hydrateProfiles(feed.posts.flatMap((post) => [post.authorId, post.sharedBy]));
+          if (sns !== currentSns) return;
+          followingList = profiles;
+          followingFeedData = feed;
+        } catch (error) {
+          if (sns === currentSns) setNotice(`关注内容加载失败：${error?.message || error}`, "error");
+        } finally {
+          if (sns === currentSns) {
+            loading.following = false;
+            render();
+          }
+        }
+      }
+
+      async function refreshMine() {
+        if (!sns) return;
+        const currentSns = sns;
+        loading.mine = true;
+        render();
+        try {
+          const [posts, shared] = await Promise.all([
+            currentSns.myPosts({ limit: 50 }),
+            currentSns.sharedBy(currentSns.owner.id, { limit: 50 }),
+          ]);
+          if (sns !== currentSns) return;
+          myPostsData = posts;
+          mySharedData = shared;
+        } catch (error) {
+          if (sns === currentSns) setNotice(`个人内容加载失败：${error?.message || error}`, "error");
+        } finally {
+          if (sns === currentSns) {
+            loading.mine = false;
+            render();
+          }
+        }
+      }
+
+      async function connectCurrent() {
+        if (connecting || owner || !PeerUser || !Sns) return;
+        const account = loginAccount.trim();
+        const relay = loginRelay.trim();
+        if (!account) {
+          setNotice("请填写本地账号名。", "error");
+          return;
+        }
+        if (!relay) {
+          setNotice("请填写 Relay 地址。", "error");
+          return;
+        }
+        connecting = true;
+        setNotice("正在连接 Relay，并声明 SNS 服务…", "info");
+        render();
+        let nextOwner = null;
+        let nextSns = null;
+        try {
+          nextOwner = await PeerUser.ensure(account);
+          await nextOwner.connect(relay);
+          nextSns = Sns.open(nextOwner);
+          await nextSns.serve();
+          owner = nextOwner;
+          sns = nextSns;
+          resetStateForOwner();
+          connecting = false;
+          render();
+          await Promise.all([refreshSquare(), refreshFollowing(), refreshMine()]);
+          setNotice(`已以「${owner.card.name || displayName(owner.id)}」进入 SNS。`, "success");
+          render();
+        } catch (error) {
+          try { nextOwner?.close?.(); } catch {}
+          connecting = false;
+          setNotice(`连接失败：${error?.message || error}`, "error");
+          render();
+        }
+      }
+
+      async function openUser(userId) {
+        if (!sns) return;
+        const currentSns = sns;
+        profileView = { id: userId, returnTab: activeTab, page: null, loading: true, error: null };
+        profileTab = "posts";
+        render();
+        try {
+          const page = await currentSns.user(userId, { limit: 30, timeout: 4000 });
+          if (sns !== currentSns || profileView?.id !== userId) return;
+          if (page.profile) rememberProfile(page.profile);
+          await hydrateProfiles([
+            ...page.posts.records.map((post) => post.authorId),
+            ...page.shared.records.flatMap((post) => [post.authorId, post.sharedBy]),
+          ]);
+          if (sns !== currentSns || profileView?.id !== userId) return;
+          profileView.page = page;
+        } catch (error) {
+          if (sns === currentSns && profileView?.id === userId) profileView.error = error?.message || String(error);
+        } finally {
+          if (sns === currentSns && profileView?.id === userId) {
+            profileView.loading = false;
+            render();
+          }
+        }
+      }
+
+      async function readPost(key) {
+        const post = postRegistry.get(key);
+        if (!post || !sns || readingKeys.has(key)) return;
+        readingKeys.add(key);
+        try {
+          const result = await sns.viewPost(post);
+          expandedKeys.add(key);
+          if (result.shared) {
+            setNotice(`已记录阅读，并保存到你的公开分享：《${post.title}》`, "success");
+            await refreshMine();
+          } else if (post.authorId === owner.id) {
+            setNotice("这是你自己的博客。", "info");
+          } else {
+            setNotice("已记录阅读。关注原作者后，下次阅读会把内容保存并公开分享。", "info");
+          }
+          render();
+        } catch (error) {
+          setNotice(`阅读失败：${error?.message || error}`, "error");
+        } finally {
+          readingKeys.delete(key);
+        }
+      }
+
+      async function savePost() {
+        const title = ($("#post-title")?.value || "").trim();
+        const content = $("#post-content")?.value || "";
+        if (!title || !content.trim()) {
+          setNotice("请填写博客标题和正文。", "error");
+          return;
+        }
+        try {
+          if (editPostId) {
+            await sns.editPost(editPostId, { title, content });
+            editPostId = null;
+            setNotice("修改已保存并重新签名。", "success");
+          } else {
+            await sns.publishPost({ title, content });
+            setNotice("博客已发布。", "success");
+          }
+          postDraft = { title: "", content: "" };
+          if (activeTab === "square") await Promise.all([refreshMine(), refreshSquare()]);
+          else if (activeTab === "following") await Promise.all([refreshMine(), refreshFollowing()]);
+          else await refreshMine();
+        } catch (error) {
+          setNotice(`保存失败：${error?.message || error}`, "error");
+        }
+      }
+
+      function startEdit(key) {
+        const post = postRegistry.get(key);
+        if (!post) return;
+        editPostId = post.id;
+        postDraft = { title: post.title, content: post.content };
+        activeTab = "mine";
+        profileView = null;
+        render();
+        root.querySelector("#post-title")?.focus?.();
+      }
+
+      async function deleteOwnPost(key) {
+        const post = postRegistry.get(key);
+        if (!post) return;
+        if (!window.confirm(`确定删除《${post.title}》吗？`)) return;
+        try {
+          await sns.deletePost(post.id);
+          if (editPostId === post.id) {
+            editPostId = null;
+            postDraft = { title: "", content: "" };
+          }
+          setNotice("博客已删除（Store tombstone）。", "success");
+          await refreshMine();
+        } catch (error) {
+          setNotice(`删除失败：${error?.message || error}`, "error");
+        }
+      }
+
+      async function saveProfile() {
+        const name = ($("#profile-name")?.value || "").trim();
+        const bio = $("#profile-bio")?.value || "";
+        const avatar = ($("#profile-avatar")?.value || "").trim();
+        if (!name) {
+          setNotice("昵称不能为空。", "error");
+          return;
+        }
+        try {
+          const card = await sns.updateProfile({ name, bio, avatar });
+          rememberProfile(card);
+          profileDraft = { name: card.name || "", bio: card.bio || "", avatar: card.avatar || "" };
+          setNotice("资料已更新、签名并发布。", "success");
+          render();
+        } catch (error) {
+          setNotice(`资料保存失败：${error?.message || error}`, "error");
+        }
+      }
+
+      async function toggleFollow(userId) {
+        if (!userId) return;
+        try {
+          const following = await sns.isFollowing(userId);
+          if (following) await sns.unfollow(userId);
+          else await sns.follow(userId);
+          if (profileView?.id === userId && profileView.page) profileView.page.isFollowing = !following;
+          setNotice(following ? "已取消关注。已保存的公开分享仍会保留。" : "已关注。接下来打开 ta 的博客就会自动保存公开分享。", "success");
+          render();
+          await refreshFollowing();
+        } catch (error) {
+          setNotice(`关注操作失败：${error?.message || error}`, "error");
+        }
+      }
+
+      async function unfollowUser(userId) {
+        if (!userId) return;
+        try {
+          await sns.unfollow(userId);
+          if (profileView?.id === userId && profileView.page) profileView.page.isFollowing = false;
+          setNotice("已取消关注。已保存的公开分享仍会保留。", "success");
+          render();
+          await refreshFollowing();
+        } catch (error) {
+          setNotice(`取消关注失败：${error?.message || error}`, "error");
+        }
+      }
+
+      async function unsharePost(key) {
+        const post = postRegistry.get(key);
+        if (!post) return;
+        try {
+          await sns.unshare(post);
+          setNotice("已取消公开分享。", "success");
+          await refreshMine();
+        } catch (error) {
+          setNotice(`取消分享失败：${error?.message || error}`, "error");
+        }
+      }
+
+      async function dispatchClick(event) {
+        const target = event.target?.closest?.("[data-tab], [data-action]");
+        if (!target) return;
+        if (target.dataset.tab) {
+          if (connecting) return;
+          activeTab = target.dataset.tab;
+          profileView = null;
+          setNotice("");
+          render();
+          if (activeTab === "following" && owner && !followingList.length && !loading.following) {
+            await refreshFollowing();
+          }
+          return;
+        }
+        const action = target.dataset.action;
+        try {
+          if (action === "connect") return await connectCurrent();
+          if (action === "compose") {
+            activeTab = "mine";
+            profileView = null;
+            render();
+            root.querySelector("#post-title")?.focus?.();
+            return;
+          }
+          if (action === "back") {
+            profileView = null;
+            render();
+            return;
+          }
+          if (action === "profile-tab") {
+            profileTab = target.dataset.profileTab === "shared" ? "shared" : "posts";
+            render();
+            return;
+          }
+          if (!sns || connecting) return;
+          if (action === "refresh-square") return await refreshSquare();
+          if (action === "refresh-following") return await refreshFollowing();
+          if (action === "open-profile") return await openUser(target.dataset.userId);
+          if (action === "view-post") return await readPost(target.dataset.postKey);
+          if (action === "save-post") return await savePost();
+          if (action === "edit-post") return startEdit(target.dataset.postKey);
+          if (action === "cancel-edit") {
+            editPostId = null;
+            postDraft = { title: "", content: "" };
+            render();
+            return;
+          }
+          if (action === "delete-post") return await deleteOwnPost(target.dataset.postKey);
+          if (action === "save-profile") return await saveProfile();
+          if (action === "toggle-follow") return await toggleFollow(target.dataset.userId);
+          if (action === "unfollow") return await unfollowUser(target.dataset.userId);
+          if (action === "unshare") return await unsharePost(target.dataset.postKey);
+        } catch (error) {
+          setNotice(error?.message || String(error), "error");
+        }
+      }
+
+      function handleInput(event) {
+        const target = event.target;
+        if (!target?.id) return;
+        if (target.id === "account-input") loginAccount = target.value || "";
+        else if (target.id === "relay-input") loginRelay = target.value || "";
+        else if (target.id === "post-title") postDraft.title = target.value || "";
+        else if (target.id === "post-content") postDraft.content = target.value || "";
+        else if (target.id === "profile-name") profileDraft.name = target.value || "";
+        else if (target.id === "profile-bio") profileDraft.bio = target.value || "";
+        else if (target.id === "profile-avatar") profileDraft.avatar = target.value || "";
+      }
+
+      return {
+        attached() {
+          const host = this;
+          (async () => {
+            await Promise.resolve();
+            root = host.shadow.$(".app").ele;
+            paintStaticIcons();
+            root.addEventListener("click", (event) => { void dispatchClick(event); });
+            root.addEventListener("input", handleInput);
+            try {
+              const [peerModule, snsModule] = await Promise.all([
+                load("/nos/peer/index.js"),
+                load("/nos-lib/sns-kit/index.js"),
+              ]);
+              PeerUser = peerModule.PeerUser;
+              Sns = snsModule.Sns;
+              await Promise.allSettled([
+                customElements.whenDefined("st-input"),
+                customElements.whenDefined("st-textarea"),
+              ]);
+              const params = new URLSearchParams(globalThis.location.search);
+              loginAccount = params.get("account") || DEFAULT_ACCOUNT;
+              loginRelay = params.get("relay") || DEFAULT_RELAY;
+              render();
+              await connectCurrent();
+            } catch (error) {
+              setNotice(`初始化失败：${error?.message || error}`, "error");
+              $("#content").innerHTML = emptyState("SNS 无法启动", "请确认 NoneOS 与 Relay 已启动，然后刷新页面。");
+            }
+          })();
+        },
+        detached() {
+          try { owner?.close(); } catch {}
+          owner = null;
+          sns = null;
+        },
+      };
+    };
+  </script>
+</template>

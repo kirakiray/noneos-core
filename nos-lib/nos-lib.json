@@ -1,7 +1,7 @@
 {
-  "version": 1797562950664,
+  "version": 1797773120752,
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1797562950664,
+  "signTime": 1797773120752,
   "hashes": [
     {
       "path": "_install/_install-nos.html",
@@ -42,7 +42,12 @@
       "path": "nos-version/nos-version.html",
       "hash": "573ebcf83cdb27402b4e15f1e007734b238d97f1a83afed3a58b42648de2667d",
       "size": 5345
+    },
+    {
+      "path": "sns-kit/index.js",
+      "hash": "d3d1daecfa27e058103e4fb6a2e518291fa406aa2ffef25186d8583231ffa8fe",
+      "size": 22561
     }
   ],
-  "signature": "IsHpPg7L79Y00nt2UGTkJlQLRD2x6n4ti+OJe+moshGlVNdDefdUgideelt1TAyZyqITNmYd6S2jJ+5ouXTlUw=="
+  "signature": "vq55RTVYDejf08cZC6BmY5O6M+JNPbWjbnG+a7d7DOZBRBtmxn/qOQJHFLDROlqH8d91fzA9KECC4byB8Vmqtg=="
 }
