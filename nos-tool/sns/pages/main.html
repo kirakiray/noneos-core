@@ -704,6 +704,7 @@
       .welcome-panel h2 { font-size: 1.28rem; }
     }
   </style>
+  <slot hidden></slot>
   <div class="app">
     <aside class="sidebar" aria-label="侧边导航">
       <div class="sidebar-inner">
@@ -804,6 +805,7 @@
       let editPostId = null;
       let postDraft = { title: "", content: "" };
       let profileDraft = { name: "", bio: "", avatar: "" };
+      let pageHost = null;
 
       const $ = (selector) => root.querySelector(selector);
       const icon = (name) => `<span class="icon" aria-hidden="true">${ICONS[name] || ""}</span>`;
@@ -840,6 +842,152 @@
           : esc(Array.from(name)[0]?.toUpperCase() || "?");
         return `<span class="avatar${large ? " large" : ""}" aria-hidden="true">${content}</span>`;
       };
+      const TAB_VIEWS = new Set(["square", "following", "mine", "me"]);
+
+      function hashRouteQuery() {
+        const raw = globalThis.location.hash.replace(/^#/, "");
+        const mark = raw.indexOf("?");
+        return new URLSearchParams(mark >= 0 ? raw.slice(mark + 1) : "");
+      }
+
+      function legacyMainRedirect() {
+        const rawHash = globalThis.location.hash.replace(/^#/, "");
+        if (!rawHash) return "";
+        const mark = rawHash.indexOf("?");
+        const path = mark >= 0 ? rawHash.slice(0, mark) : rawHash;
+        if (!path.endsWith("/main.html")) return "";
+        const legacy = new URLSearchParams(mark >= 0 ? rawHash.slice(mark + 1) : "");
+        const outer = new URLSearchParams(globalThis.location.search);
+        const pick = (key) => legacy.get(key) ?? outer.get(key);
+        const params = new URLSearchParams();
+        params.set("account", pick("account") || DEFAULT_ACCOUNT);
+        params.set("relay", pick("relay") || DEFAULT_RELAY);
+        let file = "square.html";
+        const legacyView = pick("view");
+        if (legacyView === "profile" && pick("user")) {
+          file = "profile.html";
+          params.set("user", pick("user"));
+          params.set("ptab", pick("ptab") === "shared" ? "shared" : "posts");
+          params.set("from", TAB_VIEWS.has(pick("from")) ? pick("from") : "square");
+        } else if (TAB_VIEWS.has(legacyView)) {
+          file = `${legacyView}.html`;
+        }
+        const base = new URL(`./${file}`, pageHost?.src || globalThis.location.href);
+        return `#${base.pathname}?${params.toString()}`;
+      }
+
+      function routeFromSource(source) {
+        const raw = String(source || globalThis.location.href);
+        let url = null;
+        if (raw.includes("#")) {
+          const fragment = raw.slice(raw.indexOf("#") + 1);
+          if (fragment) url = new URL(fragment, globalThis.location.origin);
+        }
+        if (!url) url = new URL(raw, globalThis.location.href);
+        const params = url.searchParams;
+        const file = url.pathname.split("/").pop();
+        if (file === "profile.html" && params.get("user")) {
+          return {
+            view: "profile",
+            userId: params.get("user"),
+            profileTab: params.get("ptab") === "shared" ? "shared" : "posts",
+            from: TAB_VIEWS.has(params.get("from")) ? params.get("from") : "square",
+          };
+        }
+        const tab = file.endsWith(".html") ? file.slice(0, -5) : file;
+        if (TAB_VIEWS.has(tab)) return { view: tab };
+        if (file === "main.html") {
+          // 兼容旧版单页 hash query，连接后会自动迁到嵌套子路由。
+          const legacy = params.has("view") ? params : new URLSearchParams(globalThis.location.search);
+          const view = legacy.get("view");
+          if (view === "profile" && legacy.get("user")) {
+            return {
+              view: "profile",
+              userId: legacy.get("user"),
+              profileTab: legacy.get("ptab") === "shared" ? "shared" : "posts",
+              from: TAB_VIEWS.has(legacy.get("from")) ? legacy.get("from") : "square",
+            };
+          }
+          return { view: TAB_VIEWS.has(view) ? view : "square" };
+        }
+        return { view: "square" };
+      }
+
+      function routeParamsForOwner() {
+        const params = new URLSearchParams();
+        if (owner) params.set("account", owner.account);
+        params.set("relay", loginRelay);
+        return params;
+      }
+
+      function tabRouteHref(tab) {
+        return `./${tab}.html?${routeParamsForOwner().toString()}`;
+      }
+
+      function profileRouteHref(userId, tab = profileTab, from = activeTab) {
+        const params = routeParamsForOwner();
+        params.set("user", userId);
+        params.set("ptab", tab === "shared" ? "shared" : "posts");
+        params.set("from", TAB_VIEWS.has(from) ? from : "square");
+        return `./profile.html?${params.toString()}`;
+      }
+
+      function currentRouteHref() {
+        if (profileView) return profileRouteHref(profileView.id, profileTab, profileView.returnTab);
+        return tabRouteHref(activeTab);
+      }
+
+      function resolvedRouteHref(href) {
+        return new URL(href, pageHost?.src || globalThis.location.href).href;
+      }
+
+      async function canonicalizeRoute() {
+        if (!owner) return;
+        const href = currentRouteHref();
+        if (pageHost?.app?.current?.src !== resolvedRouteHref(href)) {
+          await pageHost.replace(href);
+        }
+      }
+
+      function cleanupLegacyQuery() {
+        const url = new URL(globalThis.location.href);
+        let changed = false;
+        for (const key of ["account", "relay", "view", "user", "ptab", "from"]) {
+          if (url.searchParams.has(key)) {
+            url.searchParams.delete(key);
+            changed = true;
+          }
+        }
+        if (changed) {
+          globalThis.history.replaceState(globalThis.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+        }
+      }
+
+      async function applyRoute(source) {
+        if (!owner || !sns) return;
+        const route = routeFromSource(source);
+        setNotice("");
+        if (route.view === "profile") {
+          if (profileView?.id === route.userId) {
+            activeTab = route.from;
+            profileTab = route.profileTab;
+            profileView.returnTab = route.from;
+            render();
+            return;
+          }
+          activeTab = route.from;
+          profileTab = route.profileTab;
+          await openUser(route.userId);
+          return;
+        }
+        activeTab = route.view;
+        profileView = null;
+        profileTab = "posts";
+        render();
+        if (route.view === "following" && !followingList.length && !loading.following) {
+          await refreshFollowing();
+        }
+      }
 
       function setNotice(message, tone = "info") {
         const el = $("#notice");
@@ -1346,10 +1494,15 @@
           await nextSns.serve();
           owner = nextOwner;
           sns = nextSns;
+          loginAccount = account;
+          loginRelay = relay;
           resetStateForOwner();
           connecting = false;
           render();
           await Promise.all([refreshSquare(), refreshFollowing(), refreshMine()]);
+          await applyRoute(pageHost?.app?.current?.src || globalThis.location.href);
+          await canonicalizeRoute();
+          cleanupLegacyQuery();
           setNotice(`已以「${owner.card.name || displayName(owner.id)}」进入 SNS。`, "success");
           render();
         } catch (error) {
@@ -1364,7 +1517,6 @@
         if (!sns) return;
         const currentSns = sns;
         profileView = { id: userId, returnTab: activeTab, page: null, loading: true, error: null };
-        profileTab = "posts";
         render();
         try {
           const page = await currentSns.user(userId, { limit: 30, timeout: 4000 });
@@ -1521,44 +1673,64 @@
         }
       }
 
+      async function navigateToTab(tab) {
+        if (!owner || connecting || !TAB_VIEWS.has(tab)) return;
+        const href = tabRouteHref(tab);
+        if (pageHost?.app?.current?.src === resolvedRouteHref(href)) {
+          setNotice("");
+          render();
+          return;
+        }
+        await pageHost.goto(href);
+      }
+
+      async function navigateToProfile(userId) {
+        if (!owner || connecting || !userId) return;
+        await pageHost.goto(profileRouteHref(userId, "posts", activeTab));
+      }
+
       async function dispatchClick(event) {
         const target = event.target?.closest?.("[data-tab], [data-action]");
         if (!target) return;
         if (target.dataset.tab) {
-          if (connecting) return;
-          activeTab = target.dataset.tab;
-          profileView = null;
-          setNotice("");
-          render();
-          if (activeTab === "following" && owner && !followingList.length && !loading.following) {
-            await refreshFollowing();
-          }
+          await navigateToTab(target.dataset.tab);
           return;
         }
         const action = target.dataset.action;
         try {
           if (action === "connect") return await connectCurrent();
           if (action === "compose") {
-            activeTab = "mine";
-            profileView = null;
-            render();
+            await navigateToTab("mine");
             root.querySelector("#post-title")?.focus?.();
             return;
           }
           if (action === "back") {
-            profileView = null;
-            render();
+            if (!profileView) return;
+            const href = tabRouteHref(profileView.returnTab || "square");
+            if (pageHost?.app?.current?.src === resolvedRouteHref(href)) {
+              profileView = null;
+              render();
+            } else {
+              await pageHost.replace(href);
+            }
             return;
           }
           if (action === "profile-tab") {
-            profileTab = target.dataset.profileTab === "shared" ? "shared" : "posts";
-            render();
+            if (!profileView) return;
+            const tab = target.dataset.profileTab === "shared" ? "shared" : "posts";
+            const href = profileRouteHref(profileView.id, tab, profileView.returnTab);
+            if (pageHost?.app?.current?.src === resolvedRouteHref(href)) {
+              profileTab = tab;
+              render();
+            } else {
+              await pageHost.replace(href);
+            }
             return;
           }
           if (!sns || connecting) return;
           if (action === "refresh-square") return await refreshSquare();
           if (action === "refresh-following") return await refreshFollowing();
-          if (action === "open-profile") return await openUser(target.dataset.userId);
+          if (action === "open-profile") return await navigateToProfile(target.dataset.userId);
           if (action === "view-post") return await readPost(target.dataset.postKey);
           if (action === "save-post") return await savePost();
           if (action === "edit-post") return startEdit(target.dataset.postKey);
@@ -1591,8 +1763,20 @@
       }
 
       return {
+        routerChange({ current }) {
+          if (!owner || !sns || connecting) return;
+          void applyRoute(current?.src || globalThis.location.href).catch((error) => {
+            setNotice(`页面切换失败：${error?.message || error}`, "error");
+          });
+        },
         attached() {
           const host = this;
+          pageHost = host;
+          const legacyRedirect = legacyMainRedirect();
+          if (legacyRedirect) {
+            globalThis.location.replace(`${globalThis.location.pathname}${legacyRedirect}`);
+            return;
+          }
           (async () => {
             await Promise.resolve();
             root = host.shadow.$(".app").ele;
@@ -1610,9 +1794,10 @@
                 customElements.whenDefined("st-input"),
                 customElements.whenDefined("st-textarea"),
               ]);
-              const params = new URLSearchParams(globalThis.location.search);
-              loginAccount = params.get("account") || DEFAULT_ACCOUNT;
-              loginRelay = params.get("relay") || DEFAULT_RELAY;
+              const params = hashRouteQuery();
+              const legacyParams = new URLSearchParams(globalThis.location.search);
+              loginAccount = params.get("account") || legacyParams.get("account") || DEFAULT_ACCOUNT;
+              loginRelay = params.get("relay") || legacyParams.get("relay") || DEFAULT_RELAY;
               render();
               await connectCurrent();
             } catch (error) {
@@ -1622,6 +1807,7 @@
           })();
         },
         detached() {
+          pageHost = null;
           try { owner?.close(); } catch {}
           owner = null;
           sns = null;

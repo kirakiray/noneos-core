@@ -29,9 +29,25 @@
 5. 点开 `sns-a` 的博客“阅读全文”，再新开第三个标签页访问 `/nos-tool/sns/?account=sns-c`；
 6. 关闭 `sns-a` 的标签页，刷新 `sns-c` 的广场，就能从 `sns-b` 的公开分享里看到 `sns-a` 的博客。
 
-地址参数支持 `?account=sns-me&relay=ws://localhost:8081`，用来指定当前标签页的本地账号和 Relay。
+页面使用 `o-router` 嵌套路由：`pages/main.html` 是共享布局和状态父页，
+`pages/square.html`、`following.html`、`mine.html`、`me.html`、`profile.html`
+是只声明 `parent = "./main.html"` 的子路由。切换子页时父页不会销毁，
+SNS 连接和已加载数据保持不动。
+
+路由地址在 hash 里，账号、Relay 和具体子页面参数也写在子页面路径的 query 中：
+
+```
+/nos-tool/sns/#/nos-tool/sns/pages/following.html?account=sns-me&relay=ws%3A%2F%2Flocalhost%3A8081
+/nos-tool/sns/#/nos-tool/sns/pages/profile.html?account=sns-me&relay=ws%3A%2F%2Flocalhost%3A8081&user=…&ptab=posts&from=square
+```
+
+刚打开时也兼容旧的 `?account=…&relay=…` 外层参数，以及旧的
+`main.html?view=…` hash 路由，会自动迁移到嵌套子路由。
 
 每个页面固定使用开始时指定的本地账号，不提供页面内账号切换。需要体验多个用户时，请打开多个标签页并使用不同的 `account` 参数。
+
+刷新页面或使用浏览器前进后退时，`o-router` 会按当前子页面路由恢复视图；
+个人页的 `ptab=posts|shared` 会保留标签页，`from=…` 用于返回原来的列表。
 
 ## 说明
 
