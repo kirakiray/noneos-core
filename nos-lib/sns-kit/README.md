@@ -33,12 +33,15 @@ await sns.serve(); // 发布当前资料，并声明 noneos-sns 服务
 
 ```js
 sns.profile; // 当前 PeerCard
-await sns.updateProfile({ name: "林墨", bio: "在写博客" });
-const card = await sns.profileOf(otherUserId); // 离线或不存在时为 null
+const myCard = await user.updateCard({ name: "林墨", bio: "在写博客" });
+await sns.publishProfile(); // 发布最新 PeerCard 到 SNS profiles
+const otherCard = await sns.profileOf(otherUserId); // 离线或不存在时为 null
 ```
 
-资料复用 `PeerUser.updateCard()` 的签名与本地存储，然后发布一份到
-`profiles` 集合。`serve()` 也会发布当前资料。
+资料属于账号级的 `PeerUser.card`（`sns.profile` 和 `user.card` 是同一份
+PeerCard），不是 SNS 专属资料。先用 `user.updateCard(patch)` 修改、重新签名
+并保存用户卡片，再调用 `sns.publishProfile()` 把最新卡片发布到 `profiles`
+集合，其他用户才能读到更新。`serve()` 也会发布当前资料。
 
 ### 博客
 

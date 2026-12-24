@@ -1623,7 +1623,8 @@
           return;
         }
         try {
-          const card = await sns.updateProfile({ name, bio, avatar });
+          const card = await owner.updateCard({ name, bio, avatar });
+          await sns.publishProfile();
           rememberProfile(card);
           profileDraft = { name: card.name || "", bio: card.bio || "", avatar: card.avatar || "" };
           setNotice("资料已更新、签名并发布。", "success");

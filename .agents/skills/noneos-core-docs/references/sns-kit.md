@@ -16,7 +16,8 @@ await sns.serve();          // 发布当前资料 + 声明 SNS 服务
 ## API 速查
 
 - `sns.profile`：当前 `PeerCard`。
-- `sns.updateProfile(patch)`：调用现有 `user.updateCard`，并发布到 `profiles`。
+- `user.updateCard(patch)` + `sns.publishProfile()`：前者修改并签名账号级
+  `PeerUser.card`，后者把最新卡片发布到 SNS `profiles` 集合；没有 SNS 专属资料。
 - `sns.profileOf(userId)`：读取签名资料，离线时返回 `null`。
 - `sns.publishPost({ title, content })`、`sns.editPost(id, patch)`、`sns.deletePost(id)`、`sns.myPosts({ limit, cursor })`。
 - `sns.follow(userId)`、`sns.unfollow(userId)`、`sns.isFollowing(userId)`、`sns.following()`。

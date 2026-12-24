@@ -250,17 +250,14 @@ export class Sns {
    */
   async serve() {
     await this.#owner.profile?.ensureValid?.();
-    await this.#publishProfile();
+    await this.publishProfile();
     await this.#service.serve();
     return this;
   }
 
-  /** 更新现有的签名个人资料，并把最新版本发布到 SNS profiles。 */
-  async updateProfile(patch = {}) {
-    if (!isObject(patch)) throw new TypeError("SNS profile patch must be an object");
-    const card = await this.#owner.updateCard(patch);
-    await this.#publishProfile(card);
-    return card;
+  /** 将当前用户已经签好名的 PeerCard 发布到 SNS profiles 集合。 */
+  async publishProfile() {
+    return this.#publishProfile();
   }
 
   /** 读取一个用户的签名资料。离线或不存在时返回 null。 */

@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/showcase/api/api.css" />
     <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/tooltip/tooltip.html"></l-m>
   </head>
   <body>
     <main class="api-page">
@@ -82,7 +83,7 @@
 
           <div class="api-hover-info" id="api-hover-info">
             <strong>悬停 API 查看说明</strong>
-            <span>把鼠标放到上方节点上，这里会显示它的职责和入口。</span>
+            <span>悬停或聚焦节点，会在节点旁显示 tooltip；点击节点进入具体用法和示例。</span>
           </div>
 
           <div class="api-links">
@@ -95,18 +96,161 @@
             <a href="/showcase/api/peer-service.html">PeerService / Store</a>
             <a href="/showcase/api/peer-session.html">PeerSession</a>
             <a href="/showcase/api/peer.html">Peer / Message</a>
+            <a href="/showcase/api/sns.html">Sns（试验性）</a>
           </div>
 
           <div class="api-note">
             推荐入口是 <code>PeerUser</code>。<code>PeerCore</code>（账号级
             SharedWorker）负责连接、加密与选路；<code>PeerSession</code> 属于底层实现。
           </div>
+
+          <section class="api-sns-block" aria-labelledby="sns-api-heading">
+            <div class="api-sns-heading">
+              <div>
+                <div class="api-eyebrow">Domain module</div>
+                <h2 id="sns-api-heading">Sns 模块关系</h2>
+              </div>
+              <span class="api-experimental-badge">试验性模块 · Experimental</span>
+            </div>
+            <p class="api-sns-lead">
+              <code>Sns</code> 是建立在 <code>PeerUser</code> 与签名 Store 之上的
+              SNS 领域层，不是 NoneOS Core 的稳定内核 API。点击节点可进入
+              用法页面，查看具体方法、返回值和代码示例。
+            </p>
+
+            <div class="api-mind api-mind--sns">
+              <a class="api-mind-root" data-api="Sns" href="/showcase/api/sns.html">
+                <strong>Sns</strong>
+                <small>SNS 领域层 · sns-kit</small>
+              </a>
+
+              <div class="api-mind-rows">
+                <div class="api-mind-row">
+                  <span class="api-key">入口</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.open" href="/showcase/api/sns.html#open">Sns.open(user)</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.serve" href="/showcase/api/sns.html#open">serve()</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">资料</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.profile" href="/showcase/api/sns.html#profile">user.updateCard() / publishProfile() / profileOf()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/api/peer-card.html">PeerCard</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">内容</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.posts" href="/showcase/api/sns.html#posts">publishPost() / editPost() / deletePost() / myPosts()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.posts" href="/showcase/api/peer-service.html">posts</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">关注</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.follows" href="/showcase/api/sns.html#follows">follow() / unfollow() / isFollowing() / following()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.follows" href="/showcase/api/peer-service.html">follows</a>
+                </div>
+
+                <div class="api-mind-row api-mind-row--stack">
+                  <span class="api-key">发现</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.feeds" href="/showcase/api/sns.html#feeds">square() / followingFeed()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.user" href="/showcase/api/sns.html#user-page">user() / sharedBy()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/api/peer-service.html">ServiceStore</a>
+                </div>
+
+                <div class="api-mind-row api-mind-row--stack">
+                  <span class="api-key">分享</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.shares" href="/showcase/api/sns.html#shares">viewPost() / unshare()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.data" href="/showcase/api/sns.html#data">shares 快照</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/api/peer-service.html">StoreCollection</a>
+                </div>
+
+                <div class="api-mind-row api-mind-row--stack">
+                  <span class="api-key">复用</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/api/peer-user.html">PeerUser</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/api/peer-service.html">PeerService</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/api/peer-service.html">ServiceStore</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/api/peer-service.html">StoreCollection</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="api-sns-actions">
+              <a class="api-detail-link" href="/showcase/api/sns.html">查看 Sns 用法与示例 →</a>
+              <span class="api-experimental-badge">API 与数据结构可能调整或移除</span>
+            </div>
+          </section>
         </div>
       </section>
     </main>
     <script type="module">
-      const info = document.querySelector("#api-hover-info");
       const API_INFO = {
+        Sns: {
+          desc: "SNS 领域层（试验性模块）。",
+          meta: "Sns.open(user) · sns.serve() · sns.profile · sns.close()",
+          detail: "sns-kit 在 PeerUser 与签名 Store 之上组合个人资料、博客、关注和公开分享。默认 appId 为 noneos-sns；API 与数据结构可能调整或移除。",
+        },
+        "Sns.open": {
+          desc: "打开当前 PeerUser 的 SNS 服务句柄。",
+          meta: "Sns.open(user, { appId?, storage? }) → Sns",
+          detail: "实际方法由 PeerUser 与签名 Store 支撑，不新增传输协议；serve() 会发布当前资料，并声明可供发现和查询的 noneos-sns 服务。",
+        },
+        "Sns.serve": {
+          desc: "发布资料并声明 SNS 服务。",
+          meta: "await sns.serve()",
+          detail: "其他用户可以通过服务发现找到你，并查询你公开 serve 的 Store 记录。资料、博客、关注和分享都不要写入私密内容。",
+        },
+        "Sns.profile": {
+          desc: "个人资料：复用 PeerCard 的签名与资料。",
+          meta: "user.updateCard(patch) → sns.publishProfile() · sns.profile · sns.profileOf(userId)",
+          detail: "资料属于账号级 PeerUser.card：user.updateCard() 修改并签名，sns.publishProfile() 把最新卡片发布到 SNS 的 profiles 集合；profileOf() 读取指定用户资料，离线或不存在时返回 null。",
+        },
+        "Sns.posts": {
+          desc: "博客：签名 Store 记录的增删改查。",
+          meta: "publishPost({ title, content }) · editPost(id, patch) · deletePost(id) · myPosts({ limit, cursor })",
+          detail: "标题最长 120 字，正文最长 50,000 字。编辑会重新签名并生成新版本，删除写入标准 tombstone；myPosts() 返回 { records, nextCursor }。",
+        },
+        "Sns.follows": {
+          desc: "关注关系：由当前用户签名的公开记录。",
+          meta: "follow(userId) · unfollow(userId) · isFollowing(userId) · following()",
+          detail: "关注记录写入 follows 集合，关注列表属于公开 Store 数据；following() 返回当前用户关注的 userId 列表。",
+        },
+        "Sns.feeds": {
+          desc: "广场与关注动态聚合。",
+          meta: "square({ limit, timeout, discoverLimit }) · followingFeed({ limit, timeout })",
+          detail: "返回 { posts, errors, partial }。square() 合并本地内容、当前服务发现能看到的在线用户内容和其公开分享；没有全局索引。",
+        },
+        "Sns.user": {
+          desc: "读取用户主页与公开分享。",
+          meta: "user(userId, { limit, cursor, timeout }) · sharedBy(userId, { limit, cursor, timeout })",
+          detail: "user() 返回 { profile, isFollowing, posts, shared, errors, partial }；sharedBy() 返回保存并公开分享该用户内容的记录，帖子保留原作者的 authorId。",
+        },
+        "Sns.shares": {
+          desc: "显式记录阅读，并可能保存公开分享。",
+          meta: "viewPost(post) → { post, shared } · unshare(post)",
+          detail: "只有显式 viewPost() 才会记录阅读。原作者在当前用户关注列表中时，会把原始签名帖子记录保存为 shares 快照；取消关注不会删除已有分享。",
+        },
+        "Sns.data": {
+          desc: "SNS 的四个普通签名 Store 集合。",
+          meta: "SNS_COLLECTIONS：profiles · posts · follows · shares",
+          detail: "默认 appId 为 noneos-sns，schema version 为 1。profiles 存资料；posts 存博客；follows 存关注关系；shares 存原始签名帖子的快照。",
+        },
         PeerUser: {
           desc: "本地用户聚合根，业务层的默认入口。",
           meta: "PeerUser.ensure(account) · fromIdentity() · connect() · openApp() · services.find() · peer() · send() · close()",
@@ -180,12 +324,12 @@
       };
       document.querySelectorAll(".api-chip, .api-mind-root").forEach((chip) => {
         const name = chip.dataset.api || chip.textContent.trim();
-        const show = () => {
-          const api = API_INFO[name] || { desc: "API", meta: "", detail: "" };
-          info.innerHTML = `<strong>${name}</strong><span>${api.desc}</span><code>${api.meta}</code><p>${api.detail}</p>`;
-        };
-        chip.addEventListener("mouseenter", show);
-        chip.addEventListener("focus", show);
+        const api = API_INFO[name];
+        if (!api) return;
+        const tip = document.createElement("st-tooltip");
+        tip.setAttribute("content", [api.desc, api.meta].filter(Boolean).join(" "));
+        chip.replaceWith(tip);
+        tip.append(chip);
       });
     </script>
   </body>

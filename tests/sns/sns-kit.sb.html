@@ -23,10 +23,11 @@
             const snsA = Sns.open(alice);
             const snsB = Sns.open(bob);
 
-            const card = await snsA.updateProfile({
+            const card = await alice.updateCard({
               name: "Alice",
               bio: "测试资料",
             });
+            await snsA.publishProfile();
             const profileLoaded = await snsA.profileOf(alice.id);
             const post = await snsA.publishPost({
               title: "原始标题",
@@ -58,6 +59,8 @@
 
             const checks = {
               profileUpdated: card.name === "Alice" && profileLoaded?.name === "Alice",
+              updateProfileRemoved: typeof snsA.updateProfile === "undefined",
+              publishProfileAvailable: typeof snsA.publishProfile === "function",
               postShape: post.title === "原始标题" && post.version === 1,
               ownPostListed:
                 originalMine.records.length === 1

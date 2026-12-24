@@ -68,7 +68,8 @@ nos-lib/
 ### `sns-kit/`（试验性 SNS 领域层）
 
 - **入口**：`import { Sns } from "/nos-lib/sns-kit/index.js"`，使用 `Sns.open(user)` 打开默认 `noneos-sns` 命名空间。
-- **能力**：`updateProfile` / `publishPost` / `editPost` / `deletePost` / `follow` / `following` / `user` / `square` / `sharedBy` / `viewPost` / `unshare`。
+- **能力**：`publishProfile` / `publishPost` / `editPost` / `deletePost` / `follow` / `following` / `user` / `square` / `sharedBy` / `viewPost` / `unshare`。
+- **资料**：资料是账号级 `PeerUser.card`；先 `user.updateCard(patch)`，再用 `sns.publishProfile()` 发布到 SNS `profiles`。
 - **规则**：`viewPost(post)` 仅在原作者在关注列表中时，把原始签名帖子作为快照存进自己的 `shares`，供其他人通过 `sharedBy`、个人页或 `square` 读取；不是自动缓存系统。
 - **数据**：`profiles`、`posts`、`follows`、`shares` 四个普通 Store 集合，默认 `appId = noneos-sns`，当前 schema `v = 1`。
 - **边界**：无全局索引，广场只聚合当前 `services.find()` 可发现的在线用户及本地内容；公开 Store 数据没有私密性；快照不能撤回；接口和 schema 均可能调整或移除。

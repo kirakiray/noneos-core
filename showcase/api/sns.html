@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · Sns（试验性） | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/api/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/index.html">← NoneOS Core</a>
+        <a href="/showcase/api/index.html">API 文档</a>
+        <span class="spread">SNS API / 试验性模块</span>
+      </header>
+
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference · Experimental</div>
+        <h1>Sns API</h1>
+        <p>
+          建立在 <code>PeerUser</code> 与签名 Store 上的试验性 SNS 领域层：
+          个人资料、博客、关注、用户主页、广场与公开分享。
+        </p>
+        <span class="api-experimental-badge">试验性模块 · Experimental</span>
+      </section>
+
+      <div class="api-layout">
+        <nav class="api-nav" aria-label="Sns API 导航">
+          <strong>SNS API</strong>
+          <a href="#overview">概览</a>
+          <a href="#open">打开与声明服务</a>
+          <a href="#profile">个人资料</a>
+          <a href="#posts">博客</a>
+          <a href="#follows">关注</a>
+          <a href="#user-page">用户主页</a>
+          <a href="#feeds">广场与动态</a>
+          <a href="#shares">阅读与分享</a>
+          <a href="#data">数据结构</a>
+          <a href="#limits">限制</a>
+        </nav>
+
+        <article class="api-doc">
+          <div class="api-experiment-banner" role="note">
+            <strong>试验性模块（Experimental）</strong>
+            <span>
+              <code>sns-kit</code> 的 API、数据结构和默认 <code>appId</code>
+              都可能继续调整或移除，不要把它当作 NoneOS Core 的稳定内核 API 或长期数据协议。
+            </span>
+          </div>
+
+          <section id="overview">
+            <st-markdown>
+## 概览
+
+`sns-kit` 在现有 `PeerUser`、`PeerService` 与签名 Store 之上组合出 SNS 领域层，
+不新增传输协议或数据库。
+
+```text
+PeerUser
+  └─ Sns.open(user)
+       ├─ profiles  → 个人资料（复用 PeerCard）
+       ├─ posts     → 博客
+       ├─ follows   → 关注关系
+       ├─ shares    → 公开分享快照
+       ├─ user() / square() / followingFeed() → 签名校验与聚合读取
+       └─ viewPost() → 显式记录阅读，满足条件时保存公开分享
+```
+
+| 集合 | 写入者 | 用途 |
+| --- | --- | --- |
+| `profiles` | 用户自己 | 当前资料（PeerCard） |
+| `posts` | 作者自己 | 博客 |
+| `follows` | 关注者 | 关注关系 |
+| `shares` | 保存者 | 带原作者签名的帖子快照 |
+
+默认 `appId` 为 `noneos-sns`，当前数据结构版本是 `1`。这些都是公开可查询的
+签名 Store 数据，不要用来存放私密内容。
+            </st-markdown>
+          </section>
+
+          <section id="open">
+            <st-markdown>
+## 打开与声明服务
+
+```js
+import { PeerUser } from "/nos/peer/index.js";
+import { Sns } from "/nos-lib/sns-kit/index.js";
+
+const user = await PeerUser.ensure("my-account");
+await user.connect("ws://localhost:8081");
+
+const sns = Sns.open(user); // 默认 appId: "noneos-sns"
+await sns.serve();          // 发布当前资料，并声明 noneos-sns 服务
+
+console.log(sns.profile);   // 当前 PeerCard
+console.log(sns.appId);
+```
+
+`Sns.open(user, { appId, storage })` 可以指定另一套 SNS 命名空间。
+`serve()` 后，其他用户才能通过服务发现找到你并查询你公开 serve 的 Store 记录。
+
+```js
+const sns = Sns.open(user, { appId: "my-sns" });
+await sns.serve();
+
+// 结束使用时只关闭这个 SNS 服务句柄
+sns.close();
+```
+            </st-markdown>
+          </section>
+
+          <section id="profile">
+            <st-markdown>
+## 个人资料
+
+```js
+const myCard = await user.updateCard({
+  name: "林墨",
+  bio: "正在写一些东西。",
+  avatar: "",
+});
+
+await sns.publishProfile();
+
+console.log(myCard.name);
+console.log(sns.profile);
+```
+
+```js
+const card = await sns.profileOf(otherUserId);
+
+if (!card) {
+  console.log("用户离线或没有公开资料");
+} else {
+  console.log(card.name, card.bio);
+}
+```
+
+资料属于账号级的 `PeerUser.card`（`sns.profile` 与 `user.card` 是同一份
+PeerCard），不是 SNS 专属资料。先调用 `user.updateCard(patch)` 修改、签名并
+保存卡片，再调用 `sns.publishProfile()` 把最新 PeerCard 发布到 SNS 的
+`profiles` 集合。`profileOf(userId)` 读取指定用户资料，离线或不存在时返回
+`null`。`serve()` 也会发布当前资料。
+            </st-markdown>
+          </section>
+
+          <section id="posts">
+            <st-markdown>
+## 博客
+
+```js
+const post = await sns.publishPost({
+  title: "第一篇博客",
+  content: "这是正文。",
+});
+
+console.log(post.id, post.authorId, post.updatedAt);
+```
+
+```js
+const edited = await sns.editPost(post.id, {
+  title: "修改后的标题",
+});
+
+const ok = await sns.deletePost(post.id);
+```
+
+```js
+const page = await sns.myPosts({ limit: 20 });
+
+for (const item of page.records) {
+  console.log(item.id, item.title, item.updatedAt);
+}
+
+if (page.nextCursor) {
+  const next = await sns.myPosts({
+    limit: 20,
+    cursor: page.nextCursor,
+  });
+  console.log(next.records);
+}
+```
+
+标题最长 120 字符，正文最长 50,000 字符。编辑会重新签名并生成新的版本；
+删除写入标准 tombstone。`SnsPost` 包含 `id`、`authorId`、`title`、`content`、
+`createdAt`、`updatedAt`、`version`、`record`；从分享中取得的帖子还有 `sharedBy`。
+列表接口返回 `{ records, nextCursor }`。
+            </st-markdown>
+          </section>
+
+          <section id="follows">
+            <st-markdown>
+## 关注
+
+```js
+await sns.follow(otherUserId);
+
+console.log(await sns.isFollowing(otherUserId)); // true
+
+const ids = await sns.following();
+console.log(ids);
+
+await sns.unfollow(otherUserId);
+```
+
+关注关系由当前用户签名，写入 `follows` 集合。**关注列表是公开的 Store 数据**：
+只要自己 `serve()`，其他知道用户 ID 的人就能读取它。
+            </st-markdown>
+          </section>
+
+          <section id="user-page">
+            <st-markdown>
+## 用户主页
+
+```js
+const page = await sns.user(otherUserId, {
+  limit: 20,
+  timeout: 3000,
+});
+
+console.log(page.profile);
+console.log(page.isFollowing);
+
+for (const post of page.posts.records) {
+  console.log("ta 写的：", post.title);
+}
+
+for (const post of page.shared.records) {
+  console.log("ta 公开分享的：", post.title);
+}
+
+if (page.partial) {
+  console.warn(page.errors);
+}
+```
+
+返回：
+
+```js
+{
+  profile,
+  isFollowing,
+  posts: { records, nextCursor },
+  shared: { records, nextCursor },
+  errors,
+  partial,
+}
+```
+
+`posts` 是这个用户自己写的博客；`shared` 是 ta 看过并保存的别人的内容。
+打开自己的主页时直接读取本地 Store，不会发网络请求。
+            </st-markdown>
+          </section>
+
+          <section id="feeds">
+            <st-markdown>
+## 广场与关注动态
+
+```js
+const square = await sns.square({ limit: 20 });
+
+for (const post of square.posts) {
+  console.log(post.title, post.authorId, post.sharedBy);
+}
+
+if (square.partial) {
+  console.warn(square.errors);
+}
+```
+
+```js
+const feed = await sns.followingFeed({ limit: 20 });
+console.log(feed.posts);
+
+const shared = await sns.sharedBy(otherUserId, { limit: 20 });
+console.log(shared.records);
+```
+
+`square()` 和 `followingFeed()` 返回 `{ posts, errors, partial }`。
+`square()` 会合并本地内容、当前服务发现能看到的在线用户内容，以及这些用户的
+公开分享；**没有全局索引**，结果可能不完整。`sharedBy(userId)` 返回指定用户
+保存并公开分享的内容，帖子保留原作者的 `authorId`。
+            </st-markdown>
+          </section>
+
+          <section id="shares">
+            <st-markdown>
+## 阅读与公开分享
+
+```js
+const result = await sns.viewPost(otherPost);
+
+console.log(result.post.title);
+console.log(result.shared); // 是否保存为公开分享
+```
+
+只有显式调用 `viewPost(post)` 才算“看过”，浏览列表本身不会触发分享。
+
+1. 先验证原作者签名；
+2. 原作者在当前用户的关注列表中时，把原始签名帖子记录作为快照写入 `shares`；
+3. 其他人可以从 `sharedBy()`、用户主页的 `shared` 或广场聚合结果中读取。
+
+```js
+await sns.unshare(sharedPost);
+```
+
+分享是历史快照：原作者编辑或删除后，旧快照不会自动改变或消失。
+取消关注只会停止以后新增分享，已保存的分享会保留，直到显式 `unshare()`；
+已经发给别人的副本无法撤回。
+            </st-markdown>
+          </section>
+
+          <section id="data">
+            <st-markdown>
+## 底层数据约定
+
+导出常量：
+
+```js
+import {
+  SNS_APP_ID,
+  SNS_SCHEMA_VERSION,
+  SNS_COLLECTIONS,
+} from "/nos-lib/sns-kit/index.js";
+
+console.log(SNS_APP_ID);        // "noneos-sns"
+console.log(SNS_SCHEMA_VERSION); // 1
+console.log(SNS_COLLECTIONS);   // { profiles, posts, follows, shares }
+```
+
+默认数据结构：
+
+| collection | payload |
+| --- | --- |
+| `profiles` | `{ v: 1, card }` |
+| `posts` | `{ v: 1, title, content }` |
+| `follows` | `{ v: 1, targetId }` |
+| `shares` | `{ v: 1, snapshot: 原始签名 posts 记录 }` |
+
+这些约定只属于 `sns-kit` 的试验性协议。读取时会校验外层签名，以及分享中嵌套的
+原始帖子签名；`record.authorId` 不会因为分享而改变。
+            </st-markdown>
+          </section>
+
+          <section id="limits">
+            <st-markdown>
+## 限制
+
+- 没有评论、点赞、粉丝列表、通知、内容审核或举报；
+- 没有全局搜索、热搜，也没有跨所有用户的稳定广场分页；
+- 所有 `serve()` 的 Store 记录对被查询者可见，不要放私密内容；
+- 已公开的签名快照无法强制从别人手里撤回；
+- 这是 `nos-lib/sns-kit` 的试验性模块，不属于 `nos` 核心签名包，未来可能调整或移除。
+
+返回顶部：[Sns API 总览](#overview) · [API 文档首页](/showcase/api/index.html)
+            </st-markdown>
+          </section>
+        </article>
+      </div>
+    </main>
+  </body>
+</html>
