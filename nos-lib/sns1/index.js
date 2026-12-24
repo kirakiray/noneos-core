@@ -1,5 +1,5 @@
 /**
- * sns-kit —— 建立 NoneOS Peer / Store 之上的试验性 SNS 领域层。
+ * sns1 —— 建立 NoneOS Peer / Store 之上的试验性 SNS 领域层。
  *
  * API 尚不稳定，可能随试验结果调整或移除；不应把它当作稳定协议。
  * 它不新增传输或存储机制：资料、博客、关注和点赞全部是普通签名 Store 记录。

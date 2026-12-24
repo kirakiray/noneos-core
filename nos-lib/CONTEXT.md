@@ -10,7 +10,7 @@
 
 1. **安装/版本设施**：`_install/` 引导与 `<nos-version>` 组件；
 2. **通用 UI 基础设施**：`<locale-text>` 组件与 `getLocaleText()` 运行时、`<n-icon>` 图标组件。
-3. **试验性领域模块**：`sns-kit/`，建立在 Peer / Store 之上的 SNS 资料、博客、关注、点赞、个人页与广场 API。**它明确处于试验阶段，接口可能变更或移除。**
+3. **试验性领域模块**：`sns1/`，建立在 Peer / Store 之上的 SNS 资料、博客、关注、点赞、个人页与广场 API。**它明确处于试验阶段，接口可能变更或移除。**
 
 基于 `nos` 的上层项目可通过 `/nos-lib/{path}` 路径直接引用。
 
@@ -27,7 +27,7 @@ nos-lib/
 │   └── README.md               # 使用说明
 ├── n-icon/
 │   └── n-icon.html             # <n-icon> 图标组件
-├── sns-kit/
+├── sns1/
 │   ├── index.js               # Sns、SNS_APP_ID、SNS_COLLECTIONS、SNS_SCHEMA_VERSION
 │   └── README.md              # 试验性声明、API 与数据约定
 ├── nos-version/
@@ -65,15 +65,15 @@ nos-lib/
 - `register.js`：测试环境快速注册 SW，测试文件以 `import registration from "/nos-lib/_install/register.js"` 引用。
 - 信任链机制详见 [CONTEXT.md「根证书信任集」](../CONTEXT.md#根证书信任集与发布签名链) 与 skill 的 `references/root-cert.md`。
 
-### `sns-kit/`（试验性 SNS 领域层）
+### `sns1/`（试验性 SNS 领域层）
 
-- **入口**：`import { Sns } from "/nos-lib/sns-kit/index.js"`，使用 `Sns.open(user)` 打开默认 `noneos-sns` 命名空间。
+- **入口**：`import { Sns } from "/nos-lib/sns1/index.js"`，使用 `Sns.open(user)` 打开默认 `noneos-sns` 命名空间。
 - **能力**：`publishProfile` / `publishPost` / `editPost` / `deletePost` / `follow` / `following` / `user` / `square` / `likedBy` / `like` / `isLiked` / `unlike`。
 - **资料**：资料是账号级 `PeerUser.card`；先 `user.updateCard(patch)`，再用 `sns.publishProfile()` 发布到 SNS `profiles`。
 - **规则**：`like(post)` 是用户主动点赞，不依赖关注关系；把原始签名帖子作为快照存进自己的 `likes`，供其他人通过 `likedBy`、个人页或 `square` 读取。
 - **数据**：`profiles`、`posts`、`follows`、`likes` 四个普通 Store 集合，默认 `appId = noneos-sns`，当前 schema `v = 1`。
 - **边界**：无全局索引，广场只聚合当前 `services.find()` 可发现的在线用户及本地内容；公开 Store 数据没有私密性；快照不能撤回；接口和 schema 均可能调整或移除。
-- 完整 API 与注意事项见 [sns-kit/README.md](sns-kit/README.md)。
+- 完整 API 与注意事项见 [sns1/README.md](sns1/README.md)。
 
 ## 四、使用方式
 

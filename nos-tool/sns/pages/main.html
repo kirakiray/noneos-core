@@ -734,7 +734,7 @@
           <span data-icon="compose"></span><span class="nav-label">发帖</span>
         </button>
         <div class="side-spacer"></div>
-        <div class="experiment-label">EXPERIMENTAL <span>sns-kit</span></div>
+        <div class="experiment-label">EXPERIMENTAL <span>sns1</span></div>
         <div class="account-card"><span id="who"></span></div>
       </div>
     </aside>
@@ -742,7 +742,7 @@
     <main class="timeline" aria-label="SNS 内容">
       <p class="notice" id="notice" role="status" hidden></p>
       <div id="content">
-        <div class="timeline-loading">正在加载 sns-kit…</div>
+        <div class="timeline-loading">正在加载 sns1…</div>
       </div>
     </main>
 
@@ -1791,7 +1791,7 @@
             try {
               const [peerModule, snsModule] = await Promise.all([
                 load("/nos/peer/index.js"),
-                load("/nos-lib/sns-kit/index.js"),
+                load("/nos-lib/sns1/index.js"),
               ]);
               PeerUser = peerModule.PeerUser;
               Sns = snsModule.Sns;

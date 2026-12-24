@@ -47,7 +47,7 @@
           <div class="api-experiment-banner" role="note">
             <strong>试验性模块（Experimental）</strong>
             <span>
-              <code>sns-kit</code> 的 API、数据结构和默认 <code>appId</code>
+              <code>sns1</code> 的 API、数据结构和默认 <code>appId</code>
               都可能继续调整或移除，不要把它当作 NoneOS Core 的稳定内核 API 或长期数据协议。
             </span>
           </div>
@@ -56,8 +56,11 @@
             <st-markdown>
 ## 概览
 
-`sns-kit` 在现有 `PeerUser`、`PeerService` 与签名 Store 之上组合出 SNS 领域层，
+`sns1` 在现有 `PeerUser`、`PeerService` 与签名 Store 之上组合出 SNS 领域层，
 不新增传输协议或数据库。
+
+模块路径带版本号 `/nos-lib/sns1/index.js`；以后若出现不兼容升级，可以并列提供
+`sns2`、`sns3` 等模块，便于按版本迁移。
 
 ```text
 PeerUser
@@ -88,7 +91,7 @@ PeerUser
 
 ```js
 import { PeerUser } from "/nos/peer/index.js";
-import { Sns } from "/nos-lib/sns-kit/index.js";
+import { Sns } from "/nos-lib/sns1/index.js";
 
 const user = await PeerUser.ensure("my-account");
 await user.connect("ws://localhost:8081");
@@ -333,7 +336,7 @@ import {
   SNS_APP_ID,
   SNS_SCHEMA_VERSION,
   SNS_COLLECTIONS,
-} from "/nos-lib/sns-kit/index.js";
+} from "/nos-lib/sns1/index.js";
 
 console.log(SNS_APP_ID);          // SNS 默认 appId（"noneos-sns"）
 console.log(SNS_SCHEMA_VERSION); // SNS 当前 schema 版本（1）
@@ -349,7 +352,7 @@ console.log(SNS_COLLECTIONS);    // SNS 四个集合名称的映射
 | `follows` | `{ v: 1, targetId }` |
 | `likes` | `{ v: 1, snapshot: 原始签名 posts 记录 }` |
 
-这些约定只属于 `sns-kit` 的试验性协议。读取时会校验外层签名，以及点赞快照中
+这些约定只属于 `sns1` 的试验性协议。读取时会校验外层签名，以及点赞快照中
 嵌套的原始帖子签名；`record.authorId` 不会因为点赞而改变。
             </st-markdown>
           </section>
@@ -362,7 +365,7 @@ console.log(SNS_COLLECTIONS);    // SNS 四个集合名称的映射
 - 没有全局搜索、热搜，也没有跨所有用户的稳定广场分页；
 - 所有 `serve()` 的 Store 记录对被查询者可见，不要放私密内容；
 - 已公开的签名快照无法强制从别人手里撤回；
-- 这是 `nos-lib/sns-kit` 的试验性模块，不属于 `nos` 核心签名包，未来可能调整或移除。
+- 这是 `nos-lib/sns1` 的试验性模块，不属于 `nos` 核心签名包，未来可能调整或移除。
 
 返回顶部：[Sns API 总览](#overview) · [API 文档首页](/showcase/api/index.html)
             </st-markdown>

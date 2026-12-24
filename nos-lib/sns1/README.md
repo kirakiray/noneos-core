@@ -1,9 +1,11 @@
-# sns-kit（试验性）
+# sns1（试验性）
 
 > **试验性功能**：API、数据结构、默认 `appId` 都可能继续调整，也可能被删除。
 > 不要把它当作稳定的 NoneOS Core 内核 API，也不要依赖它作为长期数据协议。
 
-`sns-kit` 是在现有 Peer / Store 之上组合出来的一层 SNS 领域 API：
+`sns1` 是在现有 Peer / Store 之上组合出来的一层 SNS 领域 API：
+
+目录名带版本号 `sns1`；以后需要不兼容升级时，可以并列提供 `sns2`、`sns3` 等版本，便于迁移和兼容。
 
 - 个人资料：复用现有 `PeerCard` / `PeerProfile`；
 - 博客：签名的 Store 记录；
@@ -17,7 +19,7 @@
 
 ```js
 import { PeerUser } from "/nos/peer/index.js";
-import { Sns } from "/nos-lib/sns-kit/index.js";
+import { Sns } from "/nos-lib/sns1/index.js";
 
 const user = await PeerUser.ensure("my-account");
 await user.connect("ws://localhost:8081");
@@ -150,7 +152,7 @@ console.log(await sns.isLiked(post)); // false
 | `follows` | 关注者 | `{ v: 1, targetId }` |
 | `likes` | 点赞者 | `{ v: 1, snapshot: 原始签名 posts 记录 }` |
 
-这些约定只属于 sns-kit 的试验性协议。读取时会校验外层签名，以及点赞快照中
+这些约定只属于 sns1 的试验性协议。读取时会校验外层签名，以及点赞快照中
 嵌套的原始帖子签名；`record.authorId` 等字段不会因为点赞而改变。
 
 ## 局限

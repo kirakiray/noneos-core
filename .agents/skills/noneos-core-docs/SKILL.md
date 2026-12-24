@@ -163,5 +163,5 @@ await appStore.setItem("token", "abc");
 - [n-icon](references/n-icon.md)
 - [nos-lib](references/nos-lib.md)
 - [locale-text](references/locale-text.md)
-- [sns-kit（试验性）](references/sns-kit.md)
+- [sns1（试验性）](references/sns1.md)
 - [代码风格规范](references/fs-api.md#代码风格规范)

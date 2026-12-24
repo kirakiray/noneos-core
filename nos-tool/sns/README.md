@@ -1,7 +1,7 @@
 # SNS 试验场
 
-一个仿 X / Twitter 三栏布局的交互式 SNS 示例，使用 [`nos-lib/sns-kit`](../../nos-lib/sns-kit/README.md)。
-`sns-kit` 目前是试验性功能，接口和数据格式可能继续调整。
+一个仿 X / Twitter 三栏布局的交互式 SNS 示例，使用 [`nos-lib/sns1`](../../nos-lib/sns1/README.md)。
+`sns1` 目前是试验性功能，接口和数据格式可能继续调整。
 页面使用 Senti-UI 组件与 Material 3 色彩角色变量（`--md-sys-color-*`），
 自定义的侧栏、卡片、按钮和渐变全部消费同一套颜色体系，自动适配浅色与深色主题。
 

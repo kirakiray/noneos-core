@@ -287,7 +287,7 @@ a.api-chip:hover {
   .api-grid { grid-template-columns: 1fr; }
 }
 
-/* Sns（sns-kit）试验性模块 */
+/* Sns（sns1）试验性模块 */
 a.api-mind-root {
   display: block;
   color: inherit;

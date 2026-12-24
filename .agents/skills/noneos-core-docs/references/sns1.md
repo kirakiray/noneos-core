@@ -1,11 +1,11 @@
-# sns-kit（试验性）
+# sns1（试验性）
 
-`/nos-lib/sns-kit/index.js` 是建立在 Peer / Store 之上的一层试验性 SNS 领域 API。接口、数据结构和默认 `appId` 都可能调整或移除，不是稳定的 NoneOS Core 内核 API。
+`/nos-lib/sns1/index.js` 是建立在 Peer / Store 之上的一层试验性 SNS 领域 API。接口、数据结构和默认 `appId` 都可能调整或移除，不是稳定的 NoneOS Core 内核 API。
 
 ## 入口
 
 ```js
-import { Sns } from "/nos-lib/sns-kit/index.js";
+import { Sns } from "/nos-lib/sns1/index.js";
 
 const sns = Sns.open(user); // 默认 appId: noneos-sns
 await sns.serve();          // 发布当前资料 + 声明 SNS 服务
@@ -49,4 +49,4 @@ await sns.serve();          // 发布当前资料 + 声明 SNS 服务
 - `follows` 和其他 Store 记录一样可被查询；不要在其中放私密数据。
 - 当前限制：标题最长 120 字符、正文最长 50,000 字符；没有评论、粉丝列表、通知与审核。
 
-交互示例：`/nos-tool/sns/`。它是使用 sns-kit 的试验性页面，不属于 `nos` 核心。
+交互示例：`/nos-tool/sns/`。它是使用 sns1 的试验性页面，不属于 `nos` 核心。
