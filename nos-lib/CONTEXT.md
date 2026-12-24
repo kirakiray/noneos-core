@@ -10,7 +10,7 @@
 
 1. **安装/版本设施**：`_install/` 引导与 `<nos-version>` 组件；
 2. **通用 UI 基础设施**：`<locale-text>` 组件与 `getLocaleText()` 运行时、`<n-icon>` 图标组件。
-3. **试验性领域模块**：`sns-kit/`，建立在 Peer / Store 之上的 SNS 资料、博客、关注、个人页、广场与公开分享 API。**它明确处于试验阶段，接口可能变更或移除。**
+3. **试验性领域模块**：`sns-kit/`，建立在 Peer / Store 之上的 SNS 资料、博客、关注、点赞、个人页与广场 API。**它明确处于试验阶段，接口可能变更或移除。**
 
 基于 `nos` 的上层项目可通过 `/nos-lib/{path}` 路径直接引用。
 
@@ -68,10 +68,10 @@ nos-lib/
 ### `sns-kit/`（试验性 SNS 领域层）
 
 - **入口**：`import { Sns } from "/nos-lib/sns-kit/index.js"`，使用 `Sns.open(user)` 打开默认 `noneos-sns` 命名空间。
-- **能力**：`publishProfile` / `publishPost` / `editPost` / `deletePost` / `follow` / `following` / `user` / `square` / `sharedBy` / `viewPost` / `unshare`。
+- **能力**：`publishProfile` / `publishPost` / `editPost` / `deletePost` / `follow` / `following` / `user` / `square` / `likedBy` / `like` / `isLiked` / `unlike`。
 - **资料**：资料是账号级 `PeerUser.card`；先 `user.updateCard(patch)`，再用 `sns.publishProfile()` 发布到 SNS `profiles`。
-- **规则**：`viewPost(post)` 仅在原作者在关注列表中时，把原始签名帖子作为快照存进自己的 `shares`，供其他人通过 `sharedBy`、个人页或 `square` 读取；不是自动缓存系统。
-- **数据**：`profiles`、`posts`、`follows`、`shares` 四个普通 Store 集合，默认 `appId = noneos-sns`，当前 schema `v = 1`。
+- **规则**：`like(post)` 是用户主动点赞，不依赖关注关系；把原始签名帖子作为快照存进自己的 `likes`，供其他人通过 `likedBy`、个人页或 `square` 读取。
+- **数据**：`profiles`、`posts`、`follows`、`likes` 四个普通 Store 集合，默认 `appId = noneos-sns`，当前 schema `v = 1`。
 - **边界**：无全局索引，广场只聚合当前 `services.find()` 可发现的在线用户及本地内容；公开 Store 数据没有私密性；快照不能撤回；接口和 schema 均可能调整或移除。
 - 完整 API 与注意事项见 [sns-kit/README.md](sns-kit/README.md)。
 

@@ -347,7 +347,7 @@
     }
     .avatar.large { width: 92px; height: 92px; border: 4px solid var(--sns-card); font-size: 1.9rem; }
     .avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .shared-by {
+    .liked-by {
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
@@ -361,7 +361,7 @@
       font-size: .59rem;
       font-weight: 650;
     }
-    .shared-by .icon { width: 13px; height: 13px; }
+    .liked-by .icon { width: 13px; height: 13px; }
     .inline-person {
       padding: 0;
       border: 0;
@@ -399,6 +399,8 @@
     }
     .post-action:hover { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
     .post-action .icon { width: 16px; height: 16px; }
+    .post-action.liked { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); font-weight: 750; }
+    .post-action.liked .icon svg { fill: currentColor; }
     .post-action.danger:hover { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
     .post-badge {
       display: inline-flex;
@@ -758,7 +760,7 @@
       </section>
       <section class="rail-card rail-about">
         <div class="rail-kicker">SNS-KIT / EXPERIMENT</div>
-        <p>建立在 Peer 与签名 Store 上的试验性社交层。你公开分享的内容，会成为其他人获取原作者帖子的一个入口。</p>
+        <p>建立在 Peer 与签名 Store 上的试验性社交层。你点赞的帖子会留在自己的主页，也会帮助其他人发现原作者的内容。</p>
         <p class="rail-foot">试验中的 API 与数据结构可能调整或移除。</p>
       </section>
     </aside>
@@ -776,6 +778,7 @@
         refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4"/></svg>',
         back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
         eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
+        heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"/></svg>',
         edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
         trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>',
         repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11V8a2 2 0 0 1 2-2h16"/><path d="m7 22-4-4 4-4"/><path d="M21 13v3a2 2 0 0 1-2 2H3"/></svg>',
@@ -795,12 +798,12 @@
       let postRegistry = new Map();
       let profileCache = new Map();
       let expandedKeys = new Set();
-      let readingKeys = new Set();
+      let likingKeys = new Set();
       let squareData = { posts: [], errors: [], partial: false };
       let followingList = [];
       let followingFeedData = { posts: [], errors: [], partial: false };
       let myPostsData = { records: [], nextCursor: null };
-      let mySharedData = { records: [], nextCursor: null };
+      let myLikesData = { records: [], nextCursor: null };
       let loading = { square: false, following: false, mine: false };
       let editPostId = null;
       let postDraft = { title: "", content: "" };
@@ -850,6 +853,10 @@
         return new URLSearchParams(mark >= 0 ? raw.slice(mark + 1) : "");
       }
 
+      function normalizeProfileTab(value) {
+        return value === "likes" || value === "shared" ? "likes" : "posts";
+      }
+
       function legacyMainRedirect() {
         const rawHash = globalThis.location.hash.replace(/^#/, "");
         if (!rawHash) return "";
@@ -867,7 +874,7 @@
         if (legacyView === "profile" && pick("user")) {
           file = "profile.html";
           params.set("user", pick("user"));
-          params.set("ptab", pick("ptab") === "shared" ? "shared" : "posts");
+          params.set("ptab", normalizeProfileTab(pick("ptab")));
           params.set("from", TAB_VIEWS.has(pick("from")) ? pick("from") : "square");
         } else if (TAB_VIEWS.has(legacyView)) {
           file = `${legacyView}.html`;
@@ -890,7 +897,7 @@
           return {
             view: "profile",
             userId: params.get("user"),
-            profileTab: params.get("ptab") === "shared" ? "shared" : "posts",
+            profileTab: normalizeProfileTab(params.get("ptab")),
             from: TAB_VIEWS.has(params.get("from")) ? params.get("from") : "square",
           };
         }
@@ -904,7 +911,7 @@
             return {
               view: "profile",
               userId: legacy.get("user"),
-              profileTab: legacy.get("ptab") === "shared" ? "shared" : "posts",
+              profileTab: normalizeProfileTab(legacy.get("ptab")),
               from: TAB_VIEWS.has(legacy.get("from")) ? legacy.get("from") : "square",
             };
           }
@@ -927,7 +934,7 @@
       function profileRouteHref(userId, tab = profileTab, from = activeTab) {
         const params = routeParamsForOwner();
         params.set("user", userId);
-        params.set("ptab", tab === "shared" ? "shared" : "posts");
+        params.set("ptab", normalizeProfileTab(tab));
         params.set("from", TAB_VIEWS.has(from) ? from : "square");
         return `./profile.html?${params.toString()}`;
       }
@@ -1054,23 +1061,25 @@
         const key = registerPost(post);
         const expanded = expandedKeys.has(key);
         const authorProfile = post.authorId === owner.id ? owner.card : profileCache.get(post.authorId);
-        const sharedProfile = post.sharedBy
-          ? (post.sharedBy === owner.id ? owner.card : profileCache.get(post.sharedBy))
+        const likerProfile = post.likedBy
+          ? (post.likedBy === owner.id ? owner.card : profileCache.get(post.likedBy))
           : null;
-        const content = mode === "shared" ? excerpt(post.content, 240) : (expanded ? post.content : excerpt(post.content));
-        const sharedLine = post.sharedBy
-          ? `<div class="shared-by">${icon("repeat")} 由 <button class="inline-person" data-action="open-profile" data-user-id="${esc(post.sharedBy)}">${esc(sharedProfile?.name || displayName(post.sharedBy))}</button> 公开分享</div>`
+        const liked = myLikesData.records.some((item) => keyOfPost(item) === key);
+        const content = mode === "liked" ? excerpt(post.content, 240) : (expanded ? post.content : excerpt(post.content));
+        const likedLine = post.likedBy
+          ? `<div class="liked-by">${icon("heart")} <button class="inline-person" data-action="open-profile" data-user-id="${esc(post.likedBy)}">${esc(likerProfile?.name || displayName(post.likedBy))}</button> 点赞了</div>`
           : "";
+        const likeAction = `<button class="post-action${liked ? " liked" : ""}" data-action="toggle-like" data-post-key="${esc(key)}">${icon("heart")}<span>${liked ? "已点赞" : "点赞"}</span></button>`;
+        const expandAction = `<button class="post-action" data-action="toggle-expand" data-post-key="${esc(key)}">${icon("eye")}<span>${expanded ? "收起" : "展开全文"}</span></button>`;
         let actions;
         if (mode === "own") {
-          actions = `<span class="post-badge">我的博客</span><span class="post-spacer"></span>
+          actions = `<span class="post-badge">我的博客</span>${likeAction}${expandAction}<span class="post-spacer"></span>
             <button class="post-action" data-action="edit-post" data-post-key="${esc(key)}">${icon("edit")}<span>编辑</span></button>
             <button class="post-action danger" data-action="delete-post" data-post-key="${esc(key)}">${icon("trash")}<span>删除</span></button>`;
-        } else if (mode === "shared") {
-          actions = `<span class="post-badge muted">公开分享</span><span class="post-spacer"></span>
-            <button class="post-action danger" data-action="unshare" data-post-key="${esc(key)}">${icon("trash")}<span>取消分享</span></button>`;
+        } else if (mode === "liked") {
+          actions = `${likeAction}${expandAction}<span class="post-spacer"></span><span class="post-badge muted">我赞过的</span>`;
         } else {
-          actions = `<button class="post-action" data-action="view-post" data-post-key="${esc(key)}">${icon("eye")}<span>${expanded ? "已读" : "阅读全文"}</span></button>`;
+          actions = `${expandAction}${likeAction}`;
         }
         return `
           <article class="post-card">
@@ -1082,7 +1091,7 @@
                 <span class="dot-sep">·</span>
                 <span class="meta">${esc(timeText(post.updatedAt))}</span>
               </div>
-              ${sharedLine}
+              ${likedLine}
               <h3 class="post-title">${esc(post.title)}</h3>
               <p class="post-content">${esc(content)}</p>
               <div class="post-actions">${actions}</div>
@@ -1104,7 +1113,7 @@
         return `<div class="welcome-panel">
           <div class="welcome-mark" aria-hidden="true">N</div>
           <h2>把消息变成关系，把关系变成可读的内容。</h2>
-          <p>这里是建立在新 NoneOS Peer 与 Store 之上的 SNS 试验场：签名博客、关注、公开分享和可发现的广场。</p>
+          <p>这里是建立在新 NoneOS Peer 与 Store 之上的 SNS 试验场：签名博客、关注、点赞和可发现的广场。</p>
           <div class="welcome-connect">
             <label class="field">
               <span class="field-label">本地账号</span>
@@ -1127,8 +1136,8 @@
             <div>
               <h2 class="timeline-title">${isFollowing ? "关注" : "广场"}</h2>
               <p class="timeline-sub">${isFollowing
-                ? "你关注的人当前可读取的博客与公开分享。"
-                : "此刻在线的 SNS 用户，以及他们公开保存的分享；没有全局索引。"}</p>
+                ? "你关注的人发布的博客，以及他们点赞的帖子。"
+                : "此刻在线的 SNS 用户，以及他们主动点赞的帖子；没有全局索引。"}</p>
             </div>
             <button class="icon-button" data-action="${isFollowing ? "refresh-following" : "refresh-square"}" aria-label="刷新" title="刷新">${icon("refresh")}</button>
           </div>
@@ -1174,7 +1183,7 @@
         if (loading.following && !followingList.length) {
           body = `<div class="timeline-loading">正在读取关注列表…</div>`;
         } else if (!followingList.length) {
-          body = emptyState("还没有关注任何人", "进入别人的主页后点“关注”。之后你阅读 ta 的博客时，才会保存公开分享。");
+          body = emptyState("还没有关注任何人", "进入别人的主页后点“关注”。之后这里会汇总他们发布的博客和点赞。");
         } else {
           const strip = `<div class="following-strip">
             <div class="strip-head">已关注 <span>${followingList.length}</span> 人</div>
@@ -1216,9 +1225,9 @@
       }
 
       function renderMe() {
-        const shares = mySharedData.records.length
-          ? mySharedData.records.map((post) => postCard(post, { mode: "shared" })).join("")
-          : emptyState("还没有公开分享", "去广场或关注动态，打开一篇已关注作者的博客。作者还在你的关注列表中时，sns.viewPost() 会把它保存到这里。");
+        const likes = myLikesData.records.length
+          ? myLikesData.records.map((post) => postCard(post, { mode: "liked" })).join("")
+          : emptyState("还没有点赞", "去广场、关注动态或用户主页，点击帖子上的“点赞”。点赞是你主动表达喜欢的行为。");
         return `<header class="timeline-header">
           <div class="header-line">
             <div>
@@ -1251,12 +1260,12 @@
             </label>
             <div class="form-actions">
               <st-button data-action="save-profile">保存资料</st-button>
-              <span class="meta">公开资料、博客和分享都使用普通 Store 的可见性，请不要放私密内容。</span>
+              <span class="meta">公开资料、博客和点赞都使用普通 Store 的可见性，请不要放私密内容。</span>
             </div>
           </div>
         </div>
-        <div class="section-label">我的公开分享 <span>${mySharedData.records.length}</span></div>
-        ${shares}`;
+        <div class="section-label">我赞过的 <span>${myLikesData.records.length}</span></div>
+        ${likes}`;
       }
 
       function renderProfileView() {
@@ -1282,12 +1291,12 @@
         const profile = page.profile || cached || null;
         const self = view.id === owner.id;
         const posts = page.posts.records;
-        const shared = page.shared.records;
-        const activeProfileTab = profileTab === "shared" ? "shared" : "posts";
-        const tabBody = activeProfileTab === "shared"
-          ? (shared.length
-              ? shared.map((post) => postCard(post)).join("")
-              : emptyState("还没有公开分享", "这个用户还没有保存并公开分享任何内容。"))
+        const likes = page.likes.records;
+        const activeProfileTab = profileTab === "likes" ? "likes" : "posts";
+        const tabBody = activeProfileTab === "likes"
+          ? (likes.length
+              ? likes.map((post) => postCard(post)).join("")
+              : emptyState("还没有点赞", "这个用户还没有点赞任何帖子。"))
           : (posts.length
               ? posts.map((post) => postCard(post)).join("")
               : emptyState("还没有博客", "这个用户还没有发布任何博客。"));
@@ -1315,11 +1324,11 @@
           <div class="profile-handle">@${esc(shortId(view.id))}</div>
           <p class="profile-bio">${esc(profile?.bio || "还没有简介。")}</p>
           <div class="profile-id">${icon("link")}<span>${esc(view.id)}</span></div>
-          <div class="profile-stats"><span><strong>${posts.length}</strong> 博客</span><span><strong>${shared.length}</strong> 公开分享</span></div>
+          <div class="profile-stats"><span><strong>${posts.length}</strong> 博客</span><span><strong>${likes.length}</strong> 点赞</span></div>
         </div>
         <div class="profile-tabs">
           <button class="profile-tab${activeProfileTab === "posts" ? " active" : ""}" data-action="profile-tab" data-profile-tab="posts">博客</button>
-          <button class="profile-tab${activeProfileTab === "shared" ? " active" : ""}" data-action="profile-tab" data-profile-tab="shared">公开分享</button>
+          <button class="profile-tab${activeProfileTab === "likes" ? " active" : ""}" data-action="profile-tab" data-profile-tab="likes">点赞</button>
         </div>
         ${warningBar(page.errors)}
         ${tabBody}`;
@@ -1377,12 +1386,12 @@
         profileTab = "posts";
         setNotice("");
         expandedKeys = new Set();
-        readingKeys = new Set();
+        likingKeys = new Set();
         squareData = { posts: [], errors: [], partial: false };
         followingList = [];
         followingFeedData = { posts: [], errors: [], partial: false };
         myPostsData = { records: [], nextCursor: null };
-        mySharedData = { records: [], nextCursor: null };
+        myLikesData = { records: [], nextCursor: null };
         loading = { square: false, following: false, mine: false };
         editPostId = null;
         postDraft = { title: "", content: "" };
@@ -1405,7 +1414,7 @@
           const page = await currentSns.square({ limit: 30, timeout: 4000 });
           if (sns !== currentSns) return;
           squareData = page;
-          await hydrateProfiles(page.posts.flatMap((post) => [post.authorId, post.sharedBy]));
+          await hydrateProfiles(page.posts.flatMap((post) => [post.authorId, post.likedBy]));
           if (sns !== currentSns) return;
           if (page.errors.length) setNotice("广场有部分来源没有返回，结果可能不完整。", "warn");
         } catch (error) {
@@ -1433,7 +1442,7 @@
           let feed = { posts: [], errors: [], partial: false };
           if (ids.length) feed = await currentSns.followingFeed({ limit: 30, timeout: 4000 });
           if (sns !== currentSns) return;
-          await hydrateProfiles(feed.posts.flatMap((post) => [post.authorId, post.sharedBy]));
+          await hydrateProfiles(feed.posts.flatMap((post) => [post.authorId, post.likedBy]));
           if (sns !== currentSns) return;
           followingList = profiles;
           followingFeedData = feed;
@@ -1453,13 +1462,13 @@
         loading.mine = true;
         render();
         try {
-          const [posts, shared] = await Promise.all([
+          const [posts, likes] = await Promise.all([
             currentSns.myPosts({ limit: 50 }),
-            currentSns.sharedBy(currentSns.owner.id, { limit: 50 }),
+            currentSns.likedBy(currentSns.owner.id, { limit: 50 }),
           ]);
           if (sns !== currentSns) return;
           myPostsData = posts;
-          mySharedData = shared;
+          myLikesData = likes;
         } catch (error) {
           if (sns === currentSns) setNotice(`个人内容加载失败：${error?.message || error}`, "error");
         } finally {
@@ -1524,7 +1533,7 @@
           if (page.profile) rememberProfile(page.profile);
           await hydrateProfiles([
             ...page.posts.records.map((post) => post.authorId),
-            ...page.shared.records.flatMap((post) => [post.authorId, post.sharedBy]),
+            ...page.likes.records.flatMap((post) => [post.authorId, post.likedBy]),
           ]);
           if (sns !== currentSns || profileView?.id !== userId) return;
           profileView.page = page;
@@ -1538,26 +1547,33 @@
         }
       }
 
-      async function readPost(key) {
+      function toggleExpand(key) {
+        if (!postRegistry.has(key)) return;
+        if (expandedKeys.has(key)) expandedKeys.delete(key);
+        else expandedKeys.add(key);
+        render();
+      }
+
+      async function toggleLike(key) {
         const post = postRegistry.get(key);
-        if (!post || !sns || readingKeys.has(key)) return;
-        readingKeys.add(key);
+        if (!post || !sns || likingKeys.has(key)) return;
+        likingKeys.add(key);
         try {
-          const result = await sns.viewPost(post);
-          expandedKeys.add(key);
-          if (result.shared) {
-            setNotice(`已记录阅读，并保存到你的公开分享：《${post.title}》`, "success");
-            await refreshMine();
-          } else if (post.authorId === owner.id) {
-            setNotice("这是你自己的博客。", "info");
+          const liked = await sns.isLiked(post);
+          if (liked) {
+            await sns.unlike(post);
+            setNotice(`已取消点赞：《${post.title}》`, "success");
           } else {
-            setNotice("已记录阅读。关注原作者后，下次阅读会把内容保存并公开分享。", "info");
+            await sns.like(post);
+            setNotice(`已点赞：《${post.title}》`, "success");
           }
-          render();
+          await refreshMine();
+          if (profileView) await openUser(profileView.id);
+          else render();
         } catch (error) {
-          setNotice(`阅读失败：${error?.message || error}`, "error");
+          setNotice(`点赞操作失败：${error?.message || error}`, "error");
         } finally {
-          readingKeys.delete(key);
+          likingKeys.delete(key);
         }
       }
 
@@ -1641,7 +1657,7 @@
           if (following) await sns.unfollow(userId);
           else await sns.follow(userId);
           if (profileView?.id === userId && profileView.page) profileView.page.isFollowing = !following;
-          setNotice(following ? "已取消关注。已保存的公开分享仍会保留。" : "已关注。接下来打开 ta 的博客就会自动保存公开分享。", "success");
+          setNotice(following ? "已取消关注。已点赞的内容仍会保留。" : "已关注。接下来会看到 ta 发布的博客和点赞。", "success");
           render();
           await refreshFollowing();
         } catch (error) {
@@ -1654,23 +1670,11 @@
         try {
           await sns.unfollow(userId);
           if (profileView?.id === userId && profileView.page) profileView.page.isFollowing = false;
-          setNotice("已取消关注。已保存的公开分享仍会保留。", "success");
+          setNotice("已取消关注。已点赞的内容仍会保留。", "success");
           render();
           await refreshFollowing();
         } catch (error) {
           setNotice(`取消关注失败：${error?.message || error}`, "error");
-        }
-      }
-
-      async function unsharePost(key) {
-        const post = postRegistry.get(key);
-        if (!post) return;
-        try {
-          await sns.unshare(post);
-          setNotice("已取消公开分享。", "success");
-          await refreshMine();
-        } catch (error) {
-          setNotice(`取消分享失败：${error?.message || error}`, "error");
         }
       }
 
@@ -1718,7 +1722,7 @@
           }
           if (action === "profile-tab") {
             if (!profileView) return;
-            const tab = target.dataset.profileTab === "shared" ? "shared" : "posts";
+            const tab = normalizeProfileTab(target.dataset.profileTab);
             const href = profileRouteHref(profileView.id, tab, profileView.returnTab);
             if (pageHost?.app?.current?.src === resolvedRouteHref(href)) {
               profileTab = tab;
@@ -1732,7 +1736,8 @@
           if (action === "refresh-square") return await refreshSquare();
           if (action === "refresh-following") return await refreshFollowing();
           if (action === "open-profile") return await navigateToProfile(target.dataset.userId);
-          if (action === "view-post") return await readPost(target.dataset.postKey);
+          if (action === "toggle-expand") return toggleExpand(target.dataset.postKey);
+          if (action === "toggle-like") return await toggleLike(target.dataset.postKey);
           if (action === "save-post") return await savePost();
           if (action === "edit-post") return startEdit(target.dataset.postKey);
           if (action === "cancel-edit") {
@@ -1745,7 +1750,6 @@
           if (action === "save-profile") return await saveProfile();
           if (action === "toggle-follow") return await toggleFollow(target.dataset.userId);
           if (action === "unfollow") return await unfollowUser(target.dataset.userId);
-          if (action === "unshare") return await unsharePost(target.dataset.postKey);
         } catch (error) {
           setNotice(error?.message || String(error), "error");
         }

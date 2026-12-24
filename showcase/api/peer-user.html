@@ -114,7 +114,7 @@ await user.probeNow();
 
 const stats = await user.relayStats();
 for (const item of stats) {
-  console.log(item.rtt, item.failureRate, item.state);
+  console.log(item.rtt, item.failureRate, item.state); // 某条 Relay 的 RTT、失败率与连接状态
 }
 ```
 
@@ -135,7 +135,7 @@ Relay 意外关闭时，Runtime 会自动按指数退避重连，并重新声明
 
 ```js
 const peer = user.peer(remoteUserId);
-peer.on("message", (message) => console.log(message.text));
+peer.on("message", (message) => console.log(message.text)); // 收到消息时打印消息文本
 
 await user.send(remoteUserId, "hello");
 ```

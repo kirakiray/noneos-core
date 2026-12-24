@@ -50,8 +50,8 @@ peer.id;
 peer.state;
 peer.card;
 
-peer.on("message", (message) => console.log(message.text));
-peer.on("card", (card) => console.log(card.name));
+peer.on("message", (message) => console.log(message.text)); // 收到消息时打印消息文本
+peer.on("card", (card) => console.log(card.name)); // 收到对方卡片更新时打印昵称
 peer.on("state", ({ state }) => {});
 ```
 

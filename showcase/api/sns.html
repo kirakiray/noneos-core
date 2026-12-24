@@ -23,7 +23,7 @@
         <h1>Sns API</h1>
         <p>
           建立在 <code>PeerUser</code> 与签名 Store 上的试验性 SNS 领域层：
-          个人资料、博客、关注、用户主页、广场与公开分享。
+          个人资料、博客、关注、点赞、用户主页与广场。
         </p>
         <span class="api-experimental-badge">试验性模块 · Experimental</span>
       </section>
@@ -38,7 +38,7 @@
           <a href="#follows">关注</a>
           <a href="#user-page">用户主页</a>
           <a href="#feeds">广场与动态</a>
-          <a href="#shares">阅读与分享</a>
+          <a href="#likes">主动点赞</a>
           <a href="#data">数据结构</a>
           <a href="#limits">限制</a>
         </nav>
@@ -65,9 +65,9 @@ PeerUser
        ├─ profiles  → 个人资料（复用 PeerCard）
        ├─ posts     → 博客
        ├─ follows   → 关注关系
-       ├─ shares    → 公开分享快照
+       ├─ likes     → 主动点赞的帖子快照
        ├─ user() / square() / followingFeed() → 签名校验与聚合读取
-       └─ viewPost() → 显式记录阅读，满足条件时保存公开分享
+       └─ like() → 用户主动点赞并保存快照
 ```
 
 | 集合 | 写入者 | 用途 |
@@ -75,7 +75,7 @@ PeerUser
 | `profiles` | 用户自己 | 当前资料（PeerCard） |
 | `posts` | 作者自己 | 博客 |
 | `follows` | 关注者 | 关注关系 |
-| `shares` | 保存者 | 带原作者签名的帖子快照 |
+| `likes` | 点赞者 | 带原作者签名的帖子快照 |
 
 默认 `appId` 为 `noneos-sns`，当前数据结构版本是 `1`。这些都是公开可查询的
 签名 Store 数据，不要用来存放私密内容。
@@ -96,8 +96,8 @@ await user.connect("ws://localhost:8081");
 const sns = Sns.open(user); // 默认 appId: "noneos-sns"
 await sns.serve();          // 发布当前资料，并声明 noneos-sns 服务
 
-console.log(sns.profile);   // 当前 PeerCard
-console.log(sns.appId);
+console.log(sns.profile);   // 当前用户的 PeerCard 资料
+console.log(sns.appId);     // 当前 SNS 命名空间（默认 "noneos-sns"）
 ```
 
 `Sns.open(user, { appId, storage })` 可以指定另一套 SNS 命名空间。
@@ -126,17 +126,17 @@ const myCard = await user.updateCard({
 
 await sns.publishProfile();
 
-console.log(myCard.name);
-console.log(sns.profile);
+console.log(myCard.name);   // 更新后 PeerCard 的昵称
+console.log(sns.profile);   // 当前 PeerCard（与 user.card 是同一份）
 ```
 
 ```js
 const card = await sns.profileOf(otherUserId);
 
 if (!card) {
-  console.log("用户离线或没有公开资料");
+  console.log("用户离线或没有公开资料"); // card 为 null 时的提示
 } else {
-  console.log(card.name, card.bio);
+  console.log(card.name, card.bio); // 对方的昵称与个人简介
 }
 ```
 
@@ -158,7 +158,7 @@ const post = await sns.publishPost({
   content: "这是正文。",
 });
 
-console.log(post.id, post.authorId, post.updatedAt);
+console.log(post.id, post.authorId, post.updatedAt); // 新博客的 ID、作者 ID、更新时间
 ```
 
 ```js
@@ -173,7 +173,7 @@ const ok = await sns.deletePost(post.id);
 const page = await sns.myPosts({ limit: 20 });
 
 for (const item of page.records) {
-  console.log(item.id, item.title, item.updatedAt);
+  console.log(item.id, item.title, item.updatedAt); // 每篇博客的 ID、标题、更新时间
 }
 
 if (page.nextCursor) {
@@ -181,13 +181,13 @@ if (page.nextCursor) {
     limit: 20,
     cursor: page.nextCursor,
   });
-  console.log(next.records);
+  console.log(next.records); // 下一页的博客记录数组
 }
 ```
 
 标题最长 120 字符，正文最长 50,000 字符。编辑会重新签名并生成新的版本；
 删除写入标准 tombstone。`SnsPost` 包含 `id`、`authorId`、`title`、`content`、
-`createdAt`、`updatedAt`、`version`、`record`；从分享中取得的帖子还有 `sharedBy`。
+`createdAt`、`updatedAt`、`version`、`record`；从点赞列表取得的帖子还有 `likedBy`。
 列表接口返回 `{ records, nextCursor }`。
             </st-markdown>
           </section>
@@ -199,10 +199,10 @@ if (page.nextCursor) {
 ```js
 await sns.follow(otherUserId);
 
-console.log(await sns.isFollowing(otherUserId)); // true
+console.log(await sns.isFollowing(otherUserId)); // 是否已关注该用户（true/false）
 
 const ids = await sns.following();
-console.log(ids);
+console.log(ids); // 我关注的 userId 列表
 
 await sns.unfollow(otherUserId);
 ```
@@ -222,19 +222,19 @@ const page = await sns.user(otherUserId, {
   timeout: 3000,
 });
 
-console.log(page.profile);
-console.log(page.isFollowing);
+console.log(page.profile);   // 该用户的签名资料（PeerCard）
+console.log(page.isFollowing); // 我是否已关注该用户（true/false）
 
 for (const post of page.posts.records) {
-  console.log("ta 写的：", post.title);
+  console.log("ta 写的：", post.title); // 该用户自己写的博客标题
 }
 
-for (const post of page.shared.records) {
-  console.log("ta 公开分享的：", post.title);
+for (const post of page.likes.records) {
+  console.log("ta 点赞的：", post.title); // 该用户主动点赞的博客标题
 }
 
 if (page.partial) {
-  console.warn(page.errors);
+  console.warn(page.errors); // 部分来源加载失败时的错误列表
 }
 ```
 
@@ -245,13 +245,13 @@ if (page.partial) {
   profile,
   isFollowing,
   posts: { records, nextCursor },
-  shared: { records, nextCursor },
+  likes: { records, nextCursor },
   errors,
   partial,
 }
 ```
 
-`posts` 是这个用户自己写的博客；`shared` 是 ta 看过并保存的别人的内容。
+`posts` 是这个用户自己写的博客；`likes` 是 ta 主动点赞的帖子。
 打开自己的主页时直接读取本地 Store，不会发网络请求。
             </st-markdown>
           </section>
@@ -264,53 +264,61 @@ if (page.partial) {
 const square = await sns.square({ limit: 20 });
 
 for (const post of square.posts) {
-  console.log(post.title, post.authorId, post.sharedBy);
+  console.log(post.title, post.authorId, post.likedBy); // 博客标题、原作者 ID、点赞者 ID
 }
 
 if (square.partial) {
-  console.warn(square.errors);
+  console.warn(square.errors); // 广场部分来源加载失败时的错误列表
 }
 ```
 
 ```js
 const feed = await sns.followingFeed({ limit: 20 });
-console.log(feed.posts);
+console.log(feed.posts); // 关注动态的 SnsPost 数组
 
-const shared = await sns.sharedBy(otherUserId, { limit: 20 });
-console.log(shared.records);
+const liked = await sns.likedBy(otherUserId, { limit: 20 });
+console.log(liked.records); // 该用户主动点赞的 SnsPost 记录数组
 ```
 
 `square()` 和 `followingFeed()` 返回 `{ posts, errors, partial }`。
 `square()` 会合并本地内容、当前服务发现能看到的在线用户内容，以及这些用户的
-公开分享；**没有全局索引**，结果可能不完整。`sharedBy(userId)` 返回指定用户
-保存并公开分享的内容，帖子保留原作者的 `authorId`。
+点赞帖子；**没有全局索引**，结果可能不完整。`likedBy(userId)` 返回指定用户
+主动点赞的内容，帖子保留原作者的 `authorId`。
             </st-markdown>
           </section>
 
-          <section id="shares">
+          <section id="likes">
             <st-markdown>
-## 阅读与公开分享
+## 主动点赞
 
 ```js
-const result = await sns.viewPost(otherPost);
+const result = await sns.like(otherPost);
 
-console.log(result.post.title);
-console.log(result.shared); // 是否保存为公开分享
+console.log(result.post.title); // 被点赞博客的标题
+console.log(result.liked);      // 是否成功点赞（true）
+
+console.log(await sns.isLiked(otherPost)); // 我是否已点赞这篇博客（true/false）
 ```
 
-只有显式调用 `viewPost(post)` 才算“看过”，浏览列表本身不会触发分享。
+点赞是用户主动行为，不依赖关注关系，也不会因为“阅读”自动触发。
 
 1. 先验证原作者签名；
-2. 原作者在当前用户的关注列表中时，把原始签名帖子记录作为快照写入 `shares`；
-3. 其他人可以从 `sharedBy()`、用户主页的 `shared` 或广场聚合结果中读取。
+2. 把原始签名帖子记录作为快照写入 `likes` 集合；
+3. 其他人可以从 `likedBy()`、用户主页的 `likes` 或广场聚合结果中读取。
 
 ```js
-await sns.unshare(sharedPost);
+const likedPage = await sns.likedBy(otherUserId, { limit: 20 });
+for (const post of likedPage.records) {
+  console.log(post.title, post.likedBy); // 被点赞博客的标题、点赞者 userId
+}
+
+await sns.unlike(otherPost);
+console.log(await sns.isLiked(otherPost)); // 取消后是否仍点赞（false）
 ```
 
-分享是历史快照：原作者编辑或删除后，旧快照不会自动改变或消失。
-取消关注只会停止以后新增分享，已保存的分享会保留，直到显式 `unshare()`；
-已经发给别人的副本无法撤回。
+重复点赞是幂等的。点赞快照是历史版本：原作者编辑或删除后，旧快照不会自动
+改变或消失。取消关注不会删除已点赞的帖子；`unlike(post)` 只删除自己的点赞
+记录，已发给别人的副本无法撤回。
             </st-markdown>
           </section>
 
@@ -327,9 +335,9 @@ import {
   SNS_COLLECTIONS,
 } from "/nos-lib/sns-kit/index.js";
 
-console.log(SNS_APP_ID);        // "noneos-sns"
-console.log(SNS_SCHEMA_VERSION); // 1
-console.log(SNS_COLLECTIONS);   // { profiles, posts, follows, shares }
+console.log(SNS_APP_ID);          // SNS 默认 appId（"noneos-sns"）
+console.log(SNS_SCHEMA_VERSION); // SNS 当前 schema 版本（1）
+console.log(SNS_COLLECTIONS);    // SNS 四个集合名称的映射
 ```
 
 默认数据结构：
@@ -339,10 +347,10 @@ console.log(SNS_COLLECTIONS);   // { profiles, posts, follows, shares }
 | `profiles` | `{ v: 1, card }` |
 | `posts` | `{ v: 1, title, content }` |
 | `follows` | `{ v: 1, targetId }` |
-| `shares` | `{ v: 1, snapshot: 原始签名 posts 记录 }` |
+| `likes` | `{ v: 1, snapshot: 原始签名 posts 记录 }` |
 
-这些约定只属于 `sns-kit` 的试验性协议。读取时会校验外层签名，以及分享中嵌套的
-原始帖子签名；`record.authorId` 不会因为分享而改变。
+这些约定只属于 `sns-kit` 的试验性协议。读取时会校验外层签名，以及点赞快照中
+嵌套的原始帖子签名；`record.authorId` 不会因为点赞而改变。
             </st-markdown>
           </section>
 
@@ -350,7 +358,7 @@ console.log(SNS_COLLECTIONS);   // { profiles, posts, follows, shares }
             <st-markdown>
 ## 限制
 
-- 没有评论、点赞、粉丝列表、通知、内容审核或举报；
+- 没有评论、粉丝列表、通知、内容审核或举报；
 - 没有全局搜索、热搜，也没有跨所有用户的稳定广场分页；
 - 所有 `serve()` 的 Store 记录对被查询者可见，不要放私密内容；
 - 已公开的签名快照无法强制从别人手里撤回；

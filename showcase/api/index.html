@@ -162,17 +162,17 @@
                   <span class="api-arrow">→</span>
                   <a class="api-chip" data-api="Sns.feeds" href="/showcase/api/sns.html#feeds">square() / followingFeed()</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.user" href="/showcase/api/sns.html#user-page">user() / sharedBy()</a>
+                  <a class="api-chip" data-api="Sns.user" href="/showcase/api/sns.html#user-page">user() / likedBy()</a>
                   <span class="api-arrow">→</span>
                   <a class="api-chip" href="/showcase/api/peer-service.html">ServiceStore</a>
                 </div>
 
                 <div class="api-mind-row api-mind-row--stack">
-                  <span class="api-key">分享</span>
+                  <span class="api-key">点赞</span>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.shares" href="/showcase/api/sns.html#shares">viewPost() / unshare()</a>
+                  <a class="api-chip" data-api="Sns.likes" href="/showcase/api/sns.html#likes">like() / isLiked() / unlike()</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.data" href="/showcase/api/sns.html#data">shares 快照</a>
+                  <a class="api-chip" data-api="Sns.data" href="/showcase/api/sns.html#data">likes 快照</a>
                   <span class="api-arrow">→</span>
                   <a class="api-chip" href="/showcase/api/peer-service.html">StoreCollection</a>
                 </div>
@@ -204,7 +204,7 @@
         Sns: {
           desc: "SNS 领域层（试验性模块）。",
           meta: "Sns.open(user) · sns.serve() · sns.profile · sns.close()",
-          detail: "sns-kit 在 PeerUser 与签名 Store 之上组合个人资料、博客、关注和公开分享。默认 appId 为 noneos-sns；API 与数据结构可能调整或移除。",
+          detail: "sns-kit 在 PeerUser 与签名 Store 之上组合个人资料、博客、关注和主动点赞。默认 appId 为 noneos-sns；API 与数据结构可能调整或移除。",
         },
         "Sns.open": {
           desc: "打开当前 PeerUser 的 SNS 服务句柄。",
@@ -214,7 +214,7 @@
         "Sns.serve": {
           desc: "发布资料并声明 SNS 服务。",
           meta: "await sns.serve()",
-          detail: "其他用户可以通过服务发现找到你，并查询你公开 serve 的 Store 记录。资料、博客、关注和分享都不要写入私密内容。",
+          detail: "其他用户可以通过服务发现找到你，并查询你公开 serve 的 Store 记录。资料、博客、关注和点赞都不要写入私密内容。",
         },
         "Sns.profile": {
           desc: "个人资料：复用 PeerCard 的签名与资料。",
@@ -234,22 +234,22 @@
         "Sns.feeds": {
           desc: "广场与关注动态聚合。",
           meta: "square({ limit, timeout, discoverLimit }) · followingFeed({ limit, timeout })",
-          detail: "返回 { posts, errors, partial }。square() 合并本地内容、当前服务发现能看到的在线用户内容和其公开分享；没有全局索引。",
+          detail: "返回 { posts, errors, partial }。square() 合并本地内容、当前服务发现能看到的在线用户内容及其主动点赞的帖子；没有全局索引。",
         },
         "Sns.user": {
-          desc: "读取用户主页与公开分享。",
-          meta: "user(userId, { limit, cursor, timeout }) · sharedBy(userId, { limit, cursor, timeout })",
-          detail: "user() 返回 { profile, isFollowing, posts, shared, errors, partial }；sharedBy() 返回保存并公开分享该用户内容的记录，帖子保留原作者的 authorId。",
+          desc: "读取用户主页与主动点赞。",
+          meta: "user(userId, { limit, cursor, timeout }) · likedBy(userId, { limit, cursor, timeout })",
+          detail: "user() 返回 { profile, isFollowing, posts, likes, errors, partial }；likedBy() 返回该用户主动点赞的记录，帖子保留原作者的 authorId。",
         },
-        "Sns.shares": {
-          desc: "显式记录阅读，并可能保存公开分享。",
-          meta: "viewPost(post) → { post, shared } · unshare(post)",
-          detail: "只有显式 viewPost() 才会记录阅读。原作者在当前用户关注列表中时，会把原始签名帖子记录保存为 shares 快照；取消关注不会删除已有分享。",
+        "Sns.likes": {
+          desc: "主动点赞并保存签名帖子快照。",
+          meta: "like(post) → { post, liked: true } · isLiked(post) · unlike(post)",
+          detail: "点赞不依赖关注关系，重复调用是幂等的。只有在显式调用 like() 时才把原始签名帖子记录保存为 likes 快照；取消关注不会删除已有点赞。",
         },
         "Sns.data": {
           desc: "SNS 的四个普通签名 Store 集合。",
-          meta: "SNS_COLLECTIONS：profiles · posts · follows · shares",
-          detail: "默认 appId 为 noneos-sns，schema version 为 1。profiles 存资料；posts 存博客；follows 存关注关系；shares 存原始签名帖子的快照。",
+          meta: "SNS_COLLECTIONS：profiles · posts · follows · likes",
+          detail: "默认 appId 为 noneos-sns，schema version 为 1。profiles 存资料；posts 存博客；follows 存关注关系；likes 存主动点赞时保存的原始签名帖子快照。",
         },
         PeerUser: {
           desc: "本地用户聚合根，业务层的默认入口。",

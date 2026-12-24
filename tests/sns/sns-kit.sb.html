@@ -8,7 +8,7 @@
   <body>
     <h1>SNS Kit · 本地领域流程</h1>
 
-    <sb-test name="资料、博客、关注与公开分享快照">
+    <sb-test name="资料、博客、关注与主动点赞快照">
       <template>
         <script type="module">
           import { PeerUser, verifyRecord } from "/nos/peer/index.js";
@@ -36,67 +36,78 @@
             const originalMine = await snsA.myPosts({ limit: 20 });
             const ownPage = await snsA.user(alice.id);
 
-            const notFollowed = await snsB.viewPost(post);
-            const beforeFollow = await snsB.sharedBy(bob.id);
-            await snsB.follow(alice.id);
-            const following = await snsB.isFollowing(alice.id);
-            const followingIds = await snsB.following();
-            const followed = await snsB.viewPost(post);
-            const shared = await snsB.sharedBy(bob.id);
-            const sharedSnapshot = shared.records[0]?.record;
-            const snapshotSignatureValid = sharedSnapshot
-              ? await verifyRecord(sharedSnapshot)
+            const notLikedInitially = await snsB.isLiked(post);
+            const likedResult = await snsB.like(post);
+            const likedBeforeFollow = await snsB.isLiked(post);
+            const notFollowingYet = !(await snsB.isFollowing(alice.id));
+            const likedPage = await snsB.likedBy(bob.id);
+            const likedSnapshot = likedPage.records[0]?.record;
+            const snapshotSignatureValid = likedSnapshot
+              ? await verifyRecord(likedSnapshot)
               : false;
             const bobPage = await snsB.user(bob.id);
 
+            await snsB.follow(alice.id);
+            const following = await snsB.isFollowing(alice.id);
+            const followingIds = await snsB.following();
+
             const edited = await snsA.editPost(post.id, { title: "修改后的标题" });
             const afterEdit = await snsA.myPosts({ limit: 20 });
-            const snapshotStillOld = shared.records[0]?.title === "原始标题";
+            const snapshotStillOld = likedPage.records[0]?.title === "原始标题";
             const deleted = await snsA.deletePost(post.id);
             const afterDelete = await snsA.myPosts({ limit: 20 });
-            const unshared = await snsB.unshare(post);
-            const afterUnshare = await snsB.sharedBy(bob.id);
+            const unliked = await snsB.unlike(post);
+            const likedAfterUnlike = await snsB.isLiked(post);
+            const afterUnlike = await snsB.likedBy(bob.id);
 
             const checks = {
               profileUpdated: card.name === "Alice" && profileLoaded?.name === "Alice",
               updateProfileRemoved: typeof snsA.updateProfile === "undefined",
               publishProfileAvailable: typeof snsA.publishProfile === "function",
+              shareApiRemoved:
+                typeof snsB.viewPost === "undefined"
+                && typeof snsB.unshare === "undefined"
+                && typeof snsB.sharedBy === "undefined",
               postShape: post.title === "原始标题" && post.version === 1,
               ownPostListed:
                 originalMine.records.length === 1
                 && ownPage.posts.records[0]?.id === post.id,
-              notSharedWithoutFollow:
-                notFollowed.shared === false && beforeFollow.records.length === 0,
+              likedOnlyByExplicitAction:
+                notLikedInitially === false
+                && likedResult.liked === true
+                && likedBeforeFollow === true,
+              likesWithoutFollowing: notFollowingYet === true,
+              likeStoredAndPublic:
+                likedPage.records.length === 1
+                && likedPage.records[0].authorId === alice.id
+                && likedPage.records[0].likedBy === bob.id,
               followStored: following === true,
               followingListed:
                 followingIds.length === 1 && followingIds[0] === alice.id,
-              sharedOnlyIfFollowed:
-                followed.shared === true
-                && shared.records.length === 1
-                && shared.records[0].authorId === alice.id
-                && shared.records[0].sharedBy === bob.id,
               snapshotSigned:
                 snapshotSignatureValid
-                && sharedSnapshot.signature === post.record.signature,
-              ownPageContainsShare:
+                && likedSnapshot.signature === post.record.signature,
+              ownPageContainsLike:
                 bobPage.profile?.name !== ""
-                && bobPage.shared.records.length === 1,
+                && bobPage.likes.records.length === 1,
               editBumpsVersion:
                 edited.version === 2
                 && afterEdit.records.length === 1
                 && afterEdit.records[0].title === "修改后的标题",
               oldSnapshotUnchanged:
                 snapshotStillOld
-                && shared.records[0]?.updatedAt === post.updatedAt,
+                && likedPage.records[0]?.updatedAt === post.updatedAt,
               deleteHidesOwnPost:
                 deleted === true && afterDelete.records.length === 0,
-              unshareRemovesPublicCopy:
-                unshared === true && afterUnshare.records.length === 0,
+              unlikeRemovesLike:
+                unliked === true
+                && likedAfterUnlike === false
+                && afterUnlike.records.length === 0,
             };
 
             return {
               assert: Object.values(checks).every(Boolean),
-              content: { checks, sharedTitle: shared.records[0]?.title },
+              content: { checks, likedTitle: likedPage.records[0]?.title },
             };
           } catch (error) {
             return {

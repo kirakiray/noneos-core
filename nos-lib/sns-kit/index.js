@@ -2,7 +2,7 @@
  * sns-kit —— 建立 NoneOS Peer / Store 之上的试验性 SNS 领域层。
  *
  * API 尚不稳定，可能随试验结果调整或移除；不应把它当作稳定协议。
- * 它不新增传输或存储机制：资料、博客、关注和分享全部是普通签名 Store 记录。
+ * 它不新增传输或存储机制：资料、博客、关注和点赞全部是普通签名 Store 记录。
  */
 import {
   PeerCard,
@@ -18,7 +18,7 @@ export const SNS_COLLECTIONS = Object.freeze({
   profiles: "profiles",
   posts: "posts",
   follows: "follows",
-  shares: "shares",
+  likes: "likes",
 });
 
 const MAX_TITLE_LENGTH = 120;
@@ -118,8 +118,8 @@ const readPostPayload = (payload) => {
 const followRecordId = (ownerId, targetId) =>
   `follow:${ownerId}:${targetId}`;
 
-const shareRecordId = (ownerId, authorId, postId) =>
-  `share:${ownerId}:${authorId}:${encodeURIComponent(postId)}`;
+const likeRecordId = (ownerId, authorId, postId) =>
+  `like:${ownerId}:${authorId}:${encodeURIComponent(postId)}`;
 
 const originalPostRecord = (post) => post?.record ?? post;
 
@@ -288,7 +288,7 @@ export class Sns {
     return null;
   }
 
-  async #decodePost(record, sharedBy) {
+  async #decodePost(record, likedBy) {
     if (
       !record
       || record.appId !== this.#appId
@@ -311,21 +311,21 @@ export class Sns {
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
       version: record.version,
-      ...(sharedBy ? { sharedBy } : {}),
+      ...(likedBy ? { likedBy } : {}),
       record,
     };
   }
 
-  async #decodeShareRecord(record, expectedSharer = null) {
+  async #decodeLikeRecord(record, expectedLiker = null) {
     if (
       !record
       || record.appId !== this.#appId
-      || record.collection !== SNS_COLLECTIONS.shares
+      || record.collection !== SNS_COLLECTIONS.likes
       || record.deleted
       || !record.payload
       || record.payload.v !== SNS_SCHEMA_VERSION
       || !isObject(record.payload.snapshot)
-      || (expectedSharer && record.authorId !== expectedSharer)
+      || (expectedLiker && record.authorId !== expectedLiker)
       || !(await verifyRecord(record))
     ) {
       return null;
@@ -431,11 +431,11 @@ export class Sns {
       .map((record) => record.payload.targetId);
   }
 
-  async #localSharesPage({ limit = 20, cursor = null } = {}) {
-    const page = await this.#readLocalPage(SNS_COLLECTIONS.shares, { limit, cursor });
+  async #localLikesPage({ limit = 20, cursor = null } = {}) {
+    const page = await this.#readLocalPage(SNS_COLLECTIONS.likes, { limit, cursor });
     const records = [];
     for (const raw of page.records) {
-      const post = await this.#decodeShareRecord(raw, this.#owner.id);
+      const post = await this.#decodeLikeRecord(raw, this.#owner.id);
       if (post) records.push(post);
     }
     return { records, nextCursor: page.nextCursor };
@@ -443,7 +443,7 @@ export class Sns {
 
   /**
    * 获取某个人的个人页面数据：
-   * profile = 个人资料；posts = 自己写的博客；shared = 看过并保存的分享。
+   * profile = 个人资料；posts = 自己写的博客；likes = 主动点赞过的帖子。
    * 自己调用时直接读本地，不发起网络请求。
    */
   async user(userId, { limit = 20, cursor = null, timeout = 3000 } = {}) {
@@ -453,13 +453,13 @@ export class Sns {
         profile: this.#owner.card,
         isFollowing: false,
         posts: await this.myPosts({ limit, cursor }),
-        shared: await this.#localSharesPage({ limit, cursor }),
+        likes: await this.#localLikesPage({ limit, cursor }),
         errors: [],
         partial: false,
       };
     }
 
-    const [profilePage, postsPage, sharesPage] = await Promise.all([
+    const [profilePage, postsPage, likesPage] = await Promise.all([
       this.#store.queryPage({
         from: [targetId],
         authors: [targetId],
@@ -478,7 +478,7 @@ export class Sns {
       this.#store.queryPage({
         from: [targetId],
         authors: [targetId],
-        collection: SNS_COLLECTIONS.shares,
+        collection: SNS_COLLECTIONS.likes,
         limit,
         cursor,
         timeout,
@@ -506,29 +506,29 @@ export class Sns {
       const post = await this.#decodePost(record, null);
       if (post) posts.push(post);
     }
-    const shared = [];
-    for (const record of sharesPage.records) {
-      const post = await this.#decodeShareRecord(record, targetId);
-      if (post) shared.push(post);
+    const likes = [];
+    for (const record of likesPage.records) {
+      const post = await this.#decodeLikeRecord(record, targetId);
+      if (post) likes.push(post);
     }
 
-    const errors = uniqueErrors([profilePage, postsPage, sharesPage]);
+    const errors = uniqueErrors([profilePage, postsPage, likesPage]);
     return {
       profile,
       isFollowing: await this.isFollowing(targetId),
       posts: { records: posts, nextCursor: postsPage.nextCursor },
-      shared: { records: shared, nextCursor: sharesPage.nextCursor },
+      likes: { records: likes, nextCursor: likesPage.nextCursor },
       errors,
       partial: errors.length > 0,
     };
   }
 
-  /** 读取某个用户看过并保存的公开分享。 */
-  async sharedBy(userId, { limit = 20, cursor = null, timeout = 3000 } = {}) {
+  /** 读取某个用户主动点赞的帖子。 */
+  async likedBy(userId, { limit = 20, cursor = null, timeout = 3000 } = {}) {
     const targetId = normalizeUserId(userId);
     if (targetId === this.#owner.id) {
       return {
-        ...(await this.#localSharesPage({ limit, cursor })),
+        ...(await this.#localLikesPage({ limit, cursor })),
         errors: [],
         partial: false,
       };
@@ -537,14 +537,14 @@ export class Sns {
     const page = await this.#store.queryPage({
       from: [targetId],
       authors: [targetId],
-      collection: SNS_COLLECTIONS.shares,
+      collection: SNS_COLLECTIONS.likes,
       limit,
       cursor,
       timeout,
     });
     const records = [];
     for (const raw of page.records) {
-      const post = await this.#decodeShareRecord(raw, targetId);
+      const post = await this.#decodeLikeRecord(raw, targetId);
       if (post) records.push(post);
     }
     return {
@@ -565,7 +565,7 @@ export class Sns {
       return { posts: [], errors: [], partial: false };
     }
 
-    const [postsPage, sharesPage] = await Promise.all([
+    const [postsPage, likesPage] = await Promise.all([
       this.#store.queryPage({
         from: providers,
         authors: providers,
@@ -576,7 +576,7 @@ export class Sns {
       this.#store.queryPage({
         from: providers,
         authors: providers,
-        collection: SNS_COLLECTIONS.shares,
+        collection: SNS_COLLECTIONS.likes,
         limit: fetchLimit,
         timeout,
       }),
@@ -592,7 +592,7 @@ export class Sns {
         return;
       }
       const freshness = compareFreshness(post.record, existing.record);
-      if (freshness > 0 || (freshness === 0 && !post.sharedBy && existing.sharedBy)) {
+      if (freshness > 0 || (freshness === 0 && !post.likedBy && existing.likedBy)) {
         best.set(key, post);
       }
     };
@@ -600,11 +600,11 @@ export class Sns {
     for (const record of postsPage.records) {
       consider(await this.#decodePost(record, null));
     }
-    for (const record of sharesPage.records) {
-      consider(await this.#decodeShareRecord(record, record.authorId));
+    for (const record of likesPage.records) {
+      consider(await this.#decodeLikeRecord(record, record.authorId));
     }
 
-    const errors = uniqueErrors([postsPage, sharesPage]);
+    const errors = uniqueErrors([postsPage, likesPage]);
     return {
       posts: [...best.values()]
         .sort((a, b) => compareRecords(a.record, b.record))
@@ -615,7 +615,7 @@ export class Sns {
   }
 
   /**
-   * 广场：合并本机内容 + 当前可发现的在线 SNS 服务提供者的 posts 与 shares。
+   * 广场：合并本机内容 + 当前可发现的在线 SNS 服务提供者的 posts 与 likes。
    * 当前版本没有全局索引，只返回本次发现并查询到的结果，不做跨请求分页。
    */
   async square({ limit = 20, timeout = 3000, discoverLimit = 20 } = {}) {
@@ -637,7 +637,7 @@ export class Sns {
     const remote = await this.#collectPosts(providers, { limit, timeout });
     // #collectPosts 只面向远端提供者；自己的内容直接从本地 Store 读取。
     const localPosts = await this.myPosts({ limit: normalizeLimit(limit) });
-    const localShares = await this.#localSharesPage({ limit: normalizeLimit(limit) });
+    const localLikes = await this.#localLikesPage({ limit: normalizeLimit(limit) });
     const best = new Map();
     const consider = (post) => {
       const key = `${post.authorId}:${post.id}`;
@@ -647,11 +647,11 @@ export class Sns {
         return;
       }
       const freshness = compareFreshness(post.record, existing.record);
-      if (freshness > 0 || (freshness === 0 && !post.sharedBy && existing.sharedBy)) {
+      if (freshness > 0 || (freshness === 0 && !post.likedBy && existing.likedBy)) {
         best.set(key, post);
       }
     };
-    for (const post of [...remote.posts, ...localPosts.records, ...localShares.records]) {
+    for (const post of [...remote.posts, ...localPosts.records, ...localLikes.records]) {
       consider(post);
     }
 
@@ -666,7 +666,7 @@ export class Sns {
     };
   }
 
-  /** 只看我关注的人：汇总他们自己写的博客与他们公开保存的分享。 */
+  /** 只看我关注的人：汇总他们自己写的博客与他们点赞的帖子。 */
   async followingFeed({ limit = 20, timeout = 3000 } = {}) {
     const ids = await this.following();
     if (ids.length === 0) return { posts: [], errors: [], partial: false };
@@ -674,47 +674,49 @@ export class Sns {
   }
 
   /**
-   * 明确记录“看过”一篇博客。
-   * 如果原作者在我的关注列表中，就把原始签名记录快照以公开分享的形式保存下来。
-   * 未关注或自己的博客只返回 post，不产生分享记录。
+   * 主动点赞一篇博客，保存带原作者签名的帖子快照到自己的 likes 集合。
+   * 这是用户主动行为，与是否关注原作者无关；重复点赞是幂等的。
    */
-  async viewPost(post) {
+  async like(post) {
     const record = originalPostRecord(post);
     const normalized = await this.#decodePost(record, null);
-    if (!normalized) throw new TypeError("viewPost requires a valid SNS post");
-    if (normalized.authorId === this.#owner.id) {
-      return { post: normalized, shared: false };
-    }
-    if (!(await this.isFollowing(normalized.authorId))) {
-      return { post: normalized, shared: false };
-    }
+    if (!normalized) throw new TypeError("like requires a valid SNS post");
 
-    const shares = this.#collection(SNS_COLLECTIONS.shares);
-    const id = shareRecordId(this.#owner.id, normalized.authorId, normalized.id);
-    const existing = await shares.getLocal(id);
+    const likes = this.#collection(SNS_COLLECTIONS.likes);
+    const id = likeRecordId(this.#owner.id, normalized.authorId, normalized.id);
+    const existing = await likes.getLocal(id);
     const sameSnapshot = existing
       && !existing.deleted
       && existing.payload?.v === SNS_SCHEMA_VERSION
       && existing.payload?.snapshot?.signature === record.signature
       && existing.payload?.snapshot?.authorId === record.authorId;
     if (!sameSnapshot) {
-      await shares.put({
+      await likes.put({
         v: SNS_SCHEMA_VERSION,
         snapshot: record,
       }, { id });
     }
-    return { post: normalized, shared: true };
+    return { post: normalized, liked: true };
   }
 
-  /** 删除一条自己公开保存的分享；已发给他人的快照无法撤回。 */
-  async unshare(post) {
+  /** 检查自己是否点赞过这篇博客。 */
+  async isLiked(post) {
     const record = originalPostRecord(post);
     if (!record?.authorId || !record?.id) return false;
-    const id = shareRecordId(this.#owner.id, record.authorId, record.id);
-    const shares = this.#collection(SNS_COLLECTIONS.shares);
-    const existing = await shares.getLocal(id);
+    const id = likeRecordId(this.#owner.id, record.authorId, record.id);
+    const existing = await this.#collection(SNS_COLLECTIONS.likes).getLocal(id);
+    return Boolean(existing && !existing.deleted && existing.payload?.v === SNS_SCHEMA_VERSION);
+  }
+
+  /** 取消自己的点赞；已经传给别人的快照无法撤回。 */
+  async unlike(post) {
+    const record = originalPostRecord(post);
+    if (!record?.authorId || !record?.id) return false;
+    const id = likeRecordId(this.#owner.id, record.authorId, record.id);
+    const likes = this.#collection(SNS_COLLECTIONS.likes);
+    const existing = await likes.getLocal(id);
     if (!existing || existing.deleted) return false;
-    await shares.delete(id);
+    await likes.delete(id);
     return true;
   }
 

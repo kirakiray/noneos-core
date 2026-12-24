@@ -58,7 +58,7 @@ nos-lib/              # Official online library (CDN-served, outside the signed 
   _install/           #   SW registration & system installer bootstrap
   locale-text/        #   Lightweight i18n (<locale-text> + getLocaleText)
   n-icon/             #   Icon component
-  sns-kit/            #   Experimental SNS domain layer (profiles, posts, follows, shares)
+  sns-kit/            #   Experimental SNS domain layer (profiles, posts, follows, likes)
   nos-lib.json        #   Signed file manifest (verified by the service worker)
 nos-tool/             # Built-in tools, usable by any NoneOS Core system
   file-explore/       #   File explorer (browse / import / download OPFS files)
@@ -149,7 +149,7 @@ Every system built on NoneOS Core can use the tools under `nos-tool/` **as-is**.
 | **System Info** | [`/nos-tool/system-info/`](nos-tool/system-info/) | Inspect local / online / Service Worker versions and update state, view registered Service Workers and the active controller, then check for updates, (re)register or uninstall the SW, and run a full system update (SW → `nos.tgz` → hash verification → OPFS) with progress feedback. |
 | **Locale Text Tool** | [`/nos-tool/locale-text-tool/`](nos-tool/locale-text-tool/) | Scan HTML files for `<locale-text>` blocks and generate a `locale-text.json` translation index. |
 | **RTC Tool** | [`/nos-tool/rtc-tool/`](nos-tool/rtc-tool/) | Manage the WebRTC STUN/TURN server list: test reachability and latency, reorder, and enable/disable entries. |
-| **SNS Lab** | [`/nos-tool/sns/`](nos-tool/sns/) | Uses the experimental `nos-lib/sns-kit`: profile, blog posts, public square, user pages, follows, and public share snapshots of viewed posts from followed authors. |
+| **SNS Lab** | [`/nos-tool/sns/`](nos-tool/sns/) | Uses the experimental `nos-lib/sns-kit`: profile, blog posts, public square, user pages, follows, and explicit likes with signed post snapshots. |
 
 ---
 
