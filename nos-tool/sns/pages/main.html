@@ -347,6 +347,21 @@
     }
     .avatar.large { width: 92px; height: 92px; border: 4px solid var(--sns-card); font-size: 1.9rem; }
     .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .post-avatar-link {
+      flex: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      line-height: 0;
+      cursor: pointer;
+    }
+    .post-avatar-link:hover .avatar,
+    .post-avatar-link:focus-visible .avatar {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--md-sys-color-outline) 12%, transparent), 0 0 0 3px var(--md-sys-color-primary-container);
+    }
+    .post-avatar-link:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 3px; }
     .liked-by {
       display: inline-flex;
       align-items: center;
@@ -1083,7 +1098,7 @@
         }
         return `
           <article class="post-card">
-            <div class="post-avatar">${avatarHtml(authorProfile, post.authorId)}</div>
+            <button class="post-avatar post-avatar-link" data-action="open-profile" data-user-id="${esc(post.authorId)}" aria-label="查看 ${esc(displayName(post.authorId))} 的主页">${avatarHtml(authorProfile, post.authorId)}</button>
             <div class="post-main">
               <div class="post-heading">
                 <button class="author-btn" data-action="open-profile" data-user-id="${esc(post.authorId)}">${esc(displayName(post.authorId))}</button>
