@@ -9,6 +9,8 @@
     <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
     <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/dialog/dialog.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
   </head>
   <body>
     <main class="api-page">
@@ -50,6 +52,11 @@
               <code>sns1</code> 的 API、数据结构和默认 <code>appId</code>
               都可能继续调整或移除，不要把它当作 NoneOS Core 的稳定内核 API 或长期数据协议。
             </span>
+          </div>
+
+          <div class="api-note api-object-hint">
+            <strong>交互提示：</strong>点击代码块中由 <code>const</code> 声明的变量名，会打开对象结构弹窗；
+            带 <code>▸</code> 的子属性还可以继续展开下一级。
           </div>
 
           <section id="overview">
@@ -381,5 +388,19 @@ console.log(SNS_COLLECTIONS);    // SNS 四个集合名称的映射
         </article>
       </div>
     </main>
+    <st-dialog class="api-object-dialog" id="api-object-dialog" auto-close>
+      <h2 slot="headline" class="api-object-dialog-head">
+        <span class="api-object-dialog-kicker">对象结构</span>
+        <strong data-object-name></strong>
+        <span class="api-object-dialog-type" data-object-type></span>
+      </h2>
+      <p class="api-object-dialog-note" data-object-note hidden></p>
+      <div class="api-object-dialog-body" data-object-body></div>
+      <div slot="actions" class="api-object-dialog-actions">
+        <span class="api-object-dialog-foot">点击 ▸ 展开子对象 · Esc 或点击外部关闭</span>
+        <st-button variant="text" data-object-close>关闭</st-button>
+      </div>
+    </st-dialog>
+    <script type="module" src="/showcase/api/sns-object-inspector.js"></script>
   </body>
 </html>
