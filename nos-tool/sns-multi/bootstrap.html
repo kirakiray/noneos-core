@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>启动 SNS 测试窗口…</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        margin: 0;
+        background: #111418;
+        color: #dce4ee;
+        font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      }
+      p { max-width: 32em; margin: 0; padding: 16px 20px; text-align: center; }
+      code { opacity: 0.75; }
+    </style>
+  </head>
+  <body>
+    <p id="status">正在为这个 origin 启动 Service Worker…</p>
+    <script>
+      (async () => {
+        const status = document.querySelector("#status");
+        const params = new URLSearchParams(location.search);
+        const account = (params.get("account") || "sns-a").trim() || "sns-a";
+        const relay = (params.get("relay") || "ws://localhost:8081").trim() || "ws://localhost:8081";
+        const target = new URL("/nos-tool/sns/", location.origin);
+        target.searchParams.set("account", account);
+        target.searchParams.set("relay", relay);
+        if (params.get("peerLocal") === "1") target.searchParams.set("peerLocal", "1");
+
+        try {
+          if (!("serviceWorker" in navigator)) {
+            throw new Error("当前浏览器不支持 Service Worker");
+          }
+          await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+          await navigator.serviceWorker.ready;
+          location.replace(target.href);
+        } catch (error) {
+          status.textContent = `Service Worker 启动失败：${error?.message || error}。请确认已用新的 npm run static 启动所有测试端口。`;
+        }
+      })();
+    </script>
+  </body>
+</html>

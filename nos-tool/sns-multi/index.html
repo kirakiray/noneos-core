@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SNS 多窗口测试台 · NoneOS</title>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <style>
+      :root { color-scheme: light dark; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        color: var(--md-sys-color-on-surface);
+        background: var(--md-sys-color-surface);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      button, input { font: inherit; }
+      button { color: inherit; }
+      .topbar {
+        display: flex;
+        align-items: center;
+        flex: none;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        padding: 9px 14px;
+        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+        background: var(--md-sys-color-surface-container-lowest);
+      }
+      .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        flex: none;
+        border-radius: 12px;
+        background: var(--md-sys-color-primary);
+        color: var(--md-sys-color-on-primary);
+        font-size: 0.72rem;
+        font-weight: 850;
+        letter-spacing: -0.04em;
+      }
+      .brand-copy { min-width: 0; }
+      .brand h1 { margin: 0; font-size: 0.98rem; line-height: 1.25; letter-spacing: -0.025em; }
+      .brand p { margin: 3px 0 0; color: var(--md-sys-color-on-surface-variant); font-size: 0.65rem; line-height: 1.4; }
+      .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+      .relay {
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: var(--md-sys-color-surface-container-low);
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.61rem;
+        white-space: nowrap;
+      }
+      .relay code { color: var(--md-sys-color-primary); font-size: inherit; }
+      .tool-button {
+        padding: 6px 10px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--md-sys-color-surface-container-low);
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.66rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .tool-button:hover { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+      .grid {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 8px;
+      }
+      .grid.is-solo { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+      .grid.is-solo .window:not(.expanded) { display: none; }
+      .window {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 14px;
+        background: var(--md-sys-color-surface-container-lowest);
+        box-shadow: 0 14px 34px -30px color-mix(in srgb, var(--md-sys-color-primary) 55%, transparent);
+      }
+      .window-bar {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex: none;
+        min-height: 34px;
+        padding: 5px 7px;
+        border-bottom: 1px solid var(--md-sys-color-outline-variant);
+        background: var(--md-sys-color-surface-container-low);
+        font-size: 0.64rem;
+      }
+      .window-dots { display: inline-flex; gap: 3px; margin-right: 3px; }
+      .window-dots i { display: block; width: 6px; height: 6px; border-radius: 50%; }
+      .window-dots i:nth-child(1) { background: var(--md-sys-color-primary); }
+      .window-dots i:nth-child(2) { background: var(--md-sys-color-tertiary); }
+      .window-dots i:nth-child(3) { background: var(--md-sys-color-secondary); }
+      .window-number { color: var(--md-sys-color-primary); font-weight: 800; font-variant-numeric: tabular-nums; }
+      .window-origin {
+        max-width: 9em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--md-sys-color-on-surface-variant);
+      }
+      .account-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 1px;
+        min-width: 0;
+        padding: 1px 7px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 999px;
+        background: var(--md-sys-color-surface-container-lowest);
+        color: var(--md-sys-color-on-surface-variant);
+      }
+      .account-wrap:focus-within { border-color: var(--md-sys-color-primary); }
+      .account-wrap input {
+        width: 7.3em;
+        min-width: 0;
+        padding: 2px 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--md-sys-color-on-surface);
+        font-size: 0.64rem;
+        font-weight: 650;
+      }
+      .window-state { color: var(--md-sys-color-on-surface-variant); white-space: nowrap; }
+      .window-state[data-tone="ok"] { color: var(--md-sys-color-success); }
+      .window-state[data-tone="warn"] { color: var(--md-sys-color-error); }
+      .window-tools { display: flex; align-items: center; gap: 3px; margin-left: auto; }
+      .window-tool {
+        display: inline-grid;
+        place-items: center;
+        min-width: 25px;
+        height: 24px;
+        padding: 0 6px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--md-sys-color-on-surface-variant);
+        font-size: 0.6rem;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .window-tool:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
+      .window iframe { display: block; flex: 1; width: 100%; min-height: 0; border: 0; background: var(--md-sys-color-surface); }
+      @media (max-width: 1100px) {
+        .brand p { display: none; }
+        .window-origin { max-width: 6.5em; }
+        .window-state { display: none; }
+      }
+      @media (max-width: 720px) {
+        body { overflow: auto; }
+        .grid { flex: none; grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: 72vh; }
+        .grid.is-solo { grid-template-rows: 80vh; }
+        .brand p { display: block; }
+        .window-state { display: inline; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">4×</span>
+        <div class="brand-copy">
+          <h1>SNS 多窗口测试台</h1>
+          <p>4 个独立 origin · 各自拥有 Service Worker、IndexedDB、OPFS 和本地账号 · 共用一个 Relay</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <span class="relay" title="iframe 使用的 Relay 地址">Relay · <code id="relay-label"></code></span>
+        <button class="tool-button" id="reload-all" type="button">刷新全部</button>
+        <button class="tool-button" id="reset-accounts" type="button">默认账号</button>
+      </div>
+    </header>
+
+    <main class="grid" id="grid" aria-label="4 个 SNS 测试窗口"></main>
+
+    <template id="window-template">
+      <article class="window">
+        <header class="window-bar">
+          <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="window-number"></span>
+          <span class="window-origin"></span>
+          <label class="account-wrap" title="修改账号后按 Enter 重新载入这个窗口">
+            <span>@</span>
+            <input type="text" spellcheck="false" autocomplete="off" aria-label="窗口账号" />
+          </label>
+          <span class="window-state" data-tone="loading" aria-live="polite">启动中</span>
+          <span class="window-tools">
+            <a class="window-tool" data-role="open" target="_blank" rel="noopener" aria-label="在新标签页打开" title="在新标签页打开">↗</a>
+            <button class="window-tool" data-role="zoom" type="button" aria-label="放大这个窗口" title="放大这个窗口">放大</button>
+            <button class="window-tool" data-role="reload" type="button" aria-label="刷新这个窗口" title="刷新这个窗口">刷新</button>
+          </span>
+        </header>
+        <iframe allow="clipboard-read; clipboard-write" referrerpolicy="no-referrer"></iframe>
+      </article>
+    </template>
+
+    <script type="module">
+      import {
+        SNS_TEST_PORTS,
+        SNS_TEST_ACCOUNTS,
+        SNS_TEST_RELAY,
+        snsTestBootstrap,
+        snsTestTarget,
+      } from "./config.js";
+
+      const grid = document.querySelector("#grid");
+      const template = document.querySelector("#window-template");
+      const params = new URLSearchParams(location.search);
+      const relay = (params.get("relay") || "").trim() || SNS_TEST_RELAY;
+      const queryAccounts = (params.get("accounts") || "").split(",").map((item) => item.trim());
+      const slots = [];
+
+      document.querySelector("#relay-label").textContent = relay;
+
+      function syncAccountsToUrl() {
+        const url = new URL(location.href);
+        url.searchParams.set("accounts", slots.map((slot) => slot.account).join(","));
+        if (relay === SNS_TEST_RELAY) url.searchParams.delete("relay");
+        else url.searchParams.set("relay", relay);
+        history.replaceState(history.state, "", url);
+      }
+
+      function createWindow(index, port) {
+        const fragment = template.content.cloneNode(true);
+        const article = fragment.querySelector(".window");
+        const frame = fragment.querySelector("iframe");
+        const input = fragment.querySelector(".account-wrap input");
+        const state = fragment.querySelector(".window-state");
+        const open = fragment.querySelector('[data-role="open"]');
+        const zoom = fragment.querySelector('[data-role="zoom"]');
+        const reload = fragment.querySelector('[data-role="reload"]');
+        const slot = {
+          index,
+          port,
+          article,
+          frame,
+          input,
+          state,
+          open,
+          zoom,
+          account: queryAccounts[index] || SNS_TEST_ACCOUNTS[index],
+          timer: null,
+        };
+
+        article.querySelector(".window-number").textContent = String(index + 1).padStart(2, "0");
+        const origin = article.querySelector(".window-origin");
+        origin.textContent = `localhost:${port}`;
+        origin.title = `http://localhost:${port}`;
+        input.value = slot.account;
+        input.setAttribute("aria-label", `窗口 ${index + 1} 的本地账号`);
+
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            input.blur();
+          }
+        });
+        input.addEventListener("change", () => {
+          const next = input.value.trim();
+          if (!next) {
+            input.value = slot.account;
+            return;
+          }
+          if (next === slot.account) {
+            input.value = next;
+            return;
+          }
+          slot.account = next;
+          syncAccountsToUrl();
+          loadWindow(index);
+        });
+
+        frame.addEventListener("load", () => {
+          clearTimeout(slot.timer);
+          state.textContent = "已载入";
+          state.dataset.tone = "ok";
+        });
+        reload.addEventListener("click", () => loadWindow(index));
+        zoom.addEventListener("click", () => toggleZoom(index));
+
+        return slot;
+      }
+
+      function loadWindow(index) {
+        const slot = slots[index];
+        clearTimeout(slot.timer);
+        slot.state.textContent = "启动中";
+        slot.state.dataset.tone = "loading";
+        slot.open.href = snsTestTarget(slot.port, slot.account, relay);
+        slot.frame.title = `SNS 窗口 ${index + 1}：localhost:${slot.port} · 账号 ${slot.account}`;
+        slot.frame.src = snsTestBootstrap(slot.port, slot.account, relay);
+        slot.timer = setTimeout(() => {
+          if (slot.state.dataset.tone === "loading") {
+            slot.state.textContent = "等待超时";
+            slot.state.dataset.tone = "warn";
+          }
+        }, 15000);
+      }
+
+      function toggleZoom(index) {
+        const slot = slots[index];
+        const expand = !slot.article.classList.contains("expanded");
+        for (const item of slots) {
+          item.article.classList.remove("expanded");
+          item.zoom.textContent = "放大";
+          item.zoom.setAttribute("aria-label", "放大这个窗口");
+        }
+        if (expand) {
+          slot.article.classList.add("expanded");
+          slot.zoom.textContent = "还原";
+          slot.zoom.setAttribute("aria-label", "还原这个窗口");
+        }
+        grid.classList.toggle("is-solo", expand);
+      }
+
+      for (const [index, port] of SNS_TEST_PORTS.entries()) {
+        const slot = createWindow(index, port);
+        slots.push(slot);
+        grid.append(slot.article);
+      }
+
+      document.querySelector("#reload-all").addEventListener("click", () => {
+        slots.forEach((slot, index) => loadWindow(index));
+      });
+
+      document.querySelector("#reset-accounts").addEventListener("click", () => {
+        slots.forEach((slot, index) => {
+          slot.account = SNS_TEST_ACCOUNTS[index];
+          slot.input.value = slot.account;
+        });
+        syncAccountsToUrl();
+        slots.forEach((slot, index) => loadWindow(index));
+      });
+
+      syncAccountsToUrl();
+      slots.forEach((slot, index) => loadWindow(index));
+    </script>
+  </body>
+</html>

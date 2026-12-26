@@ -150,6 +150,7 @@ API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.
 | **Locale Text 工具** | [`/nos-tool/locale-text-tool/`](nos-tool/locale-text-tool/) | 扫描 HTML 中的 `<locale-text>` 文案,生成 `locale-text.json` 翻译索引。 |
 | **RTC 工具** | [`/nos-tool/rtc-tool/`](nos-tool/rtc-tool/) | 管理 WebRTC 的 STUN/TURN 服务器列表:测试连通性与延迟、调整顺序、临时启停。 |
 | **SNS 试验场** | [`/nos-tool/sns/`](nos-tool/sns/) | 使用试验性的 `nos-lib/sns1`：个人资料、博客、广场、用户主页、关注，以及主动点赞并保存签名帖子快照。 |
+| **SNS 多窗口测试台** | [`/nos-tool/sns-multi/`](nos-tool/sns-multi/) | 同一屏 2×2 排布 4 个独立 localhost origin（3011–3014）的 iframe，各自拥有 Service Worker、存储和 SNS 账号，共用一个 Relay；支持改账号、单独刷新和放大。 |
 
 ---
 
@@ -227,7 +228,7 @@ importScripts("https://core.noneos.com/sw/dist.js");
 |---|---|
 | `npm run dev` | 启动静态服务器(端口 3002)+ 监听 Service Worker——**本地调试用** |
 | `npm start` | 启动静态服务器(端口 30028)——**本地正式部署使用 / 自动化测试端口** |
-| `npm run static` | 仅启动静态服务器(端口 3002) |
+| `npm run static` | 仅启动静态服务器(端口 3002 + SNS 多窗口测试 origin 3011–3014) |
 | `npm run watch:sw` | 监听 `sw/src/**` 变更并自动重建 Service Worker |
 | `npm run build` | 完整构建:哈希 → nos.tgz → Service Worker → Skill 知识库 |
 | `npm run build:sw` | 通过 Rollup 构建 Service Worker(产出 `sw/dist.js` + `sw/dist.min.js`) |

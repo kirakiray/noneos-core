@@ -5,6 +5,9 @@
 页面使用 Senti-UI 组件与 Material 3 色彩角色变量（`--md-sys-color-*`），
 自定义的侧栏、卡片、按钮和渐变全部消费同一套颜色体系，自动适配浅色与深色主题。
 
+需要同时测试 4 个账号时，使用 [SNS 多窗口测试台](../sns-multi/README.md)：
+`npm run static` 会同时启动 3011–3014 四个独立 origin，并在一个屏幕内并排显示 4 个 iframe。
+
 支持：
 
 - 首次进入时填写本地账号并连接 Relay；

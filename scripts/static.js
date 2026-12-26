@@ -1,7 +1,8 @@
 import httpServer from "http-server";
+import { SNS_TEST_PORTS } from "../nos-tool/sns-multi/config.js";
 
-// 3002：常规开发（页面 + SW 源）
-const PORTS = [3002];
+// 3002：常规开发（页面 + SW 源）；3011–3014：SNS 多窗口测试的独立 origin
+const PORTS = [3002, ...SNS_TEST_PORTS];
 const servers = [];
 
 for (const port of PORTS) {

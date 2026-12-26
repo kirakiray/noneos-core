@@ -21,7 +21,7 @@
 | `nos-lib/` | nos 官方在线库（CDN 分发，不进 `nos.tgz` 签名包）：`<nos-version>`、`<n-icon>`、`<locale-text>`、i18n 运行时 `getLocaleText`、安装/升级引导 `_install/` 与试验性 `sns1/`；任何基于 noneos-core 的系统都可通过 `/nos-lib/` 直接使用 |
 | `sw/` | Service Worker 源码（`sw/src/`，构建产物 `sw/dist.js`、`sw/dist.min.js`） |
 | `server/relay/` | 5.0 Rust 中继服务（WS 多路复用、认证、公钥/服务查询、可选持久化信箱；详见 `server/relay/CONTEXT.md`） |
-| `nos-tool/` | 内置工具集（file-explore、system-info、locale-text-tool、rtc-tool、peer-sandbox、peer-store-sandbox、sns）；任何基于 noneos-core 的系统都可通过 `/nos-tool/` 直接使用 |
+| `nos-tool/` | 内置工具集（file-explore、system-info、locale-text-tool、rtc-tool、peer-sandbox、peer-store-sandbox、sns、sns-multi）；任何基于 noneos-core 的系统都可通过 `/nos-tool/` 直接使用 |
 | `.agents/skills/` | Skill 知识库（`noneos-core-docs` 等） |
 | `tests/` | sibyl-test 测试用例（peer / fs / storage / crypto / sw / 安装信任） |
 | `showcase/` | 官网展示：`cases/` 交互式案例、`api/` API 文档与结构图 |
@@ -60,7 +60,7 @@
 
 | 命令 | 作用 | 监听地址 |
 |------|------|---------|
-| `npm run static` | 启动静态文件服务器（`scripts/static.js`，监听 3002 常规开发端口） | `http://localhost:3002` |
+| `npm run static` | 启动静态文件服务器（`scripts/static.js`，监听 3002 常规开发端口，以及 3011–3014 的 SNS 多窗口测试 origin） | `http://localhost:3002` |
 | `npm run watch:sw` | 监听 `sw/src/**` 自动重建 SW（可与 static 合并成 `npm run dev`） | — |
 
 便捷组合：

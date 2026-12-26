@@ -150,6 +150,7 @@ Every system built on NoneOS Core can use the tools under `nos-tool/` **as-is**.
 | **Locale Text Tool** | [`/nos-tool/locale-text-tool/`](nos-tool/locale-text-tool/) | Scan HTML files for `<locale-text>` blocks and generate a `locale-text.json` translation index. |
 | **RTC Tool** | [`/nos-tool/rtc-tool/`](nos-tool/rtc-tool/) | Manage the WebRTC STUN/TURN server list: test reachability and latency, reorder, and enable/disable entries. |
 | **SNS Lab** | [`/nos-tool/sns/`](nos-tool/sns/) | Uses the experimental `nos-lib/sns1`: profile, blog posts, public square, user pages, follows, and explicit likes with signed post snapshots. |
+| **SNS Multi-window Lab** | [`/nos-tool/sns-multi/`](nos-tool/sns-multi/) | Four iframes on separate localhost origins (3011–3014) in one 2×2 screen, each with its own Service Worker, storage and SNS account, sharing one Relay; supports account changes, per-window reload and zoom. |
 
 ---
 
@@ -227,7 +228,7 @@ Key references:
 |---|---|
 | `npm run dev` | Start static server (port 3002) + watch service worker — **for local debugging** |
 | `npm start` | Start static server (port 30028) — **for local production use / automated tests** |
-| `npm run static` | Static server only (port 3002) |
+| `npm run static` | Static server only (port 3002 + SNS multi-window test origins 3011–3014) |
 | `npm run watch:sw` | Rebuild the service worker on `sw/src/**` changes |
 | `npm run build` | Build all: hashes → nos.tgz → service worker → skill package |
 | `npm run build:sw` | Build the service worker via Rollup (`sw/dist.js` + `sw/dist.min.js`) |

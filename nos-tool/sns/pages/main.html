@@ -824,6 +824,7 @@
       let postDraft = { title: "", content: "" };
       let profileDraft = { name: "", bio: "", avatar: "" };
       let pageHost = null;
+      let forceLocalPeer = false;
 
       const $ = (selector) => root.querySelector(selector);
       const icon = (name) => `<span class="icon" aria-hidden="true">${ICONS[name] || ""}</span>`;
@@ -884,6 +885,7 @@
         const params = new URLSearchParams();
         params.set("account", pick("account") || DEFAULT_ACCOUNT);
         params.set("relay", pick("relay") || DEFAULT_RELAY);
+        if (pick("peerLocal") === "1") params.set("peerLocal", "1");
         let file = "square.html";
         const legacyView = pick("view");
         if (legacyView === "profile" && pick("user")) {
@@ -939,6 +941,7 @@
         const params = new URLSearchParams();
         if (owner) params.set("account", owner.account);
         params.set("relay", loginRelay);
+        if (forceLocalPeer) params.set("peerLocal", "1");
         return params;
       }
 
@@ -974,7 +977,7 @@
       function cleanupLegacyQuery() {
         const url = new URL(globalThis.location.href);
         let changed = false;
-        for (const key of ["account", "relay", "view", "user", "ptab", "from"]) {
+        for (const key of ["account", "relay", "view", "user", "ptab", "from", "peerLocal"]) {
           if (url.searchParams.has(key)) {
             url.searchParams.delete(key);
             changed = true;
@@ -1512,7 +1515,7 @@
         let nextOwner = null;
         let nextSns = null;
         try {
-          nextOwner = await PeerUser.ensure(account);
+          nextOwner = await PeerUser.ensure(account, forceLocalPeer ? { forceLocal: true } : undefined);
           await nextOwner.connect(relay);
           nextSns = Sns.open(nextOwner);
           await nextSns.serve();
@@ -1818,6 +1821,7 @@
               const legacyParams = new URLSearchParams(globalThis.location.search);
               loginAccount = params.get("account") || legacyParams.get("account") || DEFAULT_ACCOUNT;
               loginRelay = params.get("relay") || legacyParams.get("relay") || DEFAULT_RELAY;
+              forceLocalPeer = params.get("peerLocal") === "1" || legacyParams.get("peerLocal") === "1";
               render();
               await connectCurrent();
             } catch (error) {
