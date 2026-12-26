@@ -50,6 +50,10 @@
             await snsB.follow(alice.id);
             const following = await snsB.isFollowing(alice.id);
             const followingIds = await snsB.following();
+            const followingPage = await snsB.followingOf(bob.id);
+            const followingRecordValid = followingPage.records[0]?.record
+              ? await verifyRecord(followingPage.records[0].record)
+              : false;
 
             const edited = await snsA.editPost(post.id, { title: "修改后的标题" });
             const afterEdit = await snsA.myPosts({ limit: 20 });
@@ -84,6 +88,10 @@
               followStored: following === true,
               followingListed:
                 followingIds.length === 1 && followingIds[0] === alice.id,
+              followingOfListed:
+                followingPage.records.length === 1
+                && followingPage.records[0].userId === alice.id
+                && followingRecordValid,
               snapshotSigned:
                 snapshotSignatureValid
                 && likedSnapshot.signature === post.record.signature,

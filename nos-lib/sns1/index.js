@@ -333,6 +333,28 @@ export class Sns {
     return this.#decodePost(record.payload.snapshot, record.authorId);
   }
 
+  async #decodeFollowRecord(record, expectedFollower = null) {
+    if (
+      !record
+      || record.appId !== this.#appId
+      || record.collection !== SNS_COLLECTIONS.follows
+      || record.deleted
+      || !record.payload
+      || record.payload.v !== SNS_SCHEMA_VERSION
+      || typeof record.payload.targetId !== "string"
+      || !record.payload.targetId
+      || (expectedFollower && record.authorId !== expectedFollower)
+      || !(await verifyRecord(record))
+    ) {
+      return null;
+    }
+    return {
+      userId: record.payload.targetId,
+      updatedAt: record.updatedAt,
+      record,
+    };
+  }
+
   /** 发布一篇署名博客。返回已签名内容的 SnsPost 视图。 */
   async publishPost(input) {
     const draft = normalizeDraft(input);
@@ -429,6 +451,43 @@ export class Sns {
         && record.payload?.v === SNS_SCHEMA_VERSION
         && typeof record.payload?.targetId === "string")
       .map((record) => record.payload.targetId);
+  }
+
+  /**
+   * 读取某个用户正在关注的人。返回目标用户 userId 的分页列表；
+   * 自己调用时直接读本地，不发起网络请求。
+   */
+  async followingOf(userId, { limit = 20, cursor = null, timeout = 3000 } = {}) {
+    const targetId = normalizeUserId(userId);
+    if (targetId === this.#owner.id) {
+      const page = await this.#readLocalPage(SNS_COLLECTIONS.follows, { limit, cursor });
+      const records = [];
+      for (const raw of page.records) {
+        const follow = await this.#decodeFollowRecord(raw, this.#owner.id);
+        if (follow) records.push(follow);
+      }
+      return { records, nextCursor: page.nextCursor, errors: [], partial: false };
+    }
+
+    const page = await this.#store.queryPage({
+      from: [targetId],
+      authors: [targetId],
+      collection: SNS_COLLECTIONS.follows,
+      limit,
+      cursor,
+      timeout,
+    });
+    const records = [];
+    for (const raw of page.records) {
+      const follow = await this.#decodeFollowRecord(raw, targetId);
+      if (follow) records.push(follow);
+    }
+    return {
+      records,
+      nextCursor: page.nextCursor,
+      errors: page.errors,
+      partial: page.partial,
+    };
   }
 
   async #localLikesPage({ limit = 20, cursor = null } = {}) {

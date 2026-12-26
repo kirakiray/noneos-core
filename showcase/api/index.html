@@ -152,7 +152,7 @@
                 <div class="api-mind-row">
                   <span class="api-key">关注</span>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.follows" href="/showcase/api/sns.html#follows">follow() / unfollow() / isFollowing() / following()</a>
+                  <a class="api-chip" data-api="Sns.follows" href="/showcase/api/sns.html#follows">follow() / unfollow() / isFollowing() / following() / followingOf()</a>
                   <span class="api-arrow">→</span>
                   <a class="api-chip" data-api="Sns.follows" href="/showcase/api/peer-service.html">follows</a>
                 </div>
@@ -228,8 +228,8 @@
         },
         "Sns.follows": {
           desc: "关注关系：由当前用户签名的公开记录。",
-          meta: "follow(userId) · unfollow(userId) · isFollowing(userId) · following()",
-          detail: "关注记录写入 follows 集合，关注列表属于公开 Store 数据；following() 返回当前用户关注的 userId 列表。",
+          meta: "follow(userId) · unfollow(userId) · isFollowing(userId) · following() · followingOf(userId)",
+          detail: "关注记录写入 follows 集合，关注列表属于公开 Store 数据；following() 返回当前用户关注的 userId 列表，followingOf() 读取任意用户正在关注的分页列表。",
         },
         "Sns.feeds": {
           desc: "广场与关注动态聚合。",

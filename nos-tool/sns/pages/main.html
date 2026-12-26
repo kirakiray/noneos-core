@@ -448,6 +448,7 @@
       font-size: .59rem;
     }
     .following-people { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+    .profile-following-empty { margin: 8px 0 0; color: var(--md-sys-color-on-surface-variant); font-size: .67rem; }
     .follow-chip {
       display: inline-flex;
       align-items: center;
@@ -1310,6 +1311,10 @@
         const self = view.id === owner.id;
         const posts = page.posts.records;
         const likes = page.likes.records;
+        const following = view.following?.records || [];
+        const followingChips = following
+          .map(({ userId }) => `<button class="follow-chip" data-action="open-profile" data-user-id="${esc(userId)}">${avatarHtml(profileCache.get(userId), userId)}<span>${esc(displayName(userId))}</span></button>`)
+          .join("");
         const activeProfileTab = profileTab === "likes" ? "likes" : "posts";
         const tabBody = activeProfileTab === "likes"
           ? (likes.length
@@ -1344,6 +1349,13 @@
           <div class="profile-id">${icon("link")}<span>${esc(view.id)}</span></div>
           <div class="profile-stats"><span><strong>${posts.length}</strong> 博客</span><span><strong>${likes.length}</strong> 点赞</span></div>
         </div>
+        <div class="following-strip profile-following">
+          <div class="strip-head">正在关注 <span>${following.length}</span></div>
+          ${following.length
+            ? `<div class="following-people">${followingChips}</div>`
+            : `<p class="profile-following-empty">还没有关注任何人。</p>`}
+        </div>
+        ${view.following?.partial ? warningBar(view.following.errors) : ""}
         <div class="profile-tabs">
           <button class="profile-tab${activeProfileTab === "posts" ? " active" : ""}" data-action="profile-tab" data-profile-tab="posts">博客</button>
           <button class="profile-tab${activeProfileTab === "likes" ? " active" : ""}" data-action="profile-tab" data-profile-tab="likes">点赞</button>
@@ -1543,18 +1555,28 @@
       async function openUser(userId) {
         if (!sns) return;
         const currentSns = sns;
-        profileView = { id: userId, returnTab: activeTab, page: null, loading: true, error: null };
+        profileView = { id: userId, returnTab: activeTab, page: null, loading: true, error: null, following: null };
         render();
         try {
-          const page = await currentSns.user(userId, { limit: 30, timeout: 4000 });
+          const [page, following] = await Promise.all([
+            currentSns.user(userId, { limit: 30, timeout: 4000 }),
+            currentSns.followingOf(userId, { limit: 30, timeout: 4000 }).catch((error) => ({
+              records: [],
+              nextCursor: null,
+              errors: [{ message: error?.message || String(error) }],
+              partial: true,
+            })),
+          ]);
           if (sns !== currentSns || profileView?.id !== userId) return;
           if (page.profile) rememberProfile(page.profile);
           await hydrateProfiles([
             ...page.posts.records.map((post) => post.authorId),
             ...page.likes.records.flatMap((post) => [post.authorId, post.likedBy]),
+            ...following.records.map((record) => record.userId),
           ]);
           if (sns !== currentSns || profileView?.id !== userId) return;
           profileView.page = page;
+          profileView.following = following;
         } catch (error) {
           if (sns === currentSns && profileView?.id === userId) profileView.error = error?.message || String(error);
         } finally {

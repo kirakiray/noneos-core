@@ -207,11 +207,19 @@ console.log(await sns.isFollowing(otherUserId)); // 是否已关注该用户（t
 const ids = await sns.following();
 console.log(ids); // 我关注的 userId 列表
 
+const followingPage = await sns.followingOf(otherUserId, { limit: 20 });
+for (const follow of followingPage.records) {
+  console.log(follow.userId); // 该用户正在关注的 userId
+}
+
 await sns.unfollow(otherUserId);
 ```
 
 关注关系由当前用户签名，写入 `follows` 集合。**关注列表是公开的 Store 数据**：
-只要自己 `serve()`，其他知道用户 ID 的人就能读取它。
+只要自己 `serve()`，其他知道用户 ID 的人就能读取它。`following()` 返回自己的
+关注 userId 数组；`followingOf(userId, { limit, cursor, timeout })` 返回任意用户
+正在关注的分页列表 `{ records, nextCursor, errors, partial }`，记录包含
+`userId`、`updatedAt` 和原始签名 `record`。
             </st-markdown>
           </section>
 

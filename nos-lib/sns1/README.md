@@ -78,11 +78,18 @@ await sns.follow(otherUserId);
 await sns.unfollow(otherUserId);
 await sns.isFollowing(otherUserId);
 const ids = await sns.following();
+
+const followingPage = await sns.followingOf(otherUserId, { limit: 20 });
+for (const follow of followingPage.records) {
+  console.log(follow.userId);
+}
 ```
 
 关注关系用当前用户的身份签名，存进 `follows` 集合。**关注列表属于公开的
 Store 数据**：只要自己 `serve()`，其他知道用户 ID 的人就能按普通 Store
-查询读取它。这个试验版没有私密关注列表。
+查询读取它。`following()` 返回我关注的 userId 数组；`followingOf(userId)`
+返回其他用户正在关注的分页列表 `{ records, nextCursor, errors, partial }`，
+每条记录含 `userId`、`updatedAt` 和原始签名 `record`。这个试验版没有私密关注列表。
 
 ### 个人页面
 

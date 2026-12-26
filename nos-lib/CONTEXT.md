@@ -68,7 +68,7 @@ nos-lib/
 ### `sns1/`（试验性 SNS 领域层）
 
 - **入口**：`import { Sns } from "/nos-lib/sns1/index.js"`，使用 `Sns.open(user)` 打开默认 `noneos-sns` 命名空间。
-- **能力**：`publishProfile` / `publishPost` / `editPost` / `deletePost` / `follow` / `following` / `user` / `square` / `likedBy` / `like` / `isLiked` / `unlike`。
+- **能力**：`publishProfile` / `publishPost` / `editPost` / `deletePost` / `follow` / `following` / `followingOf` / `user` / `square` / `likedBy` / `like` / `isLiked` / `unlike`。
 - **资料**：资料是账号级 `PeerUser.card`；先 `user.updateCard(patch)`，再用 `sns.publishProfile()` 发布到 SNS `profiles`。
 - **规则**：`like(post)` 是用户主动点赞，不依赖关注关系；把原始签名帖子作为快照存进自己的 `likes`，供其他人通过 `likedBy`、个人页或 `square` 读取。
 - **数据**：`profiles`、`posts`、`follows`、`likes` 四个普通 Store 集合，默认 `appId = noneos-sns`，当前 schema `v = 1`。

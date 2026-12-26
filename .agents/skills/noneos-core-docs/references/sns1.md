@@ -20,7 +20,7 @@ await sns.serve();          // 发布当前资料 + 声明 SNS 服务
   `PeerUser.card`，后者把最新卡片发布到 SNS `profiles` 集合；没有 SNS 专属资料。
 - `sns.profileOf(userId)`：读取签名资料，离线时返回 `null`。
 - `sns.publishPost({ title, content })`、`sns.editPost(id, patch)`、`sns.deletePost(id)`、`sns.myPosts({ limit, cursor })`。
-- `sns.follow(userId)`、`sns.unfollow(userId)`、`sns.isFollowing(userId)`、`sns.following()`。
+- `sns.follow(userId)`、`sns.unfollow(userId)`、`sns.isFollowing(userId)`、`sns.following()`；`sns.followingOf(userId, { limit, cursor, timeout })` 返回该用户正在关注的分页列表。
 - `sns.user(userId, { limit, cursor, timeout })`：返回 `{ profile, isFollowing, posts, likes, errors, partial }`。
 - `sns.likedBy(userId, { limit, cursor, timeout })`：读取某人主动点赞的帖子。
 - `sns.square({ limit, timeout, discoverLimit })`、`sns.followingFeed({ limit, timeout })`。
