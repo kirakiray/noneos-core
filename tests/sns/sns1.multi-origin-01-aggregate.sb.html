@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SNS Kit · 多 origin · square 与 followingFeed 聚合</title>
+    <script type="module" src="/node_modules/sibyl-test/components/sb-test.mjs"></script>
+  </head>
+  <body>
+    <h1>SNS Kit · 多 origin · square 与 followingFeed 聚合</h1>
+    <sb-test name="多 origin 的 square 与 followingFeed 能拿到其他用户的数据">
+      <template>
+        <script type="module">
+          import { MultiOriginSnsRig, sameMembers } from "/tests/sns/sns1.multi-origin-rig.js";
+
+          const rig = new MultiOriginSnsRig("aggregate");
+          try {
+            const alice = await rig.add("alice");
+            const bob = await rig.add("bob");
+            const carol = await rig.add("carol");
+            const dave = await rig.add("dave");
+
+            await alice.call("serve");
+            await bob.call("serve");
+            await dave.call("serve");
+
+            const alicePost = await alice.call("publishPost", {
+              title: "Alice 的本地博客",
+              content: "alice body",
+            });
+            const bobPost = await bob.call("publishPost", {
+              title: "Bob 的在线博客",
+              content: "bob body",
+            });
+            const carolPost = await carol.call("publishPost", {
+              title: "Carol 未被 serve 的博客",
+              content: "carol body",
+            });
+            const davePost = await dave.call("publishPost", {
+              title: "Dave 的博客",
+              content: "dave body",
+            });
+
+            await bob.call("like", alicePost);
+            await bob.call("like", carolPost);
+
+            const square = await alice.call("square", { limit: 20, timeout: 2500 });
+            const squareIds = square.posts.map((post) => post.id);
+            const expectedSquare = [alicePost.id, bobPost.id, carolPost.id, davePost.id];
+
+            await alice.call("follow", bob.userId);
+            const feed = await alice.call("followingFeed", { limit: 20, timeout: 2500 });
+            const feedIds = feed.posts.map((post) => post.id);
+            const expectedFeed = [alicePost.id, bobPost.id, carolPost.id];
+
+            const checks = {
+              squareAllExpected: sameMembers(squareIds, expectedSquare),
+              squareHasDeduplicatedPost: squareIds.filter((id) => id === alicePost.id).length === 1,
+              squareHasNoErrors: square.errors.length === 0 && square.partial === false,
+              squareKeepsLikedBy: square.posts.find((post) => post.id === carolPost.id)?.likedBy === bob.userId,
+              feedOnlyFollowed: sameMembers(feedIds, expectedFeed),
+              feedHasLikedBy: feed.posts.find((post) => post.id === carolPost.id)?.likedBy === bob.userId,
+              feedHasNoErrors: feed.errors.length === 0 && feed.partial === false,
+              eachUserHasOwnOrigin: new Set(rig.frames.map((frame) => frame.actualOrigin)).size === 4
+                && new Set(rig.frames.map((frame) => frame.userId)).size === 4,
+            };
+
+            return {
+              assert: Object.values(checks).every(Boolean),
+              content: {
+                checks,
+                origins: rig.frames.map((frame) => ({ user: frame.name, origin: frame.actualOrigin, userId: frame.userId })),
+                squareIds,
+                feedIds,
+              },
+            };
+          } catch (error) {
+            return { assert: false, content: { error: error.message, stack: error.stack } };
+          } finally {
+            await rig.close();
+          }
+        </script>
+      </template>
+    </sb-test>
+
+  </body>
+</html>

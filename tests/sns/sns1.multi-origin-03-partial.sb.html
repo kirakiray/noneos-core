@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SNS Kit · 多 origin · 失败与部分结果</title>
+    <script type="module" src="/node_modules/sibyl-test/components/sb-test.mjs"></script>
+  </head>
+  <body>
+    <h1>SNS Kit · 多 origin · 失败与部分结果</h1>
+    <sb-test name="发现服务失败和远端节点失败时 square 保留本地数据并标记 partial">
+      <template>
+        <script type="module">
+          import { MultiOriginSnsRig } from "/tests/sns/sns1.multi-origin-rig.js";
+
+          const rig = new MultiOriginSnsRig("partial");
+          try {
+            const alice = await rig.add("alice");
+            const bob = await rig.add("bob");
+            await alice.call("serve");
+            await bob.call("serve");
+
+            const localPost = await alice.call("publishPost", {
+              title: "Alice 本地博客",
+              content: "local body",
+            });
+            const bobPost = await bob.call("publishPost", {
+              title: "Bob 远端博客",
+              content: "remote body",
+            });
+
+            const normal = await alice.call("square", { limit: 20, timeout: 2500 });
+            await alice.call("stubDiscovery", "throw");
+            const discoveryDown = await alice.call("square", { limit: 20, timeout: 500 });
+            await alice.call("stubDiscovery", "ghost");
+            const ghostPeer = await alice.call("square", { limit: 20, timeout: 300 });
+            await alice.call("stubDiscovery", "restore");
+
+            const checks = {
+              normalAggregates: normal.posts.some((post) => post.id === bobPost.id)
+                && normal.partial === false,
+              discoveryFailKeepsLocal: discoveryDown.posts.some((post) => post.id === localPost.id)
+                && discoveryDown.partial === true
+                && discoveryDown.errors.some((error) => error.code === "service-discovery-failed"),
+              discoveryFailDropsRemote: discoveryDown.posts.some((post) => post.id === bobPost.id) === false,
+              ghostPeerKeepsLocal: ghostPeer.posts.some((post) => post.id === localPost.id),
+              ghostPeerKeepsReachable: ghostPeer.posts.some((post) => post.id === bobPost.id),
+              ghostPeerPartial: ghostPeer.partial === true
+                && ghostPeer.errors.some((error) => String(error.peerId || "").startsWith("missing-peer-")),
+            };
+
+            return {
+              assert: Object.values(checks).every(Boolean),
+              content: {
+                checks,
+                discoveryErrors: discoveryDown.errors,
+                ghostErrors: ghostPeer.errors,
+              },
+            };
+          } catch (error) {
+            return { assert: false, content: { error: error.message, stack: error.stack } };
+          } finally {
+            await rig.close();
+          }
+        </script>
+      </template>
+    </sb-test>
+
+  </body>
+</html>

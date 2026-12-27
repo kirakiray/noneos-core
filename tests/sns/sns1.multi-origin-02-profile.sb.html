@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SNS Kit · 多 origin · 跨 origin 用户主页</title>
+    <script type="module" src="/node_modules/sibyl-test/components/sb-test.mjs"></script>
+  </head>
+  <body>
+    <h1>SNS Kit · 多 origin · 跨 origin 用户主页</h1>
+    <sb-test name="跨 origin 读取个人主页、关注列表与关注数量">
+      <template>
+        <script type="module">
+          import { MultiOriginSnsRig, sameMembers } from "/tests/sns/sns1.multi-origin-rig.js";
+
+          const rig = new MultiOriginSnsRig("profile");
+          try {
+            const alice = await rig.add("alice");
+            const bob = await rig.add("bob");
+
+            await alice.call("updateCard", { name: "Alice Remote", bio: "远程资料" });
+            await alice.call("serve");
+            await bob.call("serve");
+            const post = await alice.call("publishPost", {
+              title: "远程主页博客",
+              content: "remote body",
+            });
+            for (const target of ["remote-target-1", "remote-target-2", "remote-target-3"]) {
+              await alice.call("follow", target);
+            }
+
+            const page = await bob.call("user", alice.userId, { limit: 20, timeout: 2500 });
+            const first = await bob.call("followingOf", alice.userId, { limit: 2, timeout: 2500 });
+            const second = await bob.call("followingOf", alice.userId, {
+              limit: 2,
+              cursor: first.nextCursor,
+              timeout: 2500,
+            });
+
+            await alice.call("unfollow", "remote-target-2");
+            const after = await bob.call("user", alice.userId, { timeout: 2500 });
+            const afterList = await bob.call("followingOf", alice.userId, { limit: 20, timeout: 2500 });
+
+            const checks = {
+              profileRead: page.profile?.name === "Alice Remote",
+              postRead: page.posts.records.length === 1 && page.posts.records[0].id === post.id,
+              countRead: page.followingCount === 3 && page.partial === false,
+              pageOne: first.records.length === 2 && Boolean(first.nextCursor),
+              pageTwo: second.records.length === 1 && second.nextCursor === null,
+              paginationComplete: sameMembers(
+                [...first.records, ...second.records].map((item) => item.userId),
+                ["remote-target-1", "remote-target-2", "remote-target-3"],
+              ),
+              countAfterUnfollow: after.followingCount === 2,
+              listAfterUnfollow: sameMembers(
+                afterList.records.map((item) => item.userId),
+                ["remote-target-1", "remote-target-3"],
+              ),
+            };
+
+            return {
+              assert: Object.values(checks).every(Boolean),
+              content: {
+                checks,
+                page: { profile: page.profile?.name, followingCount: page.followingCount, posts: page.posts.records.length },
+              },
+            };
+          } catch (error) {
+            return { assert: false, content: { error: error.message, stack: error.stack } };
+          } finally {
+            await rig.close();
+          }
+        </script>
+      </template>
+    </sb-test>
+
+  </body>
+</html>

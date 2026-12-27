@@ -240,6 +240,7 @@ importScripts("https://core.noneos.com/sw/dist.js");
 | `npm run relay` | 启动新的 Rust 中继服务(默认 8081) |
 | `npm run test:relay` | 运行 Rust 中继测试 |
 | `npm run test:peer` | 运行 Stage 1/2 PeerSession 测试 |
+| `npm run test:sns` | 运行 SNS 多 origin 浏览器集成测试（需先启动 `npm run static` 与 `npm run relay`） |
 | `npm run test` | 运行浏览器测试套件(`sb-test`) |
 
 > **重要**:修改 `sw/src/` 下任何文件后必须重新运行 `npm run build:sw`(或保持 `npm run watch:sw` 运行),否则部署的 Service Worker 不会生效。

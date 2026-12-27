@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SNS Kit · 多 origin · 超过 200 条关注</title>
+    <script type="module" src="/node_modules/sibyl-test/components/sb-test.mjs"></script>
+  </head>
+  <body>
+    <h1>SNS Kit · 多 origin · 超过 200 条关注</h1>
+    <sb-test name="关注数跨过 200 条单页限制由 user.followingCount 返回">
+      <template>
+        <script type="module">
+          import { MultiOriginSnsRig } from "/tests/sns/sns1.multi-origin-rig.js";
+
+          const rig = new MultiOriginSnsRig("bulk-count");
+          try {
+            const alice = await rig.add("alice");
+            const bob = await rig.add("bob");
+            await alice.call("serve");
+            await bob.call("serve");
+
+            await alice.call("bulkFollows", 205, "bulk-target");
+            await alice.call("publishProfile");
+
+            const ownPage = await alice.call("user", alice.userId, { timeout: 2500 });
+            const following = await alice.call("following");
+            const first = await bob.call("followingOf", alice.userId, { limit: 200, timeout: 3000 });
+            const second = await bob.call("followingOf", alice.userId, {
+              limit: 200,
+              cursor: first.nextCursor,
+              timeout: 3000,
+            });
+            const remotePage = await bob.call("user", alice.userId, { timeout: 2500 });
+
+            const checks = {
+              ownCountOver200: ownPage.followingCount === 205,
+              followingStillOnePage: following.length === 200,
+              firstPage200: first.records.length === 200 && Boolean(first.nextCursor),
+              secondPage5: second.records.length === 5 && second.nextCursor === null,
+              remoteCountOver200: remotePage.followingCount === 205,
+            };
+
+            return {
+              assert: Object.values(checks).every(Boolean),
+              content: {
+                checks,
+                ownCount: ownPage.followingCount,
+                followingLength: following.length,
+                pageLengths: [first.records.length, second.records.length],
+              },
+            };
+          } catch (error) {
+            return { assert: false, content: { error: error.message, stack: error.stack } };
+          } finally {
+            await rig.close();
+          }
+        </script>
+      </template>
+    </sb-test>
+  </body>
+</html>

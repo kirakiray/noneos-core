@@ -45,6 +45,12 @@
       <include src="./tests/locale-text/locale-text.sb.html"></include>
       <include src="./tests/storage/storage.sb.html"></include>
       <include src="./tests/sns/sns1.sb.html"></include>
+      <!-- 多 origin 浏览器测试需要 npm run static + npm run relay，通过 npm run test:sns 单独运行 -->
+      <include src="./tests/sns/sns1.multi-origin-01-aggregate.sb.html" skip></include>
+      <include src="./tests/sns/sns1.multi-origin-02-profile.sb.html" skip></include>
+      <include src="./tests/sns/sns1.multi-origin-03-partial.sb.html" skip></include>
+      <include src="./tests/sns/sns1.multi-origin-04-security.sb.html" skip></include>
+      <include src="./tests/sns/sns1.multi-origin-05-count.sb.html" skip></include>
 
       <!-- ===== SW 缓存（独占收尾：会替换/注销全 origin 的 SW） ===== -->
       <include src="./tests/sw/noslib-cache.sb.html" exclusive></include>

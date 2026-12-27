@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SNS Kit · 多 origin · 签名与权限</title>
+    <script type="module" src="/node_modules/sibyl-test/components/sb-test.mjs"></script>
+  </head>
+  <body>
+    <h1>SNS Kit · 多 origin · 签名与权限</h1>
+    <sb-test name="签名篡改、伪造帖子、重复点赞与越权修改">
+      <template>
+        <script type="module">
+          import { MultiOriginSnsRig } from "/tests/sns/sns1.multi-origin-rig.js";
+
+          const rig = new MultiOriginSnsRig("security");
+          try {
+            const alice = await rig.add("alice");
+            const bob = await rig.add("bob");
+            await alice.call("serve");
+            await bob.call("serve");
+
+            const post = await alice.call("publishPost", {
+              title: "原作者标题",
+              content: "body",
+            });
+            const firstLike = await bob.call("like", post);
+            const secondLike = await bob.call("like", post);
+            const likedPage = await bob.call("likedBy", bob.userId, { limit: 20, timeout: 2500 });
+            const likeRecords = await bob.call("listLocal", "likes", { limit: 20 });
+            const likeRecordId = likeRecords[0]?.id;
+
+            const forged = JSON.parse(JSON.stringify(post));
+            forged.record.payload.title = "伪造标题";
+            const forgedRejected = await bob.call("rejectsLike", forged);
+            const editRejected = await bob.call("rejectsEdit", post.id, { title: "越权修改" });
+            const deleteRejected = await bob.call("deletePost", post.id);
+            const afterRejectedEdit = await alice.call("myPosts", { limit: 20 });
+
+            await alice.call("tamperRecord", "posts", post.id, "post-title");
+            const afterPostTamper = await alice.call("myPosts", { limit: 20 });
+            const bobPageAfterTamper = await bob.call("user", alice.userId, { limit: 20, timeout: 2500 });
+
+            await bob.call("tamperRecord", "likes", likeRecordId, "like-snapshot-title");
+            const afterLikeTamper = await bob.call("likedBy", bob.userId, { limit: 20, timeout: 2500 });
+
+            const checks = {
+              duplicateLikeResult: firstLike.liked === true && secondLike.liked === true,
+              duplicateLikeStoredOnce: likedPage.records.length === 1
+                && likeRecords.length === 1
+                && Boolean(likeRecordId),
+              forgedPostRejected: forgedRejected === true,
+              crossUserEditRejected: editRejected === true,
+              crossUserDeleteRejected: deleteRejected === false,
+              originalPostIntact: afterRejectedEdit.records.length === 1
+                && afterRejectedEdit.records[0].title === "原作者标题",
+              tamperedPostHidden: afterPostTamper.records.some((item) => item.id === post.id) === false,
+              tamperedPostHiddenRemotely: bobPageAfterTamper.posts.records
+                .some((item) => item.id === post.id) === false,
+              tamperedLikeSnapshotHidden: afterLikeTamper.records.length === 0,
+            };
+
+            return {
+              assert: Object.values(checks).every(Boolean),
+              content: { checks, likedPageCount: likedPage.records.length },
+            };
+          } catch (error) {
+            return { assert: false, content: { error: error.message, stack: error.stack } };
+          } finally {
+            await rig.close();
+          }
+        </script>
+      </template>
+    </sb-test>
+
+  </body>
+</html>

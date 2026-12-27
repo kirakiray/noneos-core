@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SNS Multi-origin Test Frame</title>
+  </head>
+  <body>
+    <pre>用于 sb-test 的隔离 origin SNS 测试帧</pre>
+    <script type="module">
+      import { PeerUser } from "/nos/peer/index.js";
+      import { Sns } from "/nos-lib/sns1/index.js";
+
+      const CHANNEL = "sns-sb-multi-origin";
+      const params = new URLSearchParams(location.search);
+      const account = params.get("account") || "";
+      const appId = params.get("appId") || "noneos-sns";
+      const relay = params.get("relay") || "ws://localhost:8081";
+
+      let user = null;
+      let sns = null;
+      let originalFind = null;
+
+      const reply = (id, ok, result, error) => {
+        parent.postMessage({
+          channel: CHANNEL,
+          type: "reply",
+          id,
+          ok,
+          result,
+          error,
+        }, "*");
+      };
+
+      const replyValue = (value) => {
+        if (value === undefined) return null;
+        return JSON.parse(JSON.stringify(value));
+      };
+
+      const rejectsWith = async (promise, pattern) => {
+        try {
+          await promise;
+          return false;
+        } catch (error) {
+          return pattern.test(error?.message || String(error));
+        }
+      };
+
+      async function handle(method, args) {
+        if (method === "updateCard") {
+          const card = await user.updateCard(args[0] || {});
+          await sns.publishProfile();
+          return card.toJSON?.() ?? card;
+        }
+        if (method === "bulkFollows") {
+          const count = Number(args[0]) || 0;
+          const prefix = String(args[1] || "bulk");
+          const follows = sns.service.store.collection("follows");
+          for (let i = 0; i < count; i++) {
+            await follows.put({
+              v: 1,
+              targetId: `${prefix}-${i}`,
+            }, { id: `${prefix}-${i}` });
+          }
+          return count;
+        }
+        if (method === "listLocal") {
+          return await sns.service.store.collection(args[0]).listLocal(args[1] || {});
+        }
+        if (method === "stubDiscovery") {
+          if (!originalFind) originalFind = sns.service.find.bind(sns.service);
+          const mode = String(args[0] || "restore");
+          if (mode === "restore") {
+            sns.service.find = originalFind;
+          } else if (mode === "throw") {
+            sns.service.find = async () => {
+              throw new Error("relay unavailable for sb-test");
+            };
+          } else if (mode === "ghost") {
+            sns.service.find = async (options) => {
+              const peers = await originalFind(options);
+              return [...peers, { id: `missing-peer-${account}` }];
+            };
+          }
+          return mode;
+        }
+        if (method === "tamperRecord") {
+          const collection = String(args[0]);
+          const id = String(args[1]);
+          const kind = String(args[2]);
+          const storage = sns.service.store.storage;
+          const key = `record:${appId}:${collection}:${id}`;
+          const record = await storage.getItem(key);
+          if (!record) throw new Error(`record not found: ${collection}:${id}`);
+          const next = structuredClone(record);
+          if (kind === "post-title") next.payload.title = "被篡改的帖子";
+          else if (kind === "like-snapshot-title") {
+            next.payload.snapshot.title = "被篡改的点赞快照";
+          } else throw new Error(`unknown tamper kind: ${kind}`);
+          await storage.setItem(key, next);
+          return true;
+        }
+        if (method === "serve") {
+          await sns.serve();
+          return true;
+        }
+        if (method === "publishProfile") {
+          await sns.publishProfile();
+          return true;
+        }
+        if (method === "close") {
+          user.close();
+          return true;
+        }
+        if (method === "rejectsEdit") {
+          return await rejectsWith(
+            Promise.resolve().then(() => sns.editPost(args[0], args[1])),
+            /post not found/,
+          );
+        }
+        if (method === "rejectsLike") {
+          return await rejectsWith(
+            Promise.resolve().then(() => sns.like(args[0])),
+            /valid SNS post/,
+          );
+        }
+        if (typeof sns?.[method] !== "function") {
+          throw new Error(`unknown SNS test method: ${method}`);
+        }
+        return await sns[method](...args);
+      }
+
+      window.addEventListener("message", async (event) => {
+        const request = event.data;
+        if (!request || request.channel !== CHANNEL || !request.id) return;
+        try {
+          const result = replyValue(await handle(request.method, request.args || []));
+          reply(request.id, true, result, null);
+        } catch (error) {
+          reply(request.id, false, null, {
+            message: error?.message || String(error),
+            stack: error?.stack || "",
+          });
+        }
+      });
+
+      try {
+        if (!account) throw new Error("missing test frame account");
+        user = await PeerUser.ensure(account, { forceLocal: true });
+        sns = Sns.open(user, { appId });
+        await user.connect(relay);
+        parent.postMessage({
+          channel: CHANNEL,
+          type: "ready",
+          userId: user.id,
+          account,
+          origin: location.origin,
+          appId,
+        }, "*");
+      } catch (error) {
+        parent.postMessage({
+          channel: CHANNEL,
+          type: "fatal",
+          message: error?.message || String(error),
+          stack: error?.stack || "",
+        }, "*");
+      }
+    </script>
+  </body>
+</html>
