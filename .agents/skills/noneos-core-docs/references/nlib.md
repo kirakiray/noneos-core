@@ -28,4 +28,4 @@
 - SW 加载 `/nlib/<pkg>/<relPath>` 时只拉取该包的清单（`no-store`），先用构建期注入的根证书未退役公钥 pin 校验签名者、再验签，最后比对文件 size/hash，通过后才写 OPFS 缓存。
 - 每个包的清单版本独立单调递增，防回滚；版本升高时只清空该包的缓存目录。清单缓存在 `nlib/.manifests/<pkg>.json`。
 - `/nlib/_install/` 始终实时回源、不缓存，但生产环境同样按 `_install/nos-pkg.json` 校验；开发环境（localhost / 127.0.0.1 / [::1]）跳过校验。
-- 改动 `nlib/` 任何文件后必须重跑 `npm run build:hashes` 重新签发对应包的 `nos-pkg.json`。
+- 改动 `nlib/` 任何文件后必须重跑 `npm run build:hashes` 重新签发对应包的 `nos-pkg.json`。签发是增量的：文件清单未变且现有签名仍由当前 active 密钥有效签发的包会沿用原清单（不改 `version`/`signTime`），只有变化或签名者不匹配的包才重签。

@@ -115,7 +115,7 @@ node scripts/rotate-root.js add k2       # 新钥 grace 加入
 node scripts/rotate-root.js promote k2   # 新钥 active、旧钥 retired
 ```
 
-> `npm run build:hashes` 内部执行 `scripts/calculate-nos-hashes.js` + `scripts/sign-hashes.js` + `scripts/pack-nos.js` + `scripts/verify-pack.js`（hash 计算 → 按 active 密钥签发 `nos.json` → 重打 `nos.tgz` → 校验包与清单逐文件一致），随后按顶层包用同一 active 密钥逐包签发 `nlib/<pkg>/nos-pkg.json` 并校验。签名脚本自动选取信任集中唯一的 active 密钥（对应密钥文件须存在）。
+> `npm run build:hashes` 内部执行 `scripts/calculate-nos-hashes.js` + `scripts/sign-hashes.js` + `scripts/pack-nos.js` + `scripts/verify-pack.js`（hash 计算 → 按 active 密钥签发 `nos.json` → 重打 `nos.tgz` → 校验包与清单逐文件一致），随后按顶层包用同一 active 密钥逐包签发 `nlib/<pkg>/nos-pkg.json` 并校验；文件清单未变且签名者仍为当前 active 密钥的包会沿用原清单（不改 `version`/`signTime`），只有变化或密钥轮换后的包才重签。签名脚本自动选取信任集中唯一的 active 密钥（对应密钥文件须存在）。
 
 ## 泄漏应急轮换
 

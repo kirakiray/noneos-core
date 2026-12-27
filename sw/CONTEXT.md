@@ -130,7 +130,7 @@ sw/src/main.js
 
 ### 3.1 nlib 签名校验（nlib-verify.js）
 
-- **清单**：每个顶层包一份 `nlib/<pkg>/nos-pkg.json`，内容 `{ version, publicKey, signTime, hashes, signature }`；`hashes` 为该包文件的整文件 SHA-256（路径相对包目录，不收录 `*.md` 与 `*.sb.html` 与清单自身），由 `scripts/sign-nlib-hashes.js` 用根证书 active 密钥逐包签发。
+- **清单**：每个顶层包一份 `nlib/<pkg>/nos-pkg.json`，内容 `{ version, publicKey, signTime, hashes, signature }`；`hashes` 为该包文件的整文件 SHA-256（路径相对包目录，不收录 `*.md` 与 `*.sb.html` 与清单自身），由 `scripts/sign-nlib-hashes.js` 用根证书 active 密钥逐包签发。签发是增量的：文件清单未变且现有签名仍由当前 active 密钥有效签发的包直接沿用原清单（`version`/`signTime` 不变），避免无意义更新。
 - **pin**：Rollup 构建期读取 `nos/root-cert.json`，把未退役密钥公钥注入本模块（`__NLIB_PINNED_KEYS__` 占位符），SW 只接受 pin 集合内公钥签发的清单。
 - **流程**：由请求 `/nlib/<pkg>/<relPath>` 解析出包名，只 `fetch` 该包的 `nos-pkg.json`（`no-store`）→ pin 校验 → `verifyData` 验签 → 比对文件 size/hash → 通过才写 OPFS。缓存命中直接返回（写入前已校验）。清单按包缓存在 `nlib/.manifests/<pkg>.json`，内存中按包缓存 5 分钟。
 - **回滚保护**：每个包的清单 `version` 必须不低于该包已缓存版本；更低时拒绝并沿用缓存。版本升高时只清空该包的 OPFS 缓存目录 `nlib/<pkg>/` 再写入新清单，不影响其他包。
