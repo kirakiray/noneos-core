@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · Architecture | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/dialog/dialog.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/api/index.html">API Docs</a>
+        <span class="spread">Peer API / Architecture</span>
+      
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/peer-architecture.html" aria-current="true">EN</a><a href="/showcase/cn/api/peer-architecture.html">中文</a></div>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>Architecture</h1>
+        <p>PeerUser / PeerClient / PeerCore / RelayPool / RtcCoordinator</p>
+      </section>
+      <div class="api-layout">
+              <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/showcase/en/api/peer-user.html">PeerUser</a>
+          <a href="/showcase/en/api/peer-architecture.html" aria-current="page">Architecture</a>
+          <a href="/showcase/en/api/peer-identity.html">PeerIdentity</a>
+          <a href="/showcase/en/api/peer-card.html">PeerCard</a>
+          <a href="/showcase/en/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/en/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/en/api/peer-session.html">PeerSession</a>
+          <a href="/showcase/en/api/peer.html">Peer / Message</a>
+      </nav>
+        <article class="api-doc">
+          <div class="api-note api-object-hint">
+            <strong>Interaction tip:</strong> clicking a variable name declared with <code>const</code> or a callback parameter in a code block opens the object structure dialog;
+            the gray text after a property or method is its description, and child properties marked with <code>▸</code> can be expanded further.
+          </div>
+
+          <st-markdown>
+# Peer Architecture Overview (5.1)
+
+Applications deal only with `PeerUser`; connections, encryption, and routing are all consolidated into the account-level `PeerCore`.
+
+| Role | Runs in | Responsibility |
+|---|---|---|
+| `PeerUser` / `Peer` | Page | Application facade: identity, stores, services, events |
+| `PeerClient` | Page | RPC and event dispatch with Core; falls back to an in-page Core when SharedWorker is unavailable |
+| `PeerCore` | Account-level SharedWorker (or in-page) | Session orchestration (one `PeerSession` per peer), port protocol, TOFU pin, `StoreResponder` |
+| `RelayPool` | Inside PeerCore | Relay connection lifecycle: connect/auth/exponential backoff reconnect/RTT probe scoring |
+| `RtcCoordinator` | Inside PeerCore | RTC upgrade state machine: request/attach/withdraw; the real PC lives in the leader tab |
+
+## Key mechanisms
+
+- **One peer, one session**: the same remote user has only one seq space; multiple Relays and RTC
+  are merely candidate links for the session. failover = switch the primary link + resend with the original seq; the receiver deduplicates,
+  so there is no duplicate delivery across Relays.
+- **Key rotation**: when a session is fully rebuilt, SecureLink re-handshakes with new ephemeral keys; when the peer detects
+  rotation it resets the session sequence numbers (`PeerSession.resync()`); the hello replay cache prevents old handshakes
+  from interrupting the new session.
+- **RTC**: signaling travels over the session's encrypted control channel; when the leader changes, `RtcCoordinator` actively
+  withdraws all proxies (`detachAll`) and the new leader rebuilds them (`reRequestAll`).
+- **Single Store responder**: queries are answered by the Responder inside the Worker, instead of every tab
+  answering repeatedly.
+
+## Diagnostics and switches
+
+```js
+const stats = await user.relayStats(); // RTT / failure rate of each Relay
+await user.probeNow();                 // probe immediately
+await user.disconnect(relay);          // disconnect permanently
+await user.reconnect(relay);           // reconnect manually
+await user.dropRelay(relay);           // simulate an unexpected disconnect (auto-reconnect)
+user.requestRtc(peerId);               // manually request RTC for a peer
+await PeerUser.ensure("app", { rtcConfig }); // custom STUN/TURN
+await user.connect(relay, { rtc: false });   // disable automatic RTC upgrade
+```
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+    <st-dialog class="api-object-dialog" id="api-object-dialog" auto-close>
+      <h2 slot="headline" class="api-object-dialog-head">
+        <span class="api-object-dialog-kicker">Object structure</span>
+        <strong data-object-name></strong>
+        <span class="api-object-dialog-type" data-object-type></span>
+      </h2>
+      <p class="api-object-dialog-note" data-object-note hidden></p>
+      <div class="api-object-dialog-body" data-object-body></div>
+      <div slot="actions" class="api-object-dialog-actions">
+        <span class="api-object-dialog-foot">Click ▸ to expand child objects · Esc or click outside to close</span>
+        <st-button variant="text" data-object-close>Close</st-button>
+      </div>
+    </st-dialog>
+    <script type="module" src="/showcase/en/api/api-object-inspector.js"></script>
+  </body>
+</html>

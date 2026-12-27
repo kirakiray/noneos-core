@@ -69,8 +69,9 @@ nos-tool/             # 内置工具集,任何基于 NoneOS Core 的系统都可
 sw/                   # Service Worker(请求拦截、路由、缓存)
 server/relay/         # Rust WebSocket 中继（认证、信箱、服务发现）
 tests/                # 浏览器测试套件(.sb.html)
-showcase/cases/                # 面向用户的交互式案例
-showcase/api/                  # API 结构图与各 API 文档
+showcase/cn/                   # 中文展示页（cases / api / articles）
+showcase/en/                   # 英文展示页（cases / api / articles）
+showcase/shared/               # 跨语言共用的 CSS 与辅助脚本
 scripts/              # 构建、签名、打包工具
 .agents/skills/       # AI 代理技能定义
 ```
@@ -81,20 +82,20 @@ scripts/              # 构建、签名、打包工具
 
 ### 架构说明
 
-[Peer 网络连接与数据流](showcase/articles/peer-network.html) —— PeerUser、Relay、PeerSession 和 RTC 的关系。
+[Peer 网络连接与数据流](showcase/cn/articles/peer-network.html) —— PeerUser、Relay、PeerSession 和 RTC 的关系。
 
-### 交互式案例(`showcase/cases/`)
+### 交互式案例(`showcase/cn/cases/`)
 
-API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.html)。
-- [`fs-browser-open/`](showcase/cases/fs-browser-open/index.html) — 写入 OPFS 文件，再通过浏览器 GET 打开
-- [`user-profile/`](showcase/cases/user-profile/index.html) — 创建用户、更新签名卡片并验证
-- [`peer-connect/`](showcase/cases/peer-connect/index.html) — 第一层：连接、PeerSession 直发、transport / relay
-- [`peer-store-layer/`](showcase/cases/peer-store-layer/index.html) — 第二层：serve、find、queryPage
-- [`peer-user/`](showcase/cases/peer-user/index.html) — 一个身份连接多条 Relay，RTT 评分与自动重连
-- [`signature/`](showcase/cases/signature/index.html) — ECDSA 签名、验签与篡改检测
-- [`credential/`](showcase/cases/credential/index.html) — 自带公钥的 PeerCredential 可验证凭证
+API 结构图与各 API 文档：[`showcase/cn/api/index.html`](showcase/cn/api/index.html)。
+- [`fs-browser-open/`](showcase/cn/cases/fs-browser-open/index.html) — 写入 OPFS 文件，再通过浏览器 GET 打开
+- [`user-profile/`](showcase/cn/cases/user-profile/index.html) — 创建用户、更新签名卡片并验证
+- [`peer-connect/`](showcase/cn/cases/peer-connect/index.html) — 第一层：连接、PeerSession 直发、transport / relay
+- [`peer-store-layer/`](showcase/cn/cases/peer-store-layer/index.html) — 第二层：serve、find、queryPage
+- [`peer-user/`](showcase/cn/cases/peer-user/index.html) — 一个身份连接多条 Relay，RTT 评分与自动重连
+- [`signature/`](showcase/cn/cases/signature/index.html) — ECDSA 签名、验签与篡改检测
+- [`credential/`](showcase/cn/cases/credential/index.html) — 自带公钥的 PeerCredential 可验证凭证
 
-更细的 Store 分页、删除案例仍保留在 `showcase/cases/`，但不再作为首页推荐教程。
+更细的 Store 分页、删除案例仍保留在 `showcase/cn/cases/`，但不再作为首页推荐教程。
 
 ### 虚拟文件系统(`nos/fs/`)
 - 基于 **OPFS** 的沙箱化文件系统(`navigator.storage.getDirectory()`)

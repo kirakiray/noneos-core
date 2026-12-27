@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>图标 n-icon | NoneOS Core</title>
-    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
     <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
     <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
@@ -16,12 +16,13 @@
       .nlib-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
       .nlib-note { color: var(--md-sys-color-on-surface-variant); font-size: .8rem; line-height: 1.7; }
     </style>
+    <script type="module" src="/showcase/shared/lang.js"></script>
   </head>
   <body>
     <div class="case-page">
       <header class="case-topbar">
-        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
-        <div class="case-topbar-meta"><span>nlib / n-icon</span></div>
+        <a class="case-back" href="/cn/">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta"><span>nlib / n-icon</span><div class="lang-switch" role="group" aria-label="语言"><a href="/showcase/cn/cases/n-icon/index.html" aria-current="true">中文</a><a href="/showcase/en/cases/n-icon/index.html">EN</a></div></div>
       </header>
       <section class="case-hero">
         <div class="case-eyebrow">nlib</div>
@@ -50,7 +51,7 @@
       </main>
     </div>
     <script type="module">
-      import { highlightNlibCode } from "/showcase/cases/shared/nlib-code.js";
+      import { highlightNlibCode } from "/showcase/shared/nlib-code.js";
       highlightNlibCode();
     </script>
   </body>

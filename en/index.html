@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NoneOS Core</title>
+    <link rel="alternate" hreflang="zh-CN" href="/en/" />
+    <link rel="alternate" hreflang="en" href="/en/" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/packages/router/dist/router.min.js"></script>
+    <link rel="stylesheet" href="/home/home.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+  </head>
+  <body>
+    <div id="loading" class="loading-container">
+      <div class="spinner"></div>
+    </div>
+
+    <main class="wrap">
+      <header class="top">
+        <a class="brand" href="/en/">
+          <span class="brand-mark">N</span>
+          <span>NoneOS Core</span>
+        </a>
+        <div class="top-right">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <a href="/cn/">中文</a>
+            <a href="/en/" aria-current="true">EN</a>
+          </div>
+          <a class="top-link" href="/showcase/en/api/index.html">API</a>
+          <nos-version auto-install></nos-version>
+        </div>
+      </header>
+
+      <section class="intro">
+        <div class="eyebrow">BROWSER-NATIVE RUNTIME</div>
+        <h1>The application container in your browser</h1>
+        <p>
+          Store files with OPFS, build identities with ECDSA, and connect users with PeerUser.
+          No backend to install — open the page and start running and connecting.
+        </p>
+        <a class="article-link" href="/showcase/en/articles/peer-network.html">Read: Peer networking and data flow →</a>
+      </section>
+
+      <section class="cases">
+        <a class="case-row" href="/showcase/en/cases/fs-browser-open/index.html">
+          <span class="case-num">01</span>
+          <div>
+            <h2>Write a file, open it in the browser</h2>
+            <p>Write HTML into OPFS, then open it with a normal GET to <code>/$cases-demo/hello.html</code>.</p>
+            <div class="case-tags"><span>nos/fs</span><span>OPFS</span><span>Live preview</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/en/cases/user-profile/index.html">
+          <span class="case-num">02</span>
+          <div>
+            <h2>Create a user, update the profile</h2>
+            <p>Generate an ECDSA identity, view the userId, and update the name and bio on identity.card directly.</p>
+            <div class="case-tags"><span>PeerUser</span><span>userId</span><span>PeerCard</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/en/cases/peer-connect/index.html">
+          <span class="case-num">03</span>
+          <div>
+            <h2>Layer 1: Connect and send</h2>
+            <p>PeerUser connects to a Relay and sends messages directly via PeerSession; it upgrades to RTC when available and falls back to WebSocket on failure.</p>
+            <div class="case-tags"><span>PeerUser</span><span>PeerSession</span><span>sendJson</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/en/cases/peer-store-layer/index.html">
+          <span class="case-num">04</span>
+          <div>
+            <h2>Layer 2: Services and data</h2>
+            <p>openApp + serve announces a service, find discovers authors, and queryPage fetches and verifies signed records.</p>
+            <div class="case-tags"><span>Store</span><span>find</span><span>queryPage</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/en/cases/peer-user/index.html">
+          <span class="case-num">05</span>
+          <div>
+            <h2>One identity, many Relays</h2>
+            <p>PeerUser follows the identity; a service opens once and is announced and discovered across multiple Relays.</p>
+            <div class="case-tags"><span>PeerUser</span><span>multi-relay</span><span>service</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/en/cases/signature/index.html">
+          <span class="case-num">06</span>
+          <div>
+            <h2>Sign and verify</h2>
+            <p>Sign with PeerUser's ECDSA private key and verify with the public key; tampering makes verification fail.</p>
+            <div class="case-tags"><span>PeerUser</span><span>sign()</span><span>verifySignature()</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/en/cases/credential/index.html">
+          <span class="case-num">07</span>
+          <div>
+            <h2>Verifiable credentials</h2>
+            <p>Issue a PeerCredential with its own public key and signature; data can carry permissions, badges, follows, or device pairing, and tampering is detected.</p>
+            <div class="case-tags"><span>PeerCredential</span><span>custom data</span><span>tamper detection</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+      </section>
+
+      <section class="lib-section">
+        <div class="lib-head">
+          <h2>Official online library nlib</h2>
+          <p>No bundling required — load on demand. Use components by capability group instead of putting everything behind one entry point.</p>
+        </div>
+        <div class="lib-groups">
+          <a class="lib-card" href="/showcase/en/cases/nos-version/index.html">
+            <div class="lib-card-head">
+              <h3>Install / Upgrade</h3>
+              <span>↗</span>
+            </div>
+            <p><code>&lt;nos-version&gt;</code> handles version checks, installation, and upgrades, with auto-install and event callbacks.</p>
+            <div class="lib-tags"><span>nos-version</span><span>CDN</span><span>auto-install</span></div>
+          </a>
+          <a class="lib-card" href="/showcase/en/cases/locale-text/index.html">
+            <div class="lib-card-head">
+              <h3>Localization</h3>
+              <span>↗</span>
+            </div>
+            <p><code>&lt;locale-text&gt;</code> handles template text and <code>getLocaleText()</code> handles dynamic text in scripts.</p>
+            <div class="lib-tags"><span>locale-text</span><span>i18n</span><span>setLang</span></div>
+          </a>
+          <a class="lib-card" href="/showcase/en/cases/n-icon/index.html">
+            <div class="lib-card-head">
+              <h3>Icons</h3>
+              <span>↗</span>
+            </div>
+            <p><code>&lt;n-icon&gt;</code> loads icons on demand and persists them with <code>nos/storage</code>.</p>
+            <div class="lib-tags"><span>n-icon</span><span>mdi</span><span>cache</span></div>
+          </a>
+        </div>
+      </section>
+
+      <section class="lib-section">
+        <div class="lib-head">
+          <h2>Built-in tools nos-tool</h2>
+          <p>Page-level tools built in and served directly under <code>/nos-tool/</code> — no extra installation required.</p>
+        </div>
+
+        <div class="lib-group-label">Files & System</div>
+        <div class="lib-groups lib-groups--two">
+          <a class="lib-card" href="/nos-tool/file-explore/">
+            <div class="lib-card-head">
+              <h3>File Explore</h3>
+              <span>↗</span>
+            </div>
+            <p>Browse, import, download, and delete OPFS files; inspect directories and file details.</p>
+            <div class="lib-tags"><span>file-explore</span><span>OPFS</span><span>File management</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/system-info/">
+            <div class="lib-card-head">
+              <h3>System Info</h3>
+              <span>↗</span>
+            </div>
+            <p>Inspect local and online versions, Service Worker status, and installation state; run updates and a full system install.</p>
+            <div class="lib-tags"><span>system-info</span><span>Version</span><span>SW</span></div>
+          </a>
+        </div>
+
+        <div class="lib-group-label">Network Lab</div>
+        <div class="lib-groups lib-groups--two">
+          <a class="lib-card" href="/nos-tool/peer-sandbox/">
+            <div class="lib-card-head">
+              <h3>Peer Sandbox</h3>
+              <span>↗</span>
+            </div>
+            <p>Creates multiple PeerUsers and connects them to a Relay; send random messages and watch what arrives in real time, along with the RTC / Relay route.</p>
+            <div class="lib-tags"><span>peer-sandbox</span><span>PeerUser</span><span>RTC / Relay</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/peer-store-sandbox/">
+            <div class="lib-card-head">
+              <h3>Store Sandbox</h3>
+              <span>↗</span>
+            </div>
+            <p>The author opens an appId and serves it; readers use find / queryPage to fetch and verify signed records.</p>
+            <div class="lib-tags"><span>peer-store-sandbox</span><span>Store</span><span>queryPage</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/sns/">
+            <div class="lib-card-head">
+              <h3>SNS Lab</h3>
+              <span>↗</span>
+            </div>
+            <p>A social network built on experimental sns1: write blog posts, browse the square, follow authors, and like posts to keep signed snapshots other people can read.</p>
+            <div class="lib-tags"><span>sns</span><span>sns1</span><span>Follow / Like</span></div>
+          </a>
+        </div>
+
+        <div class="lib-group-label">Developer Tools</div>
+        <div class="lib-groups lib-groups--two">
+          <a class="lib-card" href="/nos-tool/locale-text-tool/">
+            <div class="lib-card-head">
+              <h3>Locale Text Tool</h3>
+              <span>↗</span>
+            </div>
+            <p>Scan pages for <code>&lt;locale-text&gt;</code> and <code>getLocaleText()</code> and extract their text into <code>locale-text.json</code>.</p>
+            <div class="lib-tags"><span>locale-text-tool</span><span>i18n</span><span>Extract</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/rtc-tool/">
+            <div class="lib-card-head">
+              <h3>RTC Tool</h3>
+              <span>↗</span>
+            </div>
+            <p>Manage the WebRTC STUN / TURN server list and check configuration and connectivity.</p>
+            <div class="lib-tags"><span>rtc-tool</span><span>STUN / TURN</span><span>RTC</span></div>
+          </a>
+
+        </div>
+      </section>
+
+      <section class="meta">
+        <div class="meta-card">
+          <h3>Local Peer identity</h3>
+          <p>ECDSA P-256; the private key stays in this browser only.</p>
+          <code class="peer-id" id="peer-id">loading...</code>
+        </div>
+        <div class="meta-card">
+          <h3>File system</h3>
+          <p>Browse, import, and download OPFS files with File Explore.</p>
+          <a class="meta-link" href="/nos-tool/file-explore/">Open File Explore →</a>
+        </div>
+      </section>
+
+      <footer>
+        <span>NoneOS Core 5.0</span>
+        <span>·</span>
+        <span>Browser-native application container</span>
+      </footer>
+    </main>
+
+    <script type="module" src="/home/home.js"></script>
+  </body>
+</html>

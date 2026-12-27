@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Case 01 · Write a file and open it in the browser | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/input/input.html"></l-m>
+    <l-m src="/nlib/nos-version/nos-version.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/en/">← Back to NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 01 / 07</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/cases/fs-browser-open/index.html" aria-current="true">EN</a><a href="/showcase/cn/cases/fs-browser-open/index.html">中文</a></div></div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Local filesystem</div>
+        <h1>Write to the local virtual filesystem, then open it with a browser GET</h1>
+        <p>
+          Write a piece of HTML into the OPFS virtual filesystem, then open it
+          through the ordinary URL <code>/$cases-demo/hello.html</code>.
+          There is no backend file server in this process: the browser is your runtime.
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">nos/fs</span>
+          <span class="case-tag">OPFS</span>
+          <span class="case-tag">Service Worker routing</span>
+          <span class="case-tag">Live preview</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>Demo steps</strong>
+            <span id="case-counter">1 / 4</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              Code history
+              <span>Keeps every step</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>Prepare an OPFS storage space</h2>
+              <div class="case-copy">
+                <p>
+                  <code>init("cases-demo")</code> creates (or reuses) a root directory in the
+                  browser's Origin Private File System. Data here belongs only to the
+                  current browser origin.
+                </p>
+                <div class="case-callout">
+                  This step also creates an empty <code>hello.html</code> file handle;
+                  the content is written in the next step.
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Re-run this step</st-button>
+                <span class="spacer"></span>
+                <span class="case-hint">Click "Next" when you are done</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>Write HTML into the virtual file</h2>
+              <div class="case-copy">
+                <p>
+                  Once you have the file handle, write the string directly with
+                  <code>file.write()</code>. The written content is persisted in OPFS,
+                  so it survives a page reload.
+                </p>
+                <div class="case-callout">
+                  Note: this writes to the app's own virtual directory, not to an arbitrary file on the user's disk.
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Re-run this step</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>Open it with a browser GET</h2>
+              <div class="case-copy">
+                <p>
+                  The Service Worker maps <code>/$cases-demo/hello.html</code> to the
+                  OPFS file from earlier. A plain <code>fetch()</code> or an iframe can
+                  reach it, just like a real web page.
+                </p>
+                <div class="case-callout">
+                  The right side shows the HTTP status, the response text, and a real iframe preview.
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Re-run this step</st-button>
+                <span class="spacer"></span>
+                <st-button class="case-open" disabled>Open in new window</st-button>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>Edit the file and the URL updates at once</h2>
+              <div class="case-copy">
+                <p>
+                  Write to the same file again; no redeploy needed. The next GET
+                  reads the new content. This is a persistent, hot-updatable browser filesystem.
+                </p>
+                <ul>
+                  <li>The file path stays stable</li>
+                  <li>The content can be overwritten at any time</li>
+                  <li>Data remains after the browser is refreshed</li>
+                </ul>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Re-run this step</st-button>
+                <span class="spacer"></span>
+                <st-button class="case-open" disabled>Open in new window</st-button>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">Previous</st-button>
+            <st-button id="case-next">Next</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              Output
+              <span id="case-status" class="case-status">Waiting to run</span>
+            </div>
+            <div class="case-result" id="case-result">
+              <div class="case-result-empty">Run this step to see the file and GET results here.</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { init } from "/nos/fs/main.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/en/cases/wizard.js";
+
+      const ROOT = "cases-demo";
+      const PATH = `${ROOT}/hello.html`;
+      const URL = "/$" + ROOT + "/hello.html";
+      const V1 = `<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8" /><title>Hello OPFS</title></head>
+  <body style="font-family: system-ui; padding: 32px; background: #f7f2fa">
+    <h1>Hello from OPFS</h1>
+    <p>This page comes from the browser's virtual filesystem, not from a remote server.</p>
+    <p>Written at: ${new Date().toLocaleString()}</p>
+  </body>
+</html>`;
+      const V2 = V1.replace("Hello from OPFS", "Hello again, OPFS").replace(
+        "This page comes from the browser's virtual filesystem, not from a remote server.",
+        "The file has been overwritten, but the URL is exactly the same.",
+      );
+
+      const codeBox = $("#case-code");
+      const codeHistory = createCodeHistory(codeBox);
+      const status = $("#case-status");
+      const result = $("#case-result");
+      const resultSteps = createStepResults(result, "Run this step to see the file and GET results here.");
+      const openButtons = [...document.querySelectorAll(".case-open")].map((el) => $(el));
+      let root;
+      let file;
+
+      function setCode(code, title = "JavaScript") {
+        codeHistory.set(wizard.current, title, code);
+      }
+
+      function showError(error) {
+        setStatus(status, "Run failed", "err");
+        resultSteps.clear();
+        result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${String(error?.message || error)}</div>`;
+      }
+
+      function showFile(text, index, title = "File content") {
+        resultSteps.set(index, title, `<pre class="case-response">${text.replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</pre>`);
+      }
+
+      async function ensureFile() {
+        if (!root) root = await init(ROOT);
+        if (!file) file = await root.get("hello.html", { create: "file" });
+        return file;
+      }
+
+      const steps = [
+        { title: "Prepare the OPFS space", description: "init creates the root directory" },
+        { title: "Write HTML", description: "file.write" },
+        { title: "Browser GET", description: "fetch / iframe" },
+        { title: "Update the file", description: "Takes effect as soon as it is overwritten" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            setStatus(status, "Running", "busy");
+            if (index === 0) {
+              openButtons.forEach((button) => button.attr("disabled", ""));
+              root = await init(ROOT);
+              file = await root.get("hello.html", { create: "file" });
+              setCode(`import { init } from "/nos/fs/main.js";
+
+const root = await init("cases-demo");
+const file = await root.get("hello.html", { create: "file" });
+
+console.log("File ready:", file);`, "Prepare the OPFS space");
+              setStatus(status, "Storage space ready", "ok");
+              resultSteps.set(0, "OPFS root directory", `<div class="case-result-empty">Created cases-demo/hello.html. Click Next to write its content.</div>`);
+              return;
+            }
+
+            if (index === 1) {
+              await ensureFile();
+              await file.write(V1);
+              setCode(`const file = await root.get("hello.html", { create: "file" });
+
+await file.write(${JSON.stringify(V1)});
+
+console.log(await file.text());`, "Write the file");
+              showFile(await file.text(), 1, "File content after writing");
+              setStatus(status, "File written", "ok");
+              return;
+            }
+
+            if (index === 2) {
+              await ensureFile();
+              const response = await fetch(`${URL}?t=${Date.now()}`);
+              const text = await response.text();
+              if (!response.ok) throw new Error(`GET ${URL} -> ${response.status}`);
+              setCode(`const response = await fetch("${URL}");
+const html = await response.text();
+
+console.log(response.status, response.headers.get("content-type"));`, "Read via URL");
+              resultSteps.set(2, "Browser GET", `
+                <iframe class="case-preview-frame" title="OPFS file preview" src="${URL}?t=${Date.now()}"></iframe>
+                <pre class="case-response">HTTP ${response.status} · ${response.headers.get("content-type") || "text/html"}\n\n${text.replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</pre>`);
+              openButtons.forEach((button) => button.attr("disabled", null));
+              setStatus(status, "GET succeeded", "ok");
+              return;
+            }
+
+            await ensureFile();
+            await file.write(V2);
+            const response = await fetch(`${URL}?t=${Date.now()}`);
+            const text = await response.text();
+            if (!response.ok) throw new Error(`GET ${URL} -> ${response.status}`);
+            setCode(`// Overwrite the file with the same name
+await file.write(nextHtml);
+
+const response = await fetch("${URL}");
+const html = await response.text();
+
+// The URL is unchanged, but the content has been updated`, "Update the file");
+            resultSteps.set(3, "Updated file", `
+              <iframe class="case-preview-frame" title="Updated OPFS file" src="${URL}?t=${Date.now()}"></iframe>
+              <pre class="case-response">HTTP ${response.status} · Read ${text.length} characters</pre>`);
+            openButtons.forEach((button) => button.attr("disabled", null));
+            setStatus(status, "File updated", "ok");
+          } catch (error) {
+            showError(error);
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      openButtons.forEach((button) => {
+        button.on("click", () => {
+          window.open(`${URL}?t=${Date.now()}`, "_blank", "noopener");
+        });
+      });
+
+      wizard.start();
+    </script>
+  </body>
+</html>

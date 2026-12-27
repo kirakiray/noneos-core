@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · PeerCard | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/dialog/dialog.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/api/index.html">API Docs</a>
+        <span class="spread">Peer API / PeerCard</span>
+      
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/peer-card.html" aria-current="true">EN</a><a href="/showcase/cn/api/peer-card.html">中文</a></div>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>PeerCard</h1>
+        <p>Public profile card</p>
+      </section>
+      <div class="api-layout">
+              <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/showcase/en/api/peer-user.html">PeerUser</a>
+          <a href="/showcase/en/api/peer-architecture.html">Architecture</a>
+          <a href="/showcase/en/api/peer-identity.html">PeerIdentity</a>
+          <a href="/showcase/en/api/peer-card.html" aria-current="page">PeerCard</a>
+          <a href="/showcase/en/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/en/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/en/api/peer-session.html">PeerSession</a>
+          <a href="/showcase/en/api/peer.html">Peer / Message</a>
+      </nav>
+        <article class="api-doc">
+          <div class="api-note api-object-hint">
+            <strong>Interaction tip:</strong> clicking a variable name declared with <code>const</code> or a callback parameter in a code block opens the object structure dialog;
+            the gray text after a property or method is its description, and child properties marked with <code>▸</code> can be expanded further.
+          </div>
+
+          <st-markdown>
+# PeerCard
+
+> **Source**: no import needed — `user.card` gives you your own card directly (a `PeerUser` property);
+> `peer.card` gives you a remote user's. Only when you need to construct/verify it independently, use `import { PeerCard } from "/nos/peer/index.js"`.
+
+## Reading your own card
+
+```js
+const user = await PeerUser.ensure("my-app");
+
+user.card;          // PeerCard: your own public card
+user.card.name;
+user.card.toJSON(); // Serialize: { userId, publicKey, name, bio, avatar, updatedAt, signature }
+```
+
+## Updating your own card
+
+```js
+await user.updateCard({ name: "Lin Mo", bio: "……" });
+
+user.card.name; // "Lin Mo"
+```
+
+`updateCard` does it all in one call: update fields → re-sign → persist locally → sync to
+all connected Relay sessions (the peer receives the new card automatically). When not connected, it only writes locally;
+once a connection is established, the new card is included.
+
+## Relationship with identity
+
+A card is independent application profile data and does not belong to the identity layer; identity is only responsible for signing:
+
+```js
+const identity = user.identity; // only keys / userId / sign, no card
+const profile = user.profile;   // PeerProfile: holds card and persists it
+
+await user.updateCard({ name: "…" }); // Recommended: update + sign + persist + sync to sessions
+await PeerCard.verify(user.card.toJSON());
+```
+
+`PeerCard.sign(identity)` lets a card call the identity for signing, but `PeerIdentity` does not hold a card in return.
+
+## Remote users' cards
+
+```js
+const bob = user.peer(remoteUserId);
+
+bob.card; // Exchanged automatically once the session is established; no manual fetch needed
+```
+
+## Verification
+
+```js
+import { PeerCard } from "/nos/peer/index.js";
+
+await PeerCard.verify(user.card.toJSON());
+```
+
+Both must hold:
+
+- The signature is valid
+- `userId === SHA-256(publicKey)`
+
+## Profile Store
+
+```js
+import {
+  PEER_PROFILE_APP_ID,
+  PEER_PROFILE_COLLECTION,
+} from "/nos/peer/index.js";
+
+const profile = await user.openApp(PEER_PROFILE_APP_ID);
+await profile.serve();
+
+await profile.store.collection(PEER_PROFILE_COLLECTION).put(
+  user.card.toJSON(),
+  { id: user.id },
+);
+```
+
+Reading:
+
+```js
+const record = await profile.store.get(
+  authorId,
+  PEER_PROFILE_COLLECTION,
+  authorId,
+);
+
+await PeerCard.verify(record?.payload);
+```
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+    <st-dialog class="api-object-dialog" id="api-object-dialog" auto-close>
+      <h2 slot="headline" class="api-object-dialog-head">
+        <span class="api-object-dialog-kicker">Object structure</span>
+        <strong data-object-name></strong>
+        <span class="api-object-dialog-type" data-object-type></span>
+      </h2>
+      <p class="api-object-dialog-note" data-object-note hidden></p>
+      <div class="api-object-dialog-body" data-object-body></div>
+      <div slot="actions" class="api-object-dialog-actions">
+        <span class="api-object-dialog-foot">Click ▸ to expand child objects · Esc or click outside to close</span>
+        <st-button variant="text" data-object-close>Close</st-button>
+      </div>
+    </st-dialog>
+    <script type="module" src="/showcase/en/api/api-object-inspector.js"></script>
+  </body>
+</html>

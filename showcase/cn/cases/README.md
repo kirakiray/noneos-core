@@ -23,22 +23,22 @@ npm run static
 打开：
 
 ```text
-http://localhost:3002/showcase/cases/fs-browser-open/index.html
-http://localhost:3002/showcase/cases/user-profile/index.html
-http://localhost:3002/showcase/cases/peer-connect/index.html
-http://localhost:3002/showcase/cases/peer-store-layer/index.html
-http://localhost:3002/showcase/cases/peer-store/index.html
-http://localhost:3002/showcase/cases/peer-store-page/index.html
-http://localhost:3002/showcase/cases/peer-store-delete/index.html
-http://localhost:3002/showcase/cases/peer-user/index.html
-http://localhost:3002/showcase/cases/nos-version/index.html
-http://localhost:3002/showcase/cases/locale-text/index.html
-http://localhost:3002/showcase/cases/n-icon/index.html
+http://localhost:3002/showcase/cn/cases/fs-browser-open/index.html
+http://localhost:3002/showcase/cn/cases/user-profile/index.html
+http://localhost:3002/showcase/cn/cases/peer-connect/index.html
+http://localhost:3002/showcase/cn/cases/peer-store-layer/index.html
+http://localhost:3002/showcase/cn/cases/peer-store/index.html
+http://localhost:3002/showcase/cn/cases/peer-store-page/index.html
+http://localhost:3002/showcase/cn/cases/peer-store-delete/index.html
+http://localhost:3002/showcase/cn/cases/peer-user/index.html
+http://localhost:3002/showcase/cn/cases/nos-version/index.html
+http://localhost:3002/showcase/cn/cases/locale-text/index.html
+http://localhost:3002/showcase/cn/cases/n-icon/index.html
 ```
 
 Store 案例默认使用本地 Relay，不需要额外配置。
 
-API 结构图与各 API 文档：[`/showcase/api/index.html`](/showcase/api/index.html)。
+API 结构图与各 API 文档：[`/showcase/cn/api/index.html`](/showcase/cn/api/index.html)。
 
 ## 说明
 

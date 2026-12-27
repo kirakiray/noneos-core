@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · PeerSession | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/dialog/dialog.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/api/index.html">API docs</a>
+        <span class="spread">Peer API / PeerSession</span>
+      
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/peer-session.html" aria-current="true">EN</a><a href="/showcase/cn/api/peer-session.html">中文</a></div>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>PeerSession</h1>
+        <p>Low-level reliable session</p>
+      </section>
+      <div class="api-layout">
+              <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/showcase/en/api/peer-user.html">PeerUser</a>
+          <a href="/showcase/en/api/peer-architecture.html">Architecture</a>
+          <a href="/showcase/en/api/peer-identity.html">PeerIdentity</a>
+          <a href="/showcase/en/api/peer-card.html">PeerCard</a>
+          <a href="/showcase/en/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/en/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/en/api/peer-session.html" aria-current="page">PeerSession</a>
+          <a href="/showcase/en/api/peer.html">Peer / Message</a>
+      </nav>
+        <article class="api-doc">
+          <div class="api-note api-object-hint">
+            <strong>Interaction tip:</strong> Click a variable name declared with <code>const</code> or a callback parameter in a code block to open the object structure dialog.
+            Gray text after a property or method describes it; child properties marked with <code>▸</code> can be expanded to the next level.
+          </div>
+
+          <st-markdown>
+# PeerSession
+
+Low-level API: seq, ACK, retransmission, and delivery. For regular application work, use `PeerUser`.
+
+> **How to obtain**: A low-level object that the application layer does not expose—it runs inside the account-level `PeerCore`.
+> Applications use it through `Peer` / `PeerUser`. To work with it directly, use
+> `import { PeerSession } from "/nos/peer/protocol/session.js"`.
+
+```js
+import { PeerSession } from "/nos/peer/protocol/session.js";
+
+const session = new PeerSession({ link }).start();
+await session.send(bytes); // All messages are reliable: resolves after ACK
+session.onMessage((payload, { seq }) => {});
+```
+
+`replaceLink(link)` resends unacknowledged messages with their original seq, and the receiver deduplicates by seq.
+
+## resync
+
+```js
+session.resync(); // Reset sequence spaces on both sides after a link key rotation
+```
+
+`PeerCore` calls this automatically when the peer rebuilds the session (SecureLink key rotation): unacknowledged
+sends are discarded (the caller receives a `"session resynced"` error and can retry), and the receiver restarts from seq=1.
+Applications do not need to call it manually.
+
+## ping
+
+```js
+const rtt = await session.ping({ timeout: 3000 });
+
+session.rtt; // Most recent RTT
+```
+
+Sends PING and waits for the peer's PONG; returns the time in milliseconds. Measurement can continue after a link switch.
+
+> The legacy `reliable:false` (unreliable send) has been removed: unreliable and reliable frames shared the same
+> seq space, and a single lost frame would permanently stall the receiver's reorder window.
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+    <st-dialog class="api-object-dialog" id="api-object-dialog" auto-close>
+      <h2 slot="headline" class="api-object-dialog-head">
+        <span class="api-object-dialog-kicker">Object structure</span>
+        <strong data-object-name></strong>
+        <span class="api-object-dialog-type" data-object-type></span>
+      </h2>
+      <p class="api-object-dialog-note" data-object-note hidden></p>
+      <div class="api-object-dialog-body" data-object-body></div>
+      <div slot="actions" class="api-object-dialog-actions">
+        <span class="api-object-dialog-foot">Click ▸ to expand child objects · Press Esc or click outside to close</span>
+        <st-button variant="text" data-object-close>Close</st-button>
+      </div>
+    </st-dialog>
+    <script type="module" src="/showcase/en/api/api-object-inspector.js"></script>
+  </body>
+</html>

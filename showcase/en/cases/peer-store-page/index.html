@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Case 03.1 · Store pagination and cursors | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nlib/nos-version/nos-version.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/en/">← Back to NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 03.1 / 10</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/cases/peer-store-page/index.html" aria-current="true">EN</a><a href="/showcase/cn/cases/peer-store-page/index.html">中文</a></div></div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Store pagination</div>
+        <h1>Page steadily with a cursor</h1>
+        <p>
+          The author publishes multiple posts; the reader uses <code>store.queryPage()</code>
+          to sort steadily by <code>updatedAt + id</code> and reads the next page through
+          <code>nextCursor</code>.
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">Store</span>
+          <span class="case-tag">queryPage</span>
+          <span class="case-tag">cursor</span>
+          <span class="case-tag">Multi-author merge</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>Demo steps</strong>
+            <span id="case-counter">1 / 4</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              Code log
+              <span>Keeps every step</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>Load the author and reader</h2>
+              <div class="case-copy">
+                <p>Connect the two accounts to prepare the nodes for Store pagination.</p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Reconnect</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>Author publishes 5 posts</h2>
+              <div class="case-copy">
+                <p>
+                  Each post has its own id and is sorted by <code>updatedAt DESC, id DESC</code>.
+                  For this test, <code>limit: 2</code> splits the results across multiple pages.
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Republish</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>Reader finds the author's userId</h2>
+              <div class="case-copy">
+                <p>
+                  The reader gets the author's userId through <code>find()</code> and uses it as
+                  <code>from</code> for the page queries.
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Search again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>Page with nextCursor</h2>
+              <div class="case-copy">
+                <p>
+                  Each request carries the previous page's <code>nextCursor</code>;
+                  <code>queryPage()</code> returns the current page and a new cursor.
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Page again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">Previous</st-button>
+            <st-button id="case-next">Next</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              Pagination result
+              <span id="case-status" class="case-status">Waiting to run</span>
+            </div>
+            <div class="case-result" id="case-result">
+              <div class="case-result-empty">Three pages of results appear after step 4.</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerUser } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/en/cases/wizard.js";
+
+      const RELAY_URL = "ws://localhost:8081";
+      const SERVICE_ID = "noneos-case-blog-page";
+      const samplePosts = Array.from({ length: 5 }, (_, index) => ({
+        id: `post-${index + 1}`,
+        title: `Post ${index + 1}`,
+        body: `Pagination example post ${index + 1}`,
+      }));
+
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const result = $("#case-result");
+      const resultSteps = createStepResults(result, "Connection, publish, discovery, and pagination results appear once it runs.");
+      let userA;
+      let userB;
+      let blogA;
+      let blogB;
+      let authors = [];
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      async function closeNodes() {
+        authors = [];
+        for (const node of [userA, userB]) {
+          try {
+            await node?.close();
+          } catch {
+            // ignore
+          }
+        }
+        userA = null;
+        userB = null;
+        blogA = null;
+        blogB = null;
+      }
+
+      async function connect() {
+        await closeNodes();
+        userA = await PeerUser.ensure("page-reader");
+        userB = await PeerUser.ensure("page-author");
+        await userA.updateCard({ name: "Reader A", bio: "Pagination test" });
+        await userB.updateCard({ name: "Author B", bio: "Publishing several posts" });
+
+        try {
+          await Promise.all([
+            userA.connect(RELAY_URL),
+            userB.connect(RELAY_URL),
+          ]);
+        } catch (error) {
+          await closeNodes();
+          throw error;
+        }
+        setStatus(status, "Connected", "ok");
+        resultSteps.set(0, "Connection complete", `<div class="case-log" style="margin: 0"><div><strong>Reader</strong> ${userA.card.name}</div><div><strong>Author</strong> ${userB.card.name}</div><div><strong>Author userId</strong> ${userB.id}</div></div>`);
+      }
+
+      async function publish() {
+        if (!userB) throw new Error("Connect first");
+        blogB = await userB.openApp(SERVICE_ID);
+        await blogB.serve();
+        const posts = blogB.store.collection("posts");
+        for (const post of samplePosts) {
+          await posts.put(
+            { title: post.title, body: post.body },
+            { id: post.id },
+          );
+        }
+        setStatus(status, "Published 5 posts", "ok");
+        resultSteps.set(1, "Published by the author locally", `
+          <div class="case-log" style="margin: 0">
+            <div><strong>Author's records</strong> ${samplePosts.length}</div>
+            <div><strong>Sort order</strong> updatedAt DESC, id DESC</div>
+          </div>`);
+      }
+
+      async function findAuthors() {
+        if (!userA) throw new Error("Connect first");
+        blogA = await userA.openApp(SERVICE_ID);
+        authors = await blogA.find();
+        if (authors.length === 0) throw new Error("No author found");
+        setStatus(status, "Author found", "ok");
+        resultSteps.set(2, "Service discovery result", `
+          <div class="case-log" style="margin: 0">
+            <div><strong>Authors discovered</strong> ${authors.length}</div>
+            <div><strong>userIds</strong></div>
+            <pre class="case-response" style="max-height: none">${escapeHtml(JSON.stringify(authors.map((a) => a.id), null, 2))}</pre>
+          </div>`);
+      }
+
+      async function paginate() {
+        if (!blogA || authors.length === 0) throw new Error("Find an author first");
+        const from = authors.map((author) => author.id);
+        const page1 = await blogA.store.queryPage({
+          from,
+          collection: "posts",
+          limit: 2,
+        });
+        const page2 = await blogA.store.queryPage({
+          from,
+          collection: "posts",
+          limit: 2,
+          cursor: page1.nextCursor,
+        });
+        const page3 = await blogA.store.queryPage({
+          from,
+          collection: "posts",
+          limit: 2,
+          cursor: page2.nextCursor,
+        });
+
+        const summarize = (page) => ({
+          ids: page.records.map((record) => record.id),
+          nextCursor: page.nextCursor,
+        });
+
+        setStatus(status, "Pagination complete", "ok");
+        resultSteps.set(3, "queryPage pagination results", `
+          <div class="case-log" style="margin: 0">
+            <div><strong>Page 1</strong></div>
+            <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page1), null, 2))}</pre>
+            <div><strong>Page 2</strong></div>
+            <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page2), null, 2))}</pre>
+            <div><strong>Page 3</strong></div>
+            <pre class="case-response" style="max-height: 130px">${escapeHtml(JSON.stringify(summarize(page3), null, 2))}</pre>
+          </div>`);
+      }
+
+      const steps = [
+        { title: "Load the author and reader", description: "Two PeerUsers" },
+        { title: "Publish 5 posts", description: "store.put" },
+        { title: "Find the author", description: "Get userIds" },
+        { title: "queryPage pagination", description: "cursor + nextCursor" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            if (index === 0) {
+              if (wizard.current === index) setStatus(status, "Connecting", "busy");
+              codeHistory.set(index, "Connect the author and reader", `import { PeerUser } from "/nos/peer/index.js";
+
+const RELAY_URL = "ws://localhost:8081";
+const SERVICE_ID = "noneos-case-blog-page";
+
+const userA = await PeerUser.ensure("page-reader");
+const userB = await PeerUser.ensure("page-author");
+
+await userA.connect(RELAY_URL);
+await userB.connect(RELAY_URL);`);
+              await connect();
+              return;
+            }
+            if (index === 1) {
+              if (wizard.current === index) setStatus(status, "Publishing", "busy");
+              codeHistory.set(index, "Author publishes", `const blogB = await userB.openApp(SERVICE_ID);
+await blogB.serve();
+
+const posts = blogB.store.collection("posts");
+
+for (const post of samplePosts) {
+  await posts.put(
+    { title: post.title, body: post.body },
+    { id: post.id },
+  );
+}
+
+console.log(await posts.listLocal({ limit: 20 }));`);
+              await publish();
+              return;
+            }
+            if (index === 2) {
+              if (wizard.current === index) setStatus(status, "Searching for authors", "busy");
+              codeHistory.set(index, "Find the author", `const blogA = await userA.openApp(SERVICE_ID);
+const authors = await blogA.find();
+const from = authors.map((author) => author.id);
+
+console.log(from);
+// [
+//   "8f2c91a4e67b...",
+//   "1ac0ad0131f8..."
+// ]`);
+              await findAuthors();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "Paging", "busy");
+            codeHistory.set(index, "Cursor pagination", `const page1 = await blogA.store.queryPage({
+  from,
+  collection: "posts",
+  limit: 2,
+});
+
+const page2 = await blogA.store.queryPage({
+  from,
+  collection: "posts",
+  limit: 2,
+  cursor: page1.nextCursor,
+});
+
+const page3 = await blogA.store.queryPage({
+  from,
+  collection: "posts",
+  limit: 2,
+  cursor: page2.nextCursor,
+});
+
+console.log(page1.records.map((r) => r.id));
+// ["post-5", "post-4"]
+
+console.log(page1.nextCursor);
+// {
+//   "updatedAt": "2026-11-29T05:47:07.349Z",
+//   "id": "post-4"
+// }
+
+console.log(page2.records.map((r) => r.id));
+// ["post-3", "post-2"]
+
+console.log(page3.records.map((r) => r.id));
+// ["post-1"]
+
+console.log(page3.nextCursor);
+// null`);
+            await paginate();
+          } catch (error) {
+            setStatus(status, "Run failed", "err");
+            resultSteps.clear();
+            result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

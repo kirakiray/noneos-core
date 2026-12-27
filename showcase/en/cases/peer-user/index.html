@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Case 04 · One identity, multiple Relays | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nlib/nos-version/nos-version.html"></l-m>
+    <style>
+      .store-posts { display: grid; gap: 10px; }
+      .store-post {
+        padding: 12px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 12px;
+        background: var(--md-sys-color-surface-container-low);
+      }
+      .store-post h3 { margin: 0 0 6px; font-size: 0.84rem; }
+      .store-post p { margin: 0; font-size: 0.76rem; line-height: 1.6; color: var(--md-sys-color-on-surface-variant); }
+      .store-post-meta { margin-top: 8px; font-size: 0.66rem; color: var(--md-sys-color-primary); }
+    </style>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/en/">← Back to NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 05 / 07</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/cases/peer-user/index.html" aria-current="true">EN</a><a href="/showcase/cn/cases/peer-user/index.html">中文</a></div></div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Peer user</div>
+        <h1>One identity, multiple Relays</h1>
+        <p>
+          <code>PeerUser</code> follows the identity. Each Relay is just a connection in the
+          account-level <code>PeerCore</code>; the same identity can connect to several Relays at once,
+          and a service only needs to be opened once.
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerUser</span>
+          <span class="case-tag">multi-relay</span>
+          <span class="case-tag">service</span>
+          <span class="case-tag">failover</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>Demo steps</strong>
+            <span id="case-counter">1 / 5</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              Code history
+              <span>Keeps every step</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>Connect to two Relays</h2>
+              <div class="case-copy">
+                <p>
+                  A and B each have a <code>PeerUser</code>, connected to
+                  <code>ws://localhost:8081</code> and
+                  <code>ws://localhost:8082</code> respectively.
+                </p>
+                <div class="case-callout">
+                  Start two Relays first: <code>npm run relay</code> and
+                  <code>npm run relay -- --port 8082</code>.
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Connect again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>The author opens a service once and declares it to both connections</h2>
+              <div class="case-copy">
+                <p>
+                  <code>blogB</code> lives on <code>userB</code>; it does not belong to a particular
+                  Relay connection. <code>serve()</code> declares it to both Relays at the same time, and after
+                  a reconnection <code>PeerCore</code> re-registers it automatically.
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Publish again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>The reader discovers the author from any Relay</h2>
+              <div class="case-copy">
+                <p>
+                  <code>userA.services.find()</code> merges the service discovery results from both Relays,
+                  deduplicates by userId, and returns the same author.
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Search again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>The same service is available via both Relays</h2>
+              <div class="case-copy">
+                <p>
+                  <code>blogB</code> has already declared itself to both Relays. When A queries again it does not need to rebuild the service,
+                  nor does it need to care which connection is used this time.
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Fetch again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="4">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 05</div>
+              <h2>Inspect Relay RTT and failure rate</h2>
+              <div class="case-copy">
+                <p>
+                  The Runtime probes each Relay periodically. The score combines the EWMA of RTT with the failure rate, and
+                  <code>peer()</code> prefers the connection with the better score.
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Probe again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="5">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 06</div>
+              <h2>Disconnect one Relay, then restore it</h2>
+              <div class="case-copy">
+                <p>
+                  Close one of the connections and the Runtime can still use the other; after a manual reconnect both are restored.
+                  On an unexpected disconnect, the Runtime reconnects automatically with backoff.
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Test again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="6">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 07</div>
+              <h2>Simulate an unexpected disconnect</h2>
+              <div class="case-copy">
+                <p>
+                  Close the current Relay connection directly to simulate an unexpected disconnect; <code>PeerCore</code> should reconnect after backoff
+                  and re-declare the services that were already served.
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Test again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">Previous</st-button>
+            <st-button id="case-next">Next</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              Run status
+              <span id="case-status" class="case-status">Waiting to run</span>
+            </div>
+            <div class="case-result" id="case-result">
+              <div class="case-result-empty">The runtime status appears after connecting both Relays.</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerUser } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/en/cases/wizard.js";
+
+      const RELAY_A = "ws://localhost:8081";
+      const RELAY_B = "ws://localhost:8082";
+      const SERVICE_ID = "noneos-case-blog-runtime";
+      const samplePosts = [
+        { id: "runtime-post-1", title: "The service follows the identity", body: "One user, multiple connections." },
+        { id: "runtime-post-2", title: "The same service data", body: "Not tied to any single Relay connection." },
+      ];
+
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const result = $("#case-result");
+      const resultSteps = createStepResults(result, "The runtime status appears after connecting both Relays.");
+      let userA;
+      let userB;
+      let blogA;
+      let blogB;
+      let authors = [];
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      async function closeRuntimes() {
+        authors = [];
+        for (const runtime of [userA, userB]) {
+          try {
+            await runtime?.close();
+          } catch {
+            // ignore
+          }
+        }
+        userA = null;
+        userB = null;
+        blogA = null;
+        blogB = null;
+      }
+
+      async function connect() {
+        await closeRuntimes();
+        userA = await PeerUser.ensure("runtime-owner");
+        userB = await PeerUser.ensure("runtime-author");
+        await userA.updateCard({ name: "Reader A", bio: "Multi-Relay reader" });
+        await userB.updateCard({ name: "Author B", bio: "Multi-Relay author" });
+
+        try {
+          await Promise.all([
+            userA.connect(RELAY_A),
+            userA.connect(RELAY_B),
+            userB.connect(RELAY_A),
+            userB.connect(RELAY_B),
+          ]);
+        } catch (error) {
+          await closeRuntimes();
+          throw error;
+        }
+        setStatus(status, "Connected", "ok");
+        const countA = (await userA.relayStats()).length;
+        const countB = (await userB.relayStats()).length;
+        resultSteps.set(0, "Connection result", `
+          <div class="case-log" style="margin: 0">
+            <div><strong>userA connections</strong> ${countA}</div>
+            <div><strong>userB connections</strong> ${countB}</div>
+            <div><strong>Author userId</strong> ${userB.id}</div>
+          </div>`);
+      }
+
+      async function publish() {
+        if (!userB) throw new Error("Connect first");
+        blogB = await userB.openApp(SERVICE_ID);
+        await blogB.serve();
+        const posts = blogB.store.collection("posts");
+        for (const post of samplePosts) {
+          await posts.put(
+            { title: post.title, body: post.body },
+            { id: post.id },
+          );
+        }
+        setStatus(status, "Published and declared", "ok");
+        resultSteps.set(1, "Publish and declare the service", `
+          <div class="case-log" style="margin: 0">
+            <div><strong>blogB bound to</strong> userB</div>
+            <div><strong>serve connections</strong> ${(await userB.relayStats()).length}</div>
+            <div><strong>Posts</strong> ${samplePosts.length}</div>
+          </div>`);
+      }
+
+      async function discover() {
+        if (!userA) throw new Error("Connect first");
+        blogA = await userA.openApp(SERVICE_ID);
+        authors = await blogA.find();
+        if (authors.length === 0) throw new Error("No author found");
+
+        setStatus(status, "Author discovered", "ok");
+        resultSteps.set(2, "Cross-Relay discovery", `
+          <div class="case-log" style="margin: 0">
+            <div><strong>userA connections</strong> ${(await userA.relayStats()).length}</div>
+            <div><strong>Authors discovered</strong> ${authors.length}</div>
+            <div><strong>Author userId</strong> ${authors[0].id}</div>
+          </div>`);
+      }
+
+      async function failover() {
+        if (!userA || !userB || authors.length === 0) {
+          throw new Error("Discover the author first");
+        }
+        authors = await blogA.find();
+        if (authors.length === 0) throw new Error("No author found after searching again");
+
+        const page = await blogA.store.queryPage({
+          from: authors,
+          collection: "posts",
+          limit: 20,
+        });
+        setStatus(status, "Fetched again", "ok");
+        resultSteps.set(3, "Fetch again", `
+          <div class="case-log" style="margin: 0; margin-bottom: 10px">
+            <div><strong>userB connections</strong> ${(await userB.relayStats()).filter((item) => item.state === "open").length}</div>
+            <div><strong>Authors rediscovered</strong> ${authors.length}</div>
+            <div><strong>Records</strong> ${page.records.length}</div>
+          </div>
+          <div class="store-posts">
+            ${page.records
+              .map(
+                (record) => `
+                  <article class="store-post">
+                    <h3>${escapeHtml(record.payload?.title || record.id)}</h3>
+                    <p>${escapeHtml(record.payload?.body || "")}</p>
+                  </article>`,
+              )
+              .join("")}
+          </div>`);
+      }
+
+      async function showScores() {
+        await Promise.all([userA?.probeNow(), userB?.probeNow()]);
+        const format = async (user, label) => {
+          const stats = (await user?.relayStats()) || [];
+          const rows = stats
+            .map((item) => `<div><strong>${label}</strong> · ${item.state} · RTT ${Math.round(item.rtt || 0)}ms · failure rate ${Math.round((item.failureRate || 0) * 100)}%</div>`)
+            .join("");
+          return rows;
+        };
+        setStatus(status, "Probe complete", "ok");
+        const rowsA = await format(userA, "A");
+        const rowsB = await format(userB, "B");
+        resultSteps.set(4, "Relay RTT and failure rate", `<div class="case-log" style="margin: 0">${rowsA}${rowsB}</div>`);
+      }
+
+      async function reconnectRelay() {
+        const relay = "ws://localhost:8081";
+        const before = (await userA.relayStats()).length;
+        await userA.disconnect(relay);
+        // Wait for Core to switch to a candidate link before querying, to avoid a one-off timeout right after disconnecting.
+        for (let i = 0; i < 20; i++) {
+          const stats = await userA.relayStats();
+          if (stats.length === Math.max(0, before - 1) && userA.state === "open") break;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        const during = (await userA.relayStats()).length;
+        const stateDuring = userA.state;
+        const page = await blogA.store.queryPage({
+          from: [userB.id],
+          collection: "posts",
+          limit: 20,
+        });
+        await userA.reconnect(relay);
+        const after = (await userA.relayStats()).length;
+        setStatus(status, "Reconnected", "ok");
+        resultSteps.set(5, "Disconnect and reconnect", `
+          <div class="case-log" style="margin: 0">
+            <div><strong>Connections before disconnect</strong> ${before}</div>
+            <div><strong>Connections after disconnect</strong> ${during} (${stateDuring})</div>
+            <div><strong>Fetched after disconnect</strong> ${page.records.length} record(s) (via the other Relay)</div>
+            <div><strong>Connections after reconnect</strong> ${after}</div>
+          </div>`);
+      }
+
+      async function autoReconnect() {
+        const before = (await userA.relayStats()).length;
+        const target = (await userA.relayStats()).find((item) => item.url?.includes("8081"));
+        if (!target) throw new Error("relay1 node not found");
+        // A real unexpected disconnect: dropRelay only cuts the underlying connection and does no manual reconnect;
+        // Core restores it automatically with exponential backoff (and service declarations are re-registered automatically).
+        const dropped = await userA.dropRelay(target.url);
+        if (!dropped) throw new Error("Failed to simulate the disconnect");
+        const started = Date.now();
+        let after = 0;
+        let allOpen = false;
+        let sawDrop = false;
+        while (Date.now() - started < 10000) {
+          const stats = await userA.relayStats();
+          after = stats.length;
+          const targetOpen = stats.some(
+            (item) => item.url === target.url && item.state === "open",
+          );
+          // Closing the WebSocket in dropRelay is asynchronous: we only count it as a real "disconnect -> automatic reconnect"
+          // once we first see the target disappear or the count drop, and then see it restored.
+          if (!targetOpen || after < before) sawDrop = true;
+          if (sawDrop && after === before && stats.every((item) => item.state === "open")) {
+            allOpen = true;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        // After the automatic reconnect, service declarations should be restored: rediscovering the author must still succeed.
+        if (allOpen && authors.length > 0) {
+          authors = await blogA.find();
+        }
+        setStatus(status, allOpen ? "Automatic reconnect succeeded" : "Automatic reconnect timed out", allOpen ? "ok" : "err");
+        resultSteps.set(6, "Automatic reconnect", `
+          <div class="case-log" style="margin: 0">
+            <div><strong>Before disconnect</strong> ${before} connection(s)</div>
+            <div><strong>Current</strong> ${after} connection(s)</div>
+            <div><strong>All open</strong> ${allOpen}</div>
+            <div><strong>Elapsed</strong> ${Date.now() - started}ms</div>
+          </div>`);
+      }
+
+      const steps = [
+        { title: "Connect two Relays", description: "PeerUser" },
+        { title: "Publish and serve", description: "One service, multiple connections" },
+        { title: "Cross-Relay discovery", description: "find deduplication" },
+        { title: "Fetch again", description: "Same service, multiple connections" },
+        { title: "Relay scoring", description: "RTT + failure rate" },
+        { title: "Disconnect and reconnect", description: "Keep the other connection" },
+        { title: "Automatic reconnect", description: "Recover from an unexpected disconnect" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            if (index === 0) {
+              if (wizard.current === index) setStatus(status, "Connecting", "busy");
+              codeHistory.set(index, "Connect two Relays", `const userA = await PeerUser.ensure("runtime-owner");
+const userB = await PeerUser.ensure("runtime-author");
+
+await Promise.all([
+  userA.connect("ws://localhost:8081"),
+  userA.connect("ws://localhost:8082"),
+  userB.connect("ws://localhost:8081"),
+  userB.connect("ws://localhost:8082"),
+]);
+
+const stats = await userA.relayStats();
+console.log(stats.length);`);
+              await connect();
+              return;
+            }
+            if (index === 1) {
+              if (wizard.current === index) setStatus(status, "Publishing", "busy");
+              codeHistory.set(index, "Publish and serve", `// The service follows user/identity and does not belong to any Relay connection
+const blogB = await userB.openApp("noneos-case-blog-runtime");
+await blogB.serve();
+
+const posts = blogB.store.collection("posts");
+await posts.put({ title: "The service follows the identity", body: "..." });
+
+console.log(await posts.listLocal({ limit: 20 }));`);
+              await publish();
+              return;
+            }
+            if (index === 2) {
+              if (wizard.current === index) setStatus(status, "Discovering", "busy");
+              codeHistory.set(index, "Cross-Relay discovery", `const blogA = await userA.openApp("noneos-case-blog-runtime");
+const authors = await blogA.find();
+
+console.log(authors.map((author) => author.id));`);
+              await discover();
+              return;
+            }
+            if (index === 3) {
+              if (wizard.current === index) setStatus(status, "Fetching", "busy");
+              codeHistory.set(index, "Fetch again", `// The same blogA; no need to rebuild it
+const authors = await blogA.find();
+
+const page = await blogA.store.queryPage({
+  from: authors,
+  collection: "posts",
+  limit: 20,
+});
+
+console.log(page.records.length);
+// 2`);
+              await failover();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "Probing", "busy");
+            codeHistory.set(index, "Relay scoring", `await userA.probeNow();
+
+const stats = await userA.relayStats();
+console.log(stats.map((item) => ({
+  state: item.state,
+  rtt: Math.round(item.rtt),
+  failureRate: item.failureRate,
+})));`);
+            if (index === 4) {
+              await showScores();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "Reconnecting", "busy");
+            codeHistory.set(index, "Disconnect and reconnect", `const before = userA.relayStats().length;
+
+await userA.disconnect("ws://localhost:8081");
+console.log("after disconnect:", userA.relayStats().length, userA.state);
+
+await userA.reconnect("ws://localhost:8081");
+console.log("after reconnect:", userA.relayStats().length, userA.state);`);
+            if (index === 5) {
+              await reconnectRelay();
+              return;
+            }
+            if (wizard.current === index) setStatus(status, "Waiting for automatic reconnect", "busy");
+            codeHistory.set(index, "Unexpected disconnect", `const before = (await userA.relayStats()).length;
+const target = (await userA.relayStats()).find((item) => item.url.includes("8081"));
+
+// Simulate an unexpected underlying connection close: cut only the transport; Core reconnects automatically with backoff
+await userA.dropRelay(target.url);
+
+// After reconnecting, the state returns to open and service declarations are restored automatically
+const stats = await userA.relayStats();
+console.log(stats.every((item) => item.state === "open"));`);
+            await autoReconnect();
+          } catch (error) {
+            setStatus(status, "Run failed", "err");
+            resultSteps.clear();
+            result.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Case 03 · Layer one: connections and direct send | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nlib/nos-version/nos-version.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/en/">← Back to NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 03 / 07</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/cases/peer-connect/index.html" aria-current="true">EN</a><a href="/showcase/cn/cases/peer-connect/index.html">中文</a></div></div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Layer 01 · transport</div>
+        <h1>Find the person first, then deliver the message</h1>
+        <p>
+          The first layer handles "connections" and "direct sending". Each <code>PeerUser</code> can be
+          connected to several Relays at once, with <code>PeerSession</code> handling sequence numbers,
+          ACKs, and retransmission underneath. When RTC is available it upgrades automatically;
+          otherwise it falls back to Relay WebSocket.
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerUser</span>
+          <span class="case-tag">Relay</span>
+          <span class="case-tag">PeerSession</span>
+          <span class="case-tag">sendJson</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head"><strong>Demo steps</strong><span id="case-counter">1 / 3</span></div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">Code history <span>Keeps every step</span></div>
+            <div class="case-code"><st-markdown id="case-code"></st-markdown></div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>Two identities, each connecting to a Relay</h2>
+              <div class="case-copy">
+                <p>
+                  <code>PeerUser.ensure(account)</code> creates or loads the local identity.
+                  A and B each connect to <code>ws://localhost:8081</code>. The Relay only routes;
+                  it does not store message content.
+                </p>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">Connect again</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>A sends directly to B</h2>
+              <div class="case-copy">
+                <p>
+                  <code>userA.peer(userB.id)</code> picks an available connection, and
+                  <code>sendJson()</code> reliably sends the object to B. B must register a
+                  <code>message</code> listener first; otherwise the data reaches the transport
+                  layer with no application-level handler.
+                </p>
+                <pre class="case-response" style="margin-top: 10px">receiver.on("message", (message) => {
+  console.log(message.json());
+});</pre>
+              </div>
+              <div class="case-actions"><st-button class="case-run">Send a message</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>Measure latency between users</h2>
+              <div class="case-copy">
+                <p>
+                  <code>peer.ping({ timeout })</code> sends PING/PONG over the current PeerSession and
+                  returns the end-to-end RTT of A → B → A. This is not the same metric as the Relay's own RTT.
+                </p>
+                <pre class="case-response" style="margin-top: 10px">const rtt = await peer.ping({ timeout: 3000 });
+
+console.log(rtt);              // End-to-end RTT (milliseconds)
+console.log(peer.rtt);         // Most recent RTT
+console.log(peer.transport);   // relay / rtc</pre>
+                <div class="case-callout">
+                  <code>user.relayStats()</code> measures the local machine to the Relay; <code>peer.ping()</code>
+                  measures the link between two users.
+                </div>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">Refresh link status</st-button></div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">Previous</st-button>
+            <st-button id="case-next">Next</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">Connections and messages <span id="case-status" class="case-status">Waiting to run</span></div>
+            <div class="case-result" id="case-result"><div class="case-result-empty">The links appear after connecting.</div></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerUser } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/en/cases/wizard.js";
+
+      const RELAY = "ws://localhost:8081";
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const resultSteps = createStepResults($("#case-result"), "The links appear after connecting.");
+      let userA;
+      let userB;
+      let messages = [];
+
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+      async function connect() {
+        if (userA && userB) return;
+        userA = await PeerUser.ensure("layer-a");
+        userB = await PeerUser.ensure("layer-b");
+        await Promise.all([userA.updateCard({ name: "Connection A" }), userB.updateCard({ name: "Connection B" })]);
+        await Promise.all([userA.connect(RELAY), userB.connect(RELAY)]);
+        setStatus(status, "Connected", "ok");
+      }
+
+      async function renderLinks(title = "Links") {
+        const stats = (await userA?.relayStats()) || [];
+        const nodes = stats.map((item) => `
+          <div class="case-code-inline">${escapeHtml(item.url || RELAY)} · ${escapeHtml(item.state || "open")}</div>`).join("");
+        const cards = userB?.peer(userA?.id)?.card ? 1 : 0;
+        resultSteps.set(0, title, `
+          <div class="case-profile">
+            <div class="case-profile-name">A / B connected</div>
+            <div class="case-code-inline">A · ${escapeHtml(userA?.id?.slice(0, 18))}…</div>
+            <div class="case-code-inline">B · ${escapeHtml(userB?.id?.slice(0, 18))}…</div>
+            ${nodes}
+            <div class="case-code-inline">A→B card · ${cards ? "exchanged" : "not exchanged"}</div>
+          </div>`);
+      }
+
+      let receiverListening = false;
+
+      function attachReceiver() {
+        if (receiverListening) return;
+        const receiver = userB.peer(userA.id);
+        receiver.on("message", (message) => {
+          messages.push({
+            at: new Date().toLocaleTimeString(),
+            from: "A",
+            text: message.json?.() ?? message.text,
+          });
+          if (wizard.current === 1) renderReceived();
+        });
+        receiverListening = true;
+      }
+
+      async function send() {
+        if (!userA || !userB) await connect();
+        // The receiver must register its listener first; otherwise the app layer never sees the message
+        attachReceiver();
+        const peer = userA.peer(userB.id);
+        await peer.sendJson({ type: "hello", text: "A message from the first layer" });
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        renderReceived(peer);
+      }
+
+      function renderReceived(peer = userA.peer(userB.id)) {
+        resultSteps.set(1, "B received the message", `
+          <div class="case-profile">
+            <div class="case-profile-name">Receiver events</div>
+            <div class="case-code-inline">A → B · hello</div>
+            <div class="case-code-inline">transport · ${escapeHtml(peer.transport)}</div>
+            <div class="case-code-inline">relay · ${escapeHtml(peer.relay || RELAY)}</div>
+            <pre class="case-response">${escapeHtml(JSON.stringify(messages, null, 2))}</pre>
+          </div>`);
+      }
+
+      async function renderTransport() {
+        if (!userA || !userB) return;
+        const peer = userA.peer(userB.id);
+        let rtt = null;
+        try { rtt = await peer.ping({ timeout: 3000 }); } catch { /* The peer may have just disconnected */ }
+        const stats = await userA.relayStats();
+        resultSteps.set(2, "Latency and links", `
+          <div class="case-profile">
+            <div class="case-profile-name">A → B</div>
+            <div class="case-code-inline">peer.ping() · ${rtt == null ? "timeout" : `${Math.round(rtt)} ms`}</div>
+            <div class="case-code-inline">peer.rtt · ${peer.rtt == null ? "—" : `${Math.round(peer.rtt)} ms`}</div>
+            <div class="case-code-inline">transport · ${escapeHtml(peer.transport)}</div>
+            <div class="case-code-inline">relay · ${escapeHtml(peer.relay || RELAY)}</div>
+            <div class="case-code-inline">A.relays · ${stats.length}</div>
+          </div>`);
+      }
+
+      const wizard = createCaseWizard({
+        steps: [
+          { title: "Connect to Relay", description: "Two PeerUsers" },
+          { title: "Direct send", description: "sendJson" },
+          { title: "Latency and links", description: "peer.ping()" },
+        ],
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            setStatus(status, "Running", "busy");
+            if (index === 0) {
+              await connect();
+              await renderLinks("Identity and connections");
+              codeHistory.set(index, "Connect two users", `import { PeerUser } from "/nos/peer/index.js";
+
+const userA = await PeerUser.ensure("layer-a");
+const userB = await PeerUser.ensure("layer-b");
+
+await userA.connect("ws://localhost:8081");
+await userB.connect("ws://localhost:8081");`);
+              setStatus(status, "Connected", "ok");
+              return;
+            }
+            if (index === 1) {
+              await send();
+              codeHistory.set(index, "Send directly", `// Receiver: register the listener first
+const receiver = userB.peer(userA.id);
+
+receiver.on("message", (message) => {
+  console.log("B received:", message.json());
+});
+
+// Sender
+await userA.peer(userB.id).sendJson({
+  type: "hello",
+  text: "A message from the first layer",
+});`);
+              setStatus(status, "Message sent", "ok");
+              return;
+            }
+            if (index === 2) {
+              await renderTransport();
+              codeHistory.set(index, "Measure latency", `const peer = userA.peer(userB.id);
+
+const rtt = await peer.ping({ timeout: 3000 });
+
+console.log("peer RTT:", rtt);
+console.log("transport:", peer.transport);
+console.log("relay:", peer.relay);`);
+              setStatus(status, "Links healthy", "ok");
+              return;
+            }
+          } catch (error) {
+            setStatus(status, error?.message || String(error), "err");
+            resultSteps.set(index, "Run failed", `<div class="case-result-empty">${escapeHtml(error?.message || error)}</div>`);
+          }
+        },
+      });
+
+      wizard.start();
+    </script>
+  </body>
+</html>

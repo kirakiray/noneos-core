@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>案例 06 · 签名与验签 | NoneOS Core</title>
-    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
     <script type="module">
       import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
       globalThis.$ = $;
@@ -26,15 +26,16 @@
       .sig-ok { color: var(--md-sys-color-primary); font-weight: 700; }
       .sig-bad { color: var(--md-sys-color-error); font-weight: 700; }
     </style>
+    <script type="module" src="/showcase/shared/lang.js"></script>
   </head>
   <body>
     <div class="case-page">
       <header class="case-topbar">
-        <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
+        <a class="case-back" href="/cn/">← 返回 NoneOS Core</a>
         <div class="case-topbar-meta">
           <span>Case 06 / 07</span>
           <nos-version auto-install class="case-install"></nos-version>
-        </div>
+        <div class="lang-switch" role="group" aria-label="语言"><a href="/showcase/cn/cases/signature/index.html" aria-current="true">中文</a><a href="/showcase/en/cases/signature/index.html">EN</a></div></div>
       </header>
 
       <section class="case-hero">
@@ -151,7 +152,7 @@
 
     <script type="module">
       import { PeerUser, verifySignature } from "/nos/peer/index.js";
-      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cases/shared/wizard.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cn/cases/wizard.js";
 
       const codeHistory = createCodeHistory($("#case-code"));
       const status = $("#case-status");

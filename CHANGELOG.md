@@ -10,6 +10,7 @@
 - **`nlib` 分包签名校验**：移除全局签名清单，改为每个顶层包目录自带 `nlib/<pkg>/nos-pkg.json`（逐文件 SHA-256 + 根密钥签名 + 按包单调版本）。Service Worker 只加载当前请求所属包的清单（按包缓存于 OPFS `nlib/.manifests/`），校验通过后才写该包缓存；版本升高只清空该包缓存目录。
 - **构建**：`build:hashes` 按顶层包分别计算哈希、逐包签发并校验 `nos-pkg.json`；签发为增量模式，文件清单未变且现有签名仍由当前 active 密钥有效签发的包沿用原清单，不更新 `version`/`signTime`，只重签变化或密钥轮换后的包。
 - **`nlib/sns1` 模块拆分**：`index.js` 收敛为 `Sns` 门面，常量、校验、上下文、记录解码、资料、博客、关注、点赞与信息流拆分到独立内部模块，公开 API 与导出保持不变。
+- **官网双语目录**：根 `index.html` 改为语言入口（按 `localStorage.lang`/浏览器语言跳转 `/cn/` 或 `/en/`）；首页拆分为 `cn/index.html`、`en/index.html`，样式与脚本提取到 `home/` 共用。`showcase/` 拆分为 `cn/`、`en/` 双语页面与 `shared/` 共用资源，并提供顶部语言切换。
 
 ## [5.0.0] - 2026-11-15
 

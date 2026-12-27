@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Case 04 · Layer two: services and data | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nlib/nos-version/nos-version.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/en/">← Back to NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 04 / 07</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/cases/peer-store-layer/index.html" aria-current="true">EN</a><a href="/showcase/cn/cases/peer-store-layer/index.html">中文</a></div></div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Layer 02 · service + store</div>
+        <h1>Declare a service and let others fetch its data</h1>
+        <p>
+          The second layer turns "point-to-point sending" into an application data interface:
+          <code>openApp(appId)</code> opens an app space, <code>serve()</code> declares capabilities to the Relay,
+          <code>find()</code> finds online providers, and <code>queryPage()</code> fetches signed records.
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerService</span>
+          <span class="case-tag">Store</span>
+          <span class="case-tag">find</span>
+          <span class="case-tag">queryPage</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head"><strong>Demo steps</strong><span id="case-counter">1 / 3</span></div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">Code history <span>Keeps every step</span></div>
+            <div class="case-code"><st-markdown id="case-code"></st-markdown></div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>Open a service and write records</h2>
+              <div class="case-copy">
+                <p>
+                  Author B opens <code>noneos-case-layer</code>, writes two records into the
+                  <code>notes</code> collection, then calls <code>serve()</code>.
+                  The Store automatically signs each record.
+                </p>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">Publish again</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>The reader discovers service providers</h2>
+              <div class="case-copy">
+                <p>
+                  Reader A does not need to know B's Relay address; it only calls
+                  <code>blogA.find()</code>, and service discovery merges the results from all Relays.
+                </p>
+              </div>
+              <div class="case-actions"><st-button class="case-run">Find the author</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>Fetch records by author</h2>
+              <div class="case-copy">
+                <p>
+                  <code>queryPage({ from, collection })</code> queries by author.
+                  Every returned record carries <code>authorId</code>, <code>publicKey</code>, and
+                  <code>signature</code>.
+                </p>
+              </div>
+              <div class="case-actions"><st-button class="case-run">Query records</st-button></div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">Previous</st-button>
+            <st-button id="case-next">Next</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">Data <span id="case-status" class="case-status">Waiting to run</span></div>
+            <div class="case-result" id="case-result"><div class="case-result-empty">Records appear after publishing.</div></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerUser } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/en/cases/wizard.js";
+
+      const RELAY = "ws://localhost:8081";
+      const APP_ID = "noneos-case-layer";
+      const COLLECTION = "notes";
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const resultSteps = createStepResults($("#case-result"), "Records appear after publishing.");
+      let userA;
+      let userB;
+      let blogB;
+      let blogA;
+      let authors = [];
+      let records = [];
+
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+      async function connect() {
+        if (userA && userB) return;
+        userA = await PeerUser.ensure("layer-reader");
+        userB = await PeerUser.ensure("layer-author");
+        await Promise.all([
+          userA.updateCard({ name: "Reader A" }),
+          userB.updateCard({ name: "Author B" }),
+        ]);
+        await Promise.all([userA.connect(RELAY), userB.connect(RELAY)]);
+      }
+
+      async function publish() {
+        await connect();
+        blogB = await userB.openApp(APP_ID);
+        await blogB.serve();
+        const notes = blogB.store.collection(COLLECTION);
+        await notes.put({ title: "First note", body: "A record from author B" }, { id: "note-1" });
+        await notes.put({ title: "Second note", body: "Automatically signed by Store" }, { id: "note-2" });
+        resultSteps.set(0, "Author publishes", `
+          <div class="case-profile">
+            <div class="case-profile-name">noneos-case-layer / notes</div>
+            <div class="case-code-inline">records · 2</div>
+            <div class="case-code-inline">author · ${escapeHtml(userB.id.slice(0, 18))}…</div>
+            <div class="case-code-inline">serve · declared</div>
+          </div>`);
+        setStatus(status, "Published", "ok");
+      }
+
+      async function findAuthors() {
+        await connect();
+        blogA = await userA.openApp(APP_ID);
+        authors = await blogA.find();
+        if (!authors.length) throw new Error("No providers found; make sure the Relay and the author are online");
+        resultSteps.set(1, "Service discovery", `
+          <div class="case-profile">
+            <div class="case-profile-name">Found ${authors.length} provider(s)</div>
+            ${authors.map((peer) => `<div class="case-code-inline">${escapeHtml(peer.id.slice(0, 24))}… · ${escapeHtml(peer.relay || RELAY)}</div>`).join("")}
+          </div>`);
+        setStatus(status, "Author discovered", "ok");
+      }
+
+      async function query() {
+        await connect();
+        if (!authors.length) await findAuthors();
+        const page = await blogA.store.queryPage({
+          from: authors.map((peer) => peer.id),
+          collection: COLLECTION,
+          limit: 20,
+        });
+        records = page.records;
+        resultSteps.set(2, "Query records", `
+          <div class="case-profile">
+            <div class="case-profile-name">${records.length} record(s)</div>
+            ${records.map((record) => `<div class="case-code-inline">${escapeHtml(record.payload?.title)} · sig ${record.signature ? "✓" : "—"}</div>`).join("")}
+          </div>`);
+        setStatus(status, "Signed records returned", "ok");
+      }
+
+      const wizard = createCaseWizard({
+        steps: [
+          { title: "Publish to Store", description: "put + serve" },
+          { title: "Discover the author", description: "find()" },
+          { title: "Fetch records", description: "queryPage" },
+        ],
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            setStatus(status, "Running", "busy");
+            if (index === 0) {
+              await publish();
+              codeHistory.set(index, "Author publishes", `const blogB = await userB.openApp("noneos-case-layer");
+await blogB.serve();
+
+await blogB.store.collection("notes").put(
+  { title: "First note", body: "A record from author B" },
+  { id: "note-1" },
+);`);
+              return;
+            }
+            if (index === 1) {
+              await findAuthors();
+              codeHistory.set(index, "Discover the author", `const blogA = await userA.openApp("noneos-case-layer");
+const authors = await blogA.find();
+
+console.log(authors.map((peer) => peer.id));`);
+              return;
+            }
+            if (index === 2) {
+              await query();
+              codeHistory.set(index, "Query by author", `const page = await blogA.store.queryPage({
+  from: authors.map((peer) => peer.id),
+  collection: "notes",
+  limit: 20,
+});
+
+console.log(page.records);`);
+              return;
+            }
+          } catch (error) {
+            setStatus(status, error?.message || String(error), "err");
+            resultSteps.set(index, "Run failed", `<div class="case-result-empty">${escapeHtml(error?.message || error)}</div>`);
+          }
+        },
+      });
+
+      wizard.start();
+    </script>
+  </body>
+</html>

@@ -69,8 +69,9 @@ nos-tool/             # Built-in tools, usable by any NoneOS Core system
 sw/                   # Service Worker (fetch interception, routing, caching)
 server/relay/         # Rust WebSocket relay (auth, mailbox, services)
 tests/                # Browser-based test suites (.sb.html)
-showcase/cases/                # User-facing interactive walkthroughs
-showcase/api/                  # API structure and per-API docs
+showcase/cn/                   # Chinese showcase pages (cases / api / articles)
+showcase/en/                   # English showcase pages (cases / api / articles)
+showcase/shared/               # Language-neutral showcase CSS and helper scripts
 scripts/              # Build, signing, packing utilities
 .agents/skills/       # AI agent skill definitions
 ```
@@ -81,20 +82,20 @@ scripts/              # Build, signing, packing utilities
 
 ### Architecture
 
-[Peer network and data flow](showcase/articles/peer-network.html) — how PeerUser, Relay, PeerSession and RTC fit together.
+[Peer network and data flow](showcase/en/articles/peer-network.html) — how PeerUser, Relay, PeerSession and RTC fit together.
 
-### Interactive Cases (`showcase/cases/`)
+### Interactive Cases (`showcase/en/cases/`)
 
-API structure and per-API docs: [`showcase/api/index.html`](showcase/api/index.html).
-- [`fs-browser-open/`](showcase/cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
-- [`user-profile/`](showcase/cases/user-profile/index.html) — create a user, update the signed card, and verify it
-- [`peer-connect/`](showcase/cases/peer-connect/index.html) — layer 1: connect, PeerSession send, transport / relay
-- [`peer-store-layer/`](showcase/cases/peer-store-layer/index.html) — layer 2: serve, find, queryPage
-- [`peer-user/`](showcase/cases/peer-user/index.html) — one identity across multiple Relays, RTT scoring and reconnect
-- [`signature/`](showcase/cases/signature/index.html) — ECDSA sign, verify, and tamper detection
-- [`credential/`](showcase/cases/credential/index.html) — self-verifying PeerCredential with arbitrary custom data
+API structure and per-API docs: [`showcase/en/api/index.html`](showcase/en/api/index.html).
+- [`fs-browser-open/`](showcase/en/cases/fs-browser-open/index.html) — write an OPFS file, then GET it through the browser
+- [`user-profile/`](showcase/en/cases/user-profile/index.html) — create a user, update the signed card, and verify it
+- [`peer-connect/`](showcase/en/cases/peer-connect/index.html) — layer 1: connect, PeerSession send, transport / relay
+- [`peer-store-layer/`](showcase/en/cases/peer-store-layer/index.html) — layer 2: serve, find, queryPage
+- [`peer-user/`](showcase/en/cases/peer-user/index.html) — one identity across multiple Relays, RTT scoring and reconnect
+- [`signature/`](showcase/en/cases/signature/index.html) — ECDSA sign, verify, and tamper detection
+- [`credential/`](showcase/en/cases/credential/index.html) — self-verifying PeerCredential with arbitrary custom data
 
-Older granular Store demos remain in `showcase/cases/` as references, but are no longer featured.
+Older granular Store demos remain in `showcase/en/cases/` as references, but are no longer featured.
 
 ### Virtual Filesystem (`nos/fs/`)
 - **OPFS-backed** sandboxed filesystem (`navigator.storage.getDirectory()`)

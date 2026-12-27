@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API Docs | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/tooltip/tooltip.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/cases/peer-store/index.html">Cases</a>
+        <span class="spread">Peer API</span>
+      
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/index.html" aria-current="true">EN</a><a href="/showcase/cn/api/index.html">中文</a></div>
+      </header>
+
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>Peer API Structure</h1>
+        <p>
+          Applications enter through <code>PeerUser</code>: it owns identity, stores, and
+          multiple Relay connections. All public APIs are listed below in order of
+          frequency of use.
+        </p>
+      </section>
+
+      <section class="api-layout" style="grid-template-columns: 1fr">
+        <div>
+          <div class="api-mind">
+            <div class="api-mind-root" data-api="PeerUser">
+              <strong>PeerUser</strong>
+              <small>Local user aggregate root</small>
+            </div>
+
+            <div class="api-mind-rows">
+              <div class="api-mind-row">
+                <span class="api-key">identity</span>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" href="/showcase/en/api/peer-identity.html">PeerIdentity</a>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" href="/showcase/en/api/peer-card.html">PeerCard</a>
+                <a class="api-chip" href="/showcase/en/api/peer-credential.html">PeerCredential</a>
+              </div>
+
+              <div class="api-mind-row api-mind-row--stack">
+                <span class="api-key">store</span>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" href="/showcase/en/api/peer-service.html">UserStore</a>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" href="/showcase/en/api/peer-service.html">PeerService</a>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" href="/showcase/en/api/peer-service.html">ServiceStore</a>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" href="/showcase/en/api/peer-service.html">StoreCollection</a>
+              </div>
+
+              <div class="api-mind-row api-mind-row--stack">
+                <span class="api-key">connections</span>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" data-api="PeerClient" href="/showcase/en/api/peer-architecture.html">PeerClient</a>
+                <span class="api-arrow">→</span>
+                <a class="api-chip" data-api="PeerCore" href="/showcase/en/api/peer-architecture.html">PeerCore</a>
+                <div class="api-fork">
+                  <div class="api-fork-branch">
+                    <span class="api-arrow">→</span>
+                    <a class="api-chip" href="/showcase/en/api/peer.html">Peer</a>
+                    <span class="api-arrow">→</span>
+                    <a class="api-chip" href="/showcase/en/api/peer-session.html">PeerSession</a>
+                  </div>
+                  <div class="api-fork-branch">
+                    <span class="api-arrow">→</span>
+                    <a class="api-chip" data-api="RelayPool" href="/showcase/en/api/peer-architecture.html">RelayPool</a>
+                    <span class="api-arrow">→</span>
+                    <a class="api-chip" data-api="RtcCoordinator" href="/showcase/en/api/peer-architecture.html">RtcCoordinator</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="api-hover-info" id="api-hover-info">
+            <strong>Hover over an API to see its description</strong>
+            <span>Hovering over or focusing a node shows a tooltip next to it; clicking a node opens its usage and examples.</span>
+          </div>
+
+          <div class="api-links">
+            <a href="/showcase/en/api/peer-user.html">PeerUser</a>
+            <a href="/showcase/en/api/peer-architecture.html">Architecture</a>
+            <a href="/showcase/en/api/peer-identity.html">PeerIdentity</a>
+            <a href="/showcase/en/api/peer-card.html">PeerCard</a>
+            <a href="/showcase/en/api/peer-credential.html">PeerCredential</a>
+            
+            <a href="/showcase/en/api/peer-service.html">PeerService / Store</a>
+            <a href="/showcase/en/api/peer-session.html">PeerSession</a>
+            <a href="/showcase/en/api/peer.html">Peer / Message</a>
+            <a href="/showcase/en/api/sns.html">Sns (experimental)</a>
+          </div>
+
+          <div class="api-note">
+            The recommended entry point is <code>PeerUser</code>. <code>PeerCore</code> (the
+            account-level SharedWorker) handles connections, encryption, and routing;
+            <code>PeerSession</code> is a low-level implementation detail.
+          </div>
+
+          <section class="api-sns-block" aria-labelledby="sns-api-heading">
+            <div class="api-sns-heading">
+              <div>
+                <div class="api-eyebrow">Domain module</div>
+                <h2 id="sns-api-heading">Sns module relationships</h2>
+              </div>
+              <span class="api-experimental-badge">Experimental module</span>
+            </div>
+            <p class="api-sns-lead">
+              <code>Sns</code> is an SNS domain layer built on top of <code>PeerUser</code> and
+              signed stores; it is not a stable core API of NoneOS Core. Click a node to open
+              its usage page and see the specific methods, return values, and code examples.
+            </p>
+
+            <div class="api-mind api-mind--sns">
+              <a class="api-mind-root" data-api="Sns" href="/showcase/en/api/sns.html">
+                <strong>Sns</strong>
+                <small>SNS domain layer · sns1</small>
+              </a>
+
+              <div class="api-mind-rows">
+                <div class="api-mind-row">
+                  <span class="api-key">Entry</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.open" href="/showcase/en/api/sns.html#open">Sns.open(user)</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.serve" href="/showcase/en/api/sns.html#open">serve()</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">Profile</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.profile" href="/showcase/en/api/sns.html#profile">user.updateCard() / publishProfile() / profileOf()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/en/api/peer-card.html">PeerCard</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">Content</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.posts" href="/showcase/en/api/sns.html#posts">publishPost() / editPost() / deletePost() / myPosts()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.posts" href="/showcase/en/api/peer-service.html">posts</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">Follows</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.follows" href="/showcase/en/api/sns.html#follows">follow() / unfollow() / isFollowing() / following() / followingOf()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.follows" href="/showcase/en/api/peer-service.html">follows</a>
+                </div>
+
+                <div class="api-mind-row api-mind-row--stack">
+                  <span class="api-key">Discover</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.feeds" href="/showcase/en/api/sns.html#feeds">square() / followingFeed()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.user" href="/showcase/en/api/sns.html#user-page">user() / likedBy()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/en/api/peer-service.html">ServiceStore</a>
+                </div>
+
+                <div class="api-mind-row api-mind-row--stack">
+                  <span class="api-key">Likes</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.likes" href="/showcase/en/api/sns.html#likes">like() / isLiked() / unlike()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="Sns.data" href="/showcase/en/api/sns.html#data">likes snapshot</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/en/api/peer-service.html">StoreCollection</a>
+                </div>
+
+                <div class="api-mind-row api-mind-row--stack">
+                  <span class="api-key">Reuse</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/en/api/peer-user.html">PeerUser</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/en/api/peer-service.html">PeerService</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/en/api/peer-service.html">ServiceStore</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/en/api/peer-service.html">StoreCollection</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="api-sns-actions">
+              <a class="api-detail-link" href="/showcase/en/api/sns.html">View Sns usage and examples →</a>
+              <span class="api-experimental-badge">API and data structures may change or be removed</span>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <script type="module">
+      const API_INFO = {
+        Sns: {
+          desc: "SNS domain layer (experimental module).",
+          meta: "Sns.open(user) · sns.serve() · sns.profile · sns.close()",
+          detail: "sns1 combines profiles, blogs, follows, and explicit likes on top of PeerUser and signed stores. The default appId is noneos-sns; the API and data structures may change or be removed.",
+        },
+        "Sns.open": {
+          desc: "Open an SNS service handle for the current PeerUser.",
+          meta: "Sns.open(user, { appId?, storage? }) → Sns",
+          detail: "The underlying methods are powered by PeerUser and signed stores; no new transport protocol is added. serve() publishes the current profile and declares a noneos-sns service that can be discovered and queried.",
+        },
+        "Sns.serve": {
+          desc: "Publish the profile and declare the SNS service.",
+          meta: "await sns.serve()",
+          detail: "Other users can find you through service discovery and query the store records you publicly serve. Do not write private content to profiles, blogs, follows, or likes.",
+        },
+        "Sns.profile": {
+          desc: "Profile: reuses PeerCard's signing and profile data.",
+          meta: "user.updateCard(patch) → sns.publishProfile() · sns.profile · sns.profileOf(userId)",
+          detail: "The profile belongs to the account-level PeerUser.card: user.updateCard() modifies and signs it, and sns.publishProfile() publishes the latest card to the SNS profiles collection. profileOf() reads the profile of a given user and returns null when offline or nonexistent.",
+        },
+        "Sns.posts": {
+          desc: "Blog: CRUD on signed store records.",
+          meta: "publishPost({ title, content }) · editPost(id, patch) · deletePost(id) · myPosts({ limit, cursor })",
+          detail: "Titles are at most 120 characters and bodies at most 50,000 characters. Editing re-signs and creates a new version; deleting writes a standard tombstone. myPosts() returns { records, nextCursor }.",
+        },
+        "Sns.follows": {
+          desc: "Follow relationships: public records signed by the current user.",
+          meta: "follow(userId) · unfollow(userId) · isFollowing(userId) · following() · followingOf(userId)",
+          detail: "Follow records are written to the follows collection; the follow list is public store data. following() returns the list of userIds the current user follows, and followingOf() reads a paginated list of the users any user is following.",
+        },
+        "Sns.feeds": {
+          desc: "Square and following feed aggregation.",
+          meta: "square({ limit, timeout, discoverLimit }) · followingFeed({ limit, timeout })",
+          detail: "Returns { posts, errors, partial }. square() merges local content, content from online users visible through the current service discovery, and posts they explicitly liked; there is no global index.",
+        },
+        "Sns.user": {
+          desc: "Read a user's home page and explicit likes.",
+          meta: "user(userId, { limit, cursor, timeout }) · likedBy(userId, { limit, cursor, timeout })",
+          detail: "user() returns { profile, isFollowing, followingCount, posts, likes, errors, partial }; followingCount comes from the profile's stats and is recalculated and updated after follow/unfollow. likedBy() returns records explicitly liked by that user; posts keep the original author's authorId.",
+        },
+        "Sns.likes": {
+          desc: "Explicitly like a post and save a signed post snapshot.",
+          meta: "like(post) → { post, liked: true } · isLiked(post) · unlike(post)",
+          detail: "Likes do not depend on follow relationships, and repeated calls are idempotent. The original signed post record is saved as a likes snapshot only when like() is explicitly called; unfollowing does not delete existing likes.",
+        },
+        "Sns.data": {
+          desc: "The four regular signed store collections of SNS.",
+          meta: "SNS_COLLECTIONS: profiles · posts · follows · likes",
+          detail: "The default appId is noneos-sns and the schema version is 1. profiles stores profiles; posts stores blogs; follows stores follow relationships; likes stores original signed post snapshots saved on explicit likes.",
+        },
+        PeerUser: {
+          desc: "Local user aggregate root, the default entry point for applications.",
+          meta: "PeerUser.ensure(account) · fromIdentity() · connect() · openApp() · services.find() · peer() · send() · close()",
+          detail: "Owns identity, stores, service discovery, and multiple Relay connections. Regular applications only need to deal with PeerUser; connections, encryption, and routing are handled by the account-level PeerCore.",
+        },
+        PeerIdentity: {
+          desc: "ECDSA P-256 keys, account, userId, and signatures.",
+          meta: "PeerIdentity.ensure(account) · fromKeys() · fromPublic() · sign() · verifySignature()",
+          detail: "Handles only identity and signing; it holds no card, profile, or network connection. userId is the SHA-256 of the public key; the private key is kept only in local nos/storage.",
+        },
+        PeerCard: {
+          desc: "A public, verifiable user profile card.",
+          meta: "card.toJSON() · PeerCard.verify(card) · user.updateCard()",
+          detail: "Contains userId, publicKey, name, bio, avatar, updatedAt, and signature; owned and persisted by PeerProfile/PeerUser. Verification checks both the signature and userId === SHA-256(publicKey).",
+        },
+        PeerCredential: {
+          desc: "An independently verifiable credential object: permissions, badges, follows, device pairing.",
+          meta: "PeerCredential.issue({...}) · PeerCredential.verify(credential, options)",
+          detail: "The object carries issuerPublicKey and signature; data is application-defined, and verify() only checks the signature and tampering. Suitable for capability credentials, community relationships, or device pairing.",
+        },
+        UserStore: {
+          desc: "Application namespace on PeerUser (user.openApp is recommended).",
+          meta: "user.openApp(appId) → PeerService · user.store.open is a compatibility alias",
+          detail: "Opens a service by appId; the same PeerUser reuses the same PeerService for the same appId and does not create duplicate service instances.",
+        },
+        PeerService: {
+          desc: "An application service handle for one appId.",
+          meta: "blog.serve() · blog.find() · blog.store · blog.close()",
+          detail: "Authors use it to declare services and open stores; readers use it to discover authors and query remote records. PeerService is owned by PeerUser and follows the identity.",
+        },
+        ServiceStore: {
+          desc: "Remote record read layer: queries, pagination, and single-record reads.",
+          meta: "query({ from, authors }) · queryPage({ cursor }) · get(authorId, collection, id)",
+          detail: "Finds peers, sends requests, verifies signatures, merges by version/updatedAt, and paginates with cursors. from specifies whom to ask; authors restricts which signatures are accepted. Responses are accepted only from the target peer, and merging prefers the higher version. Failed authors go into errors, and partial indicates an incomplete result.",
+        },
+        StoreCollection: {
+          desc: "An author's own local record collection.",
+          meta: "put(payload, { id }) · delete(id) · getLocal(id) · listLocal()",
+          detail: "put is an upsert: the same collection + id updates the original record; delete writes a tombstone with deleted: true rather than physically deleting.",
+        },
+        PeerClient: {
+          desc: "Page-side client: RPC and events with the account-level Core.",
+          meta: "connect({ url, identity, rtc }) · send() · ping() · lookupService(appId, { limit })",
+          detail: "All requests have timeouts. pagehide unregisters the port; if pageshow liveness probing fails, the Worker is automatically recreated and reconnected. Where no SharedWorker is available (iOS Safari), it automatically falls back to an in-page Core.",
+        },
+        PeerCore: {
+          desc: "Account-level connection core, running in a SharedWorker.",
+          meta: "one peer, one session · multiple Relay candidate links · exponential backoff reconnect · single Store responder",
+          detail: "Manages multiple Relay connections and all PeerSessions. failover = switch the primary link + resend with the original seq. RTC upgrades are coordinated by RtcCoordinator, and Store queries are answered by the single Responder in the account.",
+        },
+        RelayPool: {
+          desc: "Relay connection lifecycle management.",
+          meta: "ensureRelay() · disconnectRelay() · dropRelay() · probeNow() · relayStats()",
+          detail: "Transport setup, ECDSA authentication, mux assembly, and exponential backoff reconnect. RTT probing uses EWMA + failure-rate scoring, and send selects routes by score. Unexpected disconnects are reported back to Core via the closed event, which decides whether the session stays or goes.",
+        },
+        RtcCoordinator: {
+          desc: "RTC upgrade state machine.",
+          meta: "request(peerId) · attach() · detach() · detachAll() · reRequestAll()",
+          detail: "Requests a connection from the leader port and manages proxy links; the real RTCPeerConnection lives in the leader tab. When the leader changes, all proxies are actively withdrawn and rebuilt by the new leader.",
+        },
+        Peer: {
+          desc: "Handle for a remote user.",
+          meta: "peer.id · state · card · on('message' | 'card' | 'state') · sendText() · sendJson()",
+          detail: "The same userId returns the same Peer under a PeerUser. Messages are reliably delivered through PeerSession, preferring RTC when available; message.via tells you whether a message actually went over relay or rtc.",
+        },
+        PeerSession: {
+          desc: "Low-level reliable message session.",
+          meta: "send(data) · replaceLink(link) · resync() · onMessage()",
+          detail: "Handles seq, ACK, retransmission, reordering, and delivery. Regular applications use Peer or PeerUser and do not need to operate PeerSession directly.",
+        },
+      };
+      document.querySelectorAll(".api-chip, .api-mind-root").forEach((chip) => {
+        const name = chip.dataset.api || chip.textContent.trim();
+        const api = API_INFO[name];
+        if (!api) return;
+        const tip = document.createElement("st-tooltip");
+        tip.setAttribute("content", [api.desc, api.meta].filter(Boolean).join(" "));
+        chip.replaceWith(tip);
+        tip.append(chip);
+      });
+    </script>
+  </body>
+</html>

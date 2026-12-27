@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Case 02 · Create a user and update the profile | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/input/input.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/textarea/textarea.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nlib/nos-version/nos-version.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/en/">← Back to NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 02 / 07</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/cases/user-profile/index.html" aria-current="true">EN</a><a href="/showcase/cn/cases/user-profile/index.html">中文</a></div></div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Identity &amp; profile</div>
+        <h1>Create a user, then refine the profile over time</h1>
+        <p>
+          In NoneOS Core 5.0 an identity is an ECDSA P-256 key pair, and <code>userId</code>
+          is derived from the hash of the public key. Card details such as the display name and bio
+          live on the public card of <code>PeerUser</code>, where they are saved and updated;
+          the app no longer needs to hand-write storage logic.
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">ECDSA P-256</span>
+          <span class="case-tag">userId</span>
+          <span class="case-tag">nos/storage</span>
+          <span class="case-tag">Profile update</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>Demo steps</strong>
+            <span id="case-counter">1 / 6</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              Code history
+              <span>Keeps every step</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>Create or load the local user</h2>
+              <div class="case-copy">
+                <p>
+                  <code>PeerUser.ensure("profile-user")</code> reads an existing identity from
+                  <code>nos/storage</code>; if there is none, it generates a P-256 key pair with
+                  WebCrypto and saves it. When no account name is given, <code>default</code> is used,
+                  and multiple accounts can be stored under the same domain.
+                </p>
+                <p>
+                  The private key stays in local storage only. <code>userId</code> is a public
+                  identifier computed from the public key, so it is safe to show to others.
+                </p>
+                <div class="case-callout">
+                  This step is the foundation of the "user system": identity comes first, then the profile and connectivity.
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Reload the identity</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>Write the first version of the profile</h2>
+              <div class="case-copy">
+                <p>
+                  The identity is only about "who you are"; the profile is about "how others get to know you".
+                  Here we update <code>user.card</code> directly and the user layer handles saving, so
+                  the app no longer needs to maintain its own storage key and timestamp.
+                </p>
+              </div>
+              <div class="case-field">
+                <label for="name-1">Display name</label>
+                <st-input id="name-1" placeholder="For example: Lin Mo"></st-input>
+              </div>
+              <div class="case-field">
+                <label for="bio-1">Bio</label>
+                <st-textarea id="bio-1" rows="3" placeholder="Introduce yourself in one sentence"></st-textarea>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Refill the form</st-button>
+                <span class="spacer"></span>
+                <span class="case-hint">Click "Next" to save this version</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>Update the profile</h2>
+              <div class="case-copy">
+                <p>
+                  The same <code>user</code>, the same card. Change the display name and bio, then save;
+                  reading <code>user.card</code> returns the updated version with a new
+                  <code>updatedAt</code>.
+                </p>
+              </div>
+              <div class="case-field">
+                <label for="name-2">New display name</label>
+                <st-input id="name-2" placeholder="Change the display name"></st-input>
+              </div>
+              <div class="case-field">
+                <label for="bio-2">New bio</label>
+                <st-textarea id="bio-2" rows="3" placeholder="Change the bio"></st-textarea>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Refill the form</st-button>
+                <span class="spacer"></span>
+                <span class="case-hint">Click "Next" to save the update</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>Read and verify</h2>
+              <div class="case-copy">
+                <p>
+                  Finally, read <code>user.card.toJSON()</code> directly. The returned object
+                  contains these basic fields:
+                </p>
+                <ul class="case-field-list">
+                  <li><code>userId</code> / <code>publicKey</code>: identity identifier and verification public key; the two must satisfy the hash relation</li>
+                  <li><code>name</code> / <code>bio</code> / <code>avatar</code>: public profile</li>
+                  <li><code>updatedAt</code>: last update time</li>
+                  <li><code>signature</code>: signature covering the fields above</li>
+                </ul>
+                <p>
+                  Whoever receives this card does not need to query a server; they simply call
+                  <code>PeerCard.verify(card)</code> to verify the signature with the card's own
+                  <code>publicKey</code>.
+                </p>
+                <div class="case-callout">
+                  This shows that the identity is stable while the card is iterable. An app can update the card at any time
+                  without changing the user's <code>userId</code>, and cards can be exchanged directly when connecting.
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Read again</st-button>
+                <st-button variant="outlined" id="case-verify">Verify the card</st-button>
+                <span class="spacer"></span>
+                <st-button id="case-copy">Copy userId</st-button>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">Previous</st-button>
+            <st-button id="case-next">Next</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              User profile
+              <span id="case-status" class="case-status">Waiting to run</span>
+            </div>
+            <div class="case-result" id="case-profile">
+              <div class="case-result-empty">The user profile appears after an identity is created.</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import {
+        PeerCard,
+        PeerUser,
+      } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/en/cases/wizard.js";
+
+      const codeBox = $("#case-code");
+      const codeHistory = createCodeHistory(codeBox);
+      const status = $("#case-status");
+      const profileBox = $("#case-profile");
+      const resultSteps = createStepResults(profileBox, "The user profile appears after an identity is created.");
+      const name1 = $("#name-1");
+      const bio1 = $("#bio-1");
+      const name2 = $("#name-2");
+      const bio2 = $("#bio-2");
+      let user;
+      let profile;
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      const initial = (name) => (name ? name.trim().slice(0, 1).toUpperCase() : "?");
+
+      function profileHtml(data = profile) {
+        const name = data?.name || "Unnamed user";
+        const bio = data?.bio || "No bio yet.";
+        const updated = data?.updatedAt
+          ? new Date(data.updatedAt).toLocaleString()
+          : "Not saved yet";
+        return `
+          <div class="case-profile">
+            <div class="case-profile-row">
+              <div class="case-profile-avatar">${escapeHtml(initial(name))}</div>
+              <div style="min-width: 0">
+                <div class="case-profile-name">${escapeHtml(name)}</div>
+                <div class="case-profile-id">${escapeHtml(user?.id)}</div>
+              </div>
+            </div>
+            <div class="case-copy" style="font-size: 0.82rem; color: var(--md-sys-color-on-surface-variant)">
+              ${escapeHtml(bio)}
+            </div>
+            <div class="case-code-inline">updatedAt · ${escapeHtml(updated)}</div>
+            <div class="case-code-inline">publicKey · ${escapeHtml(user?.identity.publicKey.slice(0, 28))}…</div>
+          </div>`;
+      }
+
+      function renderProfile(index, title, data = profile) {
+        if (!user) return;
+        resultSteps.set(index, title, profileHtml(data));
+      }
+
+      async function saveProfile(values, index = 2) {
+        await user.updateCard(values);
+        profile = user.card;
+        renderProfile(index, "Updated profile");
+      }
+
+      function readForm(name, bio) {
+        return {
+          name: String(name.ele.value || "").trim() || "Unnamed user",
+          bio: String(bio.ele.value || "").trim(),
+        };
+      }
+
+      function fillForm(name, bio, data) {
+        name.ele.value = data?.name || "";
+        bio.ele.value = data?.bio || "";
+      }
+
+      const steps = [
+        { title: "Create/load identity", description: "ECDSA P-256" },
+        { title: "Write profile", description: "Display name and bio" },
+        { title: "Update profile", description: "Overwrite the same record" },
+        { title: "Read and verify", description: "updatedAt and JSON" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            setStatus(status, "Running", "busy");
+            if (index === 0) {
+              user = await PeerUser.ensure("profile-user");
+              profile = user.card;
+              resultSteps.clear();
+              renderProfile(0, "Identity card");
+              setStatus(status, "Identity ready", "ok");
+              codeHistory.set(index, "Create/load user", `import { PeerUser } from "/nos/peer/index.js";
+
+const user = await PeerUser.ensure("profile-user");
+
+console.log("userId:", user.id);
+console.log("publicKey:", user.identity.publicKey);`);
+              return;
+            }
+
+            if (index === 1) {
+              fillForm(name1, bio1, profile);
+              renderProfile(1, "Profile being edited", { ...profile, name: "Lin Mo", bio: "Building a decentralized app with NoneOS Core." });
+              codeHistory.set(index, "Write the user profile", `// The card lives on user
+await user.updateCard({
+  name: "Lin Mo",
+  bio: "Building a decentralized app with NoneOS Core.",
+});
+
+console.log(user.card);`);
+              setStatus(status, "Editing profile", "ok");
+              return;
+            }
+
+            if (index === 2) {
+              fillForm(name2, bio2, profile);
+              renderProfile(2, "Profile ready to update", { ...profile, name: "Lin Mo · Updated", bio: "The profile has been updated, but userId is unchanged." });
+              codeHistory.set(index, "Update the user profile", `// The same user.card, updated directly
+await user.updateCard({
+  name: "Lin Mo · Updated",
+  bio: "The profile has been updated, but userId is unchanged.",
+});
+
+console.log(user.card);`);
+              setStatus(status, "Editing update", "ok");
+              return;
+            }
+
+            if (index === 3) {
+            profile = user.card;
+            const saved = profile.toJSON();
+            const cardValid = await PeerCard.verify(saved);
+            codeHistory.set(index, "Read and verify the profile", `import { PeerCard } from "/nos/peer/index.js";
+
+const card = user.card.toJSON();
+
+// card = {
+//   userId, publicKey,
+//   name, bio, avatar,
+//   updatedAt, signature
+// }
+console.log(card);
+
+// Verify the signature, plus userId === SHA-256(publicKey)
+console.log(await PeerCard.verify(card)); // true`);
+            resultSteps.set(3, "Read and verify", `
+              <div class="case-profile">
+                <div class="case-profile-row">
+                  <div class="case-profile-avatar">${escapeHtml(initial(saved?.name))}</div>
+                  <div style="min-width: 0">
+                    <div class="case-profile-name">${escapeHtml(saved?.name || "Unnamed user")}</div>
+                    <div class="case-profile-id">${escapeHtml(user.id)}</div>
+                  </div>
+                </div>
+                <pre class="case-response" style="max-height: 230px">${escapeHtml(JSON.stringify(saved, null, 2))}</pre>
+                <div class="case-code-inline" style="color: var(--md-sys-color-${cardValid ? "success" : "error"})">
+                  Signature verification · ${cardValid ? "Valid" : "Invalid"}
+                </div>
+              </div>`);
+            setStatus(status, cardValid ? "Card signature valid" : "Card signature invalid", cardValid ? "ok" : "err");
+            return;
+            }
+
+          } catch (error) {
+            setStatus(status, "Run failed", "err");
+            resultSteps.clear();
+            profileBox.html = `<div class="case-result-empty" style="color: var(--md-sys-color-error)">${escapeHtml(error?.message || error)}</div>`;
+          }
+        },
+        async onLeave(from, to) {
+          if (!user) return;
+          if (from === 1 && to > 1) {
+            await saveProfile(readForm(name1, bio1));
+          }
+          if (from === 2 && to > 2) {
+            await saveProfile(readForm(name2, bio2));
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      $("#case-copy").on("click", async () => {
+        if (!user) return;
+        await navigator.clipboard?.writeText(user.id);
+        setStatus(status, "userId copied", "ok");
+      });
+      $("#case-verify").on("click", async () => {
+        if (!user) return;
+        const valid = await PeerCard.verify(user.card);
+        setStatus(status, valid ? "Card signature valid" : "Card signature invalid", valid ? "ok" : "err");
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

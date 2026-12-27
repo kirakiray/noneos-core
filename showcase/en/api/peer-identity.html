@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · PeerIdentity | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/dialog/dialog.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/api/index.html">API Docs</a>
+        <span class="spread">Peer API / PeerIdentity</span>
+      
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/peer-identity.html" aria-current="true">EN</a><a href="/showcase/cn/api/peer-identity.html">中文</a></div>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>PeerIdentity</h1>
+        <p>Keys and identity</p>
+      </section>
+      <div class="api-layout">
+              <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/showcase/en/api/peer-user.html">PeerUser</a>
+          <a href="/showcase/en/api/peer-architecture.html">Architecture</a>
+          <a href="/showcase/en/api/peer-identity.html" aria-current="page">PeerIdentity</a>
+          <a href="/showcase/en/api/peer-card.html">PeerCard</a>
+          <a href="/showcase/en/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/en/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/en/api/peer-session.html">PeerSession</a>
+          <a href="/showcase/en/api/peer.html">Peer / Message</a>
+      </nav>
+        <article class="api-doc">
+          <div class="api-note api-object-hint">
+            <strong>Interaction tip:</strong> clicking a variable name declared with <code>const</code> or a callback parameter in a code block opens the object structure dialog;
+            the gray text after a property or method is its description, and child properties marked with <code>▸</code> can be expanded further.
+          </div>
+
+          <st-markdown>
+# PeerIdentity
+
+Handles only ECDSA keys, account, userId, and signatures; it holds no card or connection. Cards are managed by `PeerProfile` / `user.card`.
+
+> **Source**: in applications the most common way is to get it from the user instance — `user.identity` — with no import needed.
+> Only when you need to create/load it independently, use `import { PeerIdentity } from "/nos/peer/index.js"`.
+
+## Getting the identity
+
+```js
+// Application entry: get it from the PeerUser instance (loaded with the account, shared with connections)
+const user = await PeerUser.ensure("my-app");
+const identity = user.identity;
+```
+
+```js
+// Independent creation/loading (low-level usage): the account is still passed explicitly, consistent with PeerUser
+import { PeerIdentity } from "/nos/peer/index.js";
+
+const def = await PeerIdentity.ensure("default");
+const work = await PeerIdentity.ensure("work");
+await PeerIdentity.fromKeys({ publicKey, privateKey });
+PeerIdentity.fromPublic({ userId, publicKey }); // public identity only (no private key)
+```
+
+## Signing and verification
+
+```js
+import { verifySignature } from "/nos/peer/index.js";
+
+const signature = await identity.sign("hello");
+
+await verifySignature(identity.publicKey, "hello", signature);  // true
+await verifySignature(identity.publicKey, "hell0", signature); // false
+
+// The other party's public key + original message + signature can also be verified directly
+await verifySignature(remotePublicKey, "hello", signature);
+```
+
+`verifySignature` only verifies whether the signature matches the public key and original message; it does not check who the public key belongs to.
+When you need to verify "does this public key correspond to the userId", use `PeerCard.verify(card)` or
+`PeerCard.userId(publicKey)`.
+
+## Properties
+
+```js
+identity.id;
+identity.userId;
+identity.publicKey;
+identity.account;
+identity.hasPrivateKey;
+```
+
+`identity.card` and `identity.updateCard()` have been removed: the identity layer no longer holds application profile data.
+Use `user.card` / `user.updateCard()` instead (see PeerCard and PeerUser).
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+    <st-dialog class="api-object-dialog" id="api-object-dialog" auto-close>
+      <h2 slot="headline" class="api-object-dialog-head">
+        <span class="api-object-dialog-kicker">Object structure</span>
+        <strong data-object-name></strong>
+        <span class="api-object-dialog-type" data-object-type></span>
+      </h2>
+      <p class="api-object-dialog-note" data-object-note hidden></p>
+      <div class="api-object-dialog-body" data-object-body></div>
+      <div slot="actions" class="api-object-dialog-actions">
+        <span class="api-object-dialog-foot">Click ▸ to expand child objects · Esc or click outside to close</span>
+        <st-button variant="text" data-object-close>Close</st-button>
+      </div>
+    </st-dialog>
+    <script type="module" src="/showcase/en/api/api-object-inspector.js"></script>
+  </body>
+</html>

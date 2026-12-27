@@ -719,3 +719,32 @@ a {
 .nlib-code .tok-key { color: var(--md-sys-color-tertiary); }
 .nlib-code .tok-num { color: var(--md-sys-color-error); }
 .nlib-code .tok-comment { color: var(--md-sys-color-on-surface-variant); font-style: italic; }
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.4;
+}
+
+.lang-switch a {
+  padding: 3px 9px;
+  border-radius: 999px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.lang-switch a[aria-current="true"] {
+  color: var(--md-sys-color-on-primary-container);
+  background: var(--md-sys-color-primary-container);
+}
+
+.lang-switch a:hover {
+  color: var(--md-sys-color-on-surface);
+}

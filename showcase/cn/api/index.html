@@ -4,18 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>API 文档 | NoneOS Core</title>
-    <link rel="stylesheet" href="/showcase/cases/shared/case.css" />
-    <link rel="stylesheet" href="/showcase/api/api.css" />
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
     <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
     <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/tooltip/tooltip.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
   </head>
   <body>
     <main class="api-page">
       <header class="api-topbar">
-        <a href="/index.html">← NoneOS Core</a>
-        <a href="/showcase/cases/peer-store/index.html">案例</a>
+        <a href="/cn/">← NoneOS Core</a>
+        <a href="/showcase/cn/cases/peer-store/index.html">案例</a>
         <span class="spread">Peer API</span>
+      
+        <div class="lang-switch" role="group" aria-label="语言"><a href="/showcase/cn/api/index.html" aria-current="true">中文</a><a href="/showcase/en/api/index.html">EN</a></div>
       </header>
 
       <section class="api-hero">
@@ -39,42 +42,42 @@
               <div class="api-mind-row">
                 <span class="api-key">identity</span>
                 <span class="api-arrow">→</span>
-                <a class="api-chip" href="/showcase/api/peer-identity.html">PeerIdentity</a>
+                <a class="api-chip" href="/showcase/cn/api/peer-identity.html">PeerIdentity</a>
                 <span class="api-arrow">→</span>
-                <a class="api-chip" href="/showcase/api/peer-card.html">PeerCard</a>
-                <a class="api-chip" href="/showcase/api/peer-credential.html">PeerCredential</a>
+                <a class="api-chip" href="/showcase/cn/api/peer-card.html">PeerCard</a>
+                <a class="api-chip" href="/showcase/cn/api/peer-credential.html">PeerCredential</a>
               </div>
 
               <div class="api-mind-row api-mind-row--stack">
                 <span class="api-key">store</span>
                 <span class="api-arrow">→</span>
-                <a class="api-chip" href="/showcase/api/peer-service.html">UserStore</a>
+                <a class="api-chip" href="/showcase/cn/api/peer-service.html">UserStore</a>
                 <span class="api-arrow">→</span>
-                <a class="api-chip" href="/showcase/api/peer-service.html">PeerService</a>
+                <a class="api-chip" href="/showcase/cn/api/peer-service.html">PeerService</a>
                 <span class="api-arrow">→</span>
-                <a class="api-chip" href="/showcase/api/peer-service.html">ServiceStore</a>
+                <a class="api-chip" href="/showcase/cn/api/peer-service.html">ServiceStore</a>
                 <span class="api-arrow">→</span>
-                <a class="api-chip" href="/showcase/api/peer-service.html">StoreCollection</a>
+                <a class="api-chip" href="/showcase/cn/api/peer-service.html">StoreCollection</a>
               </div>
 
               <div class="api-mind-row api-mind-row--stack">
                 <span class="api-key">connections</span>
                 <span class="api-arrow">→</span>
-                <a class="api-chip" data-api="PeerClient" href="/showcase/api/peer-architecture.html">PeerClient</a>
+                <a class="api-chip" data-api="PeerClient" href="/showcase/cn/api/peer-architecture.html">PeerClient</a>
                 <span class="api-arrow">→</span>
-                <a class="api-chip" data-api="PeerCore" href="/showcase/api/peer-architecture.html">PeerCore</a>
+                <a class="api-chip" data-api="PeerCore" href="/showcase/cn/api/peer-architecture.html">PeerCore</a>
                 <div class="api-fork">
                   <div class="api-fork-branch">
                     <span class="api-arrow">→</span>
-                    <a class="api-chip" href="/showcase/api/peer.html">Peer</a>
+                    <a class="api-chip" href="/showcase/cn/api/peer.html">Peer</a>
                     <span class="api-arrow">→</span>
-                    <a class="api-chip" href="/showcase/api/peer-session.html">PeerSession</a>
+                    <a class="api-chip" href="/showcase/cn/api/peer-session.html">PeerSession</a>
                   </div>
                   <div class="api-fork-branch">
                     <span class="api-arrow">→</span>
-                    <a class="api-chip" data-api="RelayPool" href="/showcase/api/peer-architecture.html">RelayPool</a>
+                    <a class="api-chip" data-api="RelayPool" href="/showcase/cn/api/peer-architecture.html">RelayPool</a>
                     <span class="api-arrow">→</span>
-                    <a class="api-chip" data-api="RtcCoordinator" href="/showcase/api/peer-architecture.html">RtcCoordinator</a>
+                    <a class="api-chip" data-api="RtcCoordinator" href="/showcase/cn/api/peer-architecture.html">RtcCoordinator</a>
                   </div>
                 </div>
               </div>
@@ -87,16 +90,16 @@
           </div>
 
           <div class="api-links">
-            <a href="/showcase/api/peer-user.html">PeerUser</a>
-            <a href="/showcase/api/peer-architecture.html">架构</a>
-            <a href="/showcase/api/peer-identity.html">PeerIdentity</a>
-            <a href="/showcase/api/peer-card.html">PeerCard</a>
-            <a href="/showcase/api/peer-credential.html">PeerCredential</a>
+            <a href="/showcase/cn/api/peer-user.html">PeerUser</a>
+            <a href="/showcase/cn/api/peer-architecture.html">架构</a>
+            <a href="/showcase/cn/api/peer-identity.html">PeerIdentity</a>
+            <a href="/showcase/cn/api/peer-card.html">PeerCard</a>
+            <a href="/showcase/cn/api/peer-credential.html">PeerCredential</a>
             
-            <a href="/showcase/api/peer-service.html">PeerService / Store</a>
-            <a href="/showcase/api/peer-session.html">PeerSession</a>
-            <a href="/showcase/api/peer.html">Peer / Message</a>
-            <a href="/showcase/api/sns.html">Sns（试验性）</a>
+            <a href="/showcase/cn/api/peer-service.html">PeerService / Store</a>
+            <a href="/showcase/cn/api/peer-session.html">PeerSession</a>
+            <a href="/showcase/cn/api/peer.html">Peer / Message</a>
+            <a href="/showcase/cn/api/sns.html">Sns（试验性）</a>
           </div>
 
           <div class="api-note">
@@ -119,7 +122,7 @@
             </p>
 
             <div class="api-mind api-mind--sns">
-              <a class="api-mind-root" data-api="Sns" href="/showcase/api/sns.html">
+              <a class="api-mind-root" data-api="Sns" href="/showcase/cn/api/sns.html">
                 <strong>Sns</strong>
                 <small>SNS 领域层 · sns1</small>
               </a>
@@ -128,71 +131,71 @@
                 <div class="api-mind-row">
                   <span class="api-key">入口</span>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.open" href="/showcase/api/sns.html#open">Sns.open(user)</a>
+                  <a class="api-chip" data-api="Sns.open" href="/showcase/cn/api/sns.html#open">Sns.open(user)</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.serve" href="/showcase/api/sns.html#open">serve()</a>
+                  <a class="api-chip" data-api="Sns.serve" href="/showcase/cn/api/sns.html#open">serve()</a>
                 </div>
 
                 <div class="api-mind-row">
                   <span class="api-key">资料</span>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.profile" href="/showcase/api/sns.html#profile">user.updateCard() / publishProfile() / profileOf()</a>
+                  <a class="api-chip" data-api="Sns.profile" href="/showcase/cn/api/sns.html#profile">user.updateCard() / publishProfile() / profileOf()</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" href="/showcase/api/peer-card.html">PeerCard</a>
+                  <a class="api-chip" href="/showcase/cn/api/peer-card.html">PeerCard</a>
                 </div>
 
                 <div class="api-mind-row">
                   <span class="api-key">内容</span>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.posts" href="/showcase/api/sns.html#posts">publishPost() / editPost() / deletePost() / myPosts()</a>
+                  <a class="api-chip" data-api="Sns.posts" href="/showcase/cn/api/sns.html#posts">publishPost() / editPost() / deletePost() / myPosts()</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.posts" href="/showcase/api/peer-service.html">posts</a>
+                  <a class="api-chip" data-api="Sns.posts" href="/showcase/cn/api/peer-service.html">posts</a>
                 </div>
 
                 <div class="api-mind-row">
                   <span class="api-key">关注</span>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.follows" href="/showcase/api/sns.html#follows">follow() / unfollow() / isFollowing() / following() / followingOf()</a>
+                  <a class="api-chip" data-api="Sns.follows" href="/showcase/cn/api/sns.html#follows">follow() / unfollow() / isFollowing() / following() / followingOf()</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.follows" href="/showcase/api/peer-service.html">follows</a>
+                  <a class="api-chip" data-api="Sns.follows" href="/showcase/cn/api/peer-service.html">follows</a>
                 </div>
 
                 <div class="api-mind-row api-mind-row--stack">
                   <span class="api-key">发现</span>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.feeds" href="/showcase/api/sns.html#feeds">square() / followingFeed()</a>
+                  <a class="api-chip" data-api="Sns.feeds" href="/showcase/cn/api/sns.html#feeds">square() / followingFeed()</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.user" href="/showcase/api/sns.html#user-page">user() / likedBy()</a>
+                  <a class="api-chip" data-api="Sns.user" href="/showcase/cn/api/sns.html#user-page">user() / likedBy()</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" href="/showcase/api/peer-service.html">ServiceStore</a>
+                  <a class="api-chip" href="/showcase/cn/api/peer-service.html">ServiceStore</a>
                 </div>
 
                 <div class="api-mind-row api-mind-row--stack">
                   <span class="api-key">点赞</span>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.likes" href="/showcase/api/sns.html#likes">like() / isLiked() / unlike()</a>
+                  <a class="api-chip" data-api="Sns.likes" href="/showcase/cn/api/sns.html#likes">like() / isLiked() / unlike()</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" data-api="Sns.data" href="/showcase/api/sns.html#data">likes 快照</a>
+                  <a class="api-chip" data-api="Sns.data" href="/showcase/cn/api/sns.html#data">likes 快照</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" href="/showcase/api/peer-service.html">StoreCollection</a>
+                  <a class="api-chip" href="/showcase/cn/api/peer-service.html">StoreCollection</a>
                 </div>
 
                 <div class="api-mind-row api-mind-row--stack">
                   <span class="api-key">复用</span>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" href="/showcase/api/peer-user.html">PeerUser</a>
+                  <a class="api-chip" href="/showcase/cn/api/peer-user.html">PeerUser</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" href="/showcase/api/peer-service.html">PeerService</a>
+                  <a class="api-chip" href="/showcase/cn/api/peer-service.html">PeerService</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" href="/showcase/api/peer-service.html">ServiceStore</a>
+                  <a class="api-chip" href="/showcase/cn/api/peer-service.html">ServiceStore</a>
                   <span class="api-arrow">→</span>
-                  <a class="api-chip" href="/showcase/api/peer-service.html">StoreCollection</a>
+                  <a class="api-chip" href="/showcase/cn/api/peer-service.html">StoreCollection</a>
                 </div>
               </div>
             </div>
 
             <div class="api-sns-actions">
-              <a class="api-detail-link" href="/showcase/api/sns.html">查看 Sns 用法与示例 →</a>
+              <a class="api-detail-link" href="/showcase/cn/api/sns.html">查看 Sns 用法与示例 →</a>
               <span class="api-experimental-badge">API 与数据结构可能调整或移除</span>
             </div>
           </section>

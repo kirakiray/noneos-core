@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Peer Network Connections and Data Flow | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <style>
+      .article-page { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 26px 0 72px; }
+      .article-layout { display: grid; grid-template-columns: minmax(0, 760px) 220px; gap: 34px; justify-content: center; align-items: start; }
+      .toc { position: sticky; top: 22px; display: grid; gap: 3px; padding: 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-low); }
+      .toc strong { padding: 2px 8px 8px; font-size: 0.7rem; color: var(--md-sys-color-on-surface-variant); letter-spacing: 0.08em; text-transform: uppercase; }
+      .toc a { padding: 6px 8px; border-radius: 8px; color: var(--md-sys-color-on-surface-variant); font-size: 0.72rem; line-height: 1.45; text-decoration: none; }
+      .toc a:hover, .toc a.active { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container-high); }
+      .toc .sub { padding-left: 18px; font-size: 0.68rem; }
+      .article-hero { padding: 26px 0 22px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+      .article-eyebrow { color: var(--md-sys-color-primary); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+      .article-hero h1 { margin: 8px 0 10px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -0.03em; }
+      .article-hero p { margin: 0; color: var(--md-sys-color-on-surface-variant); line-height: 1.8; font-size: 0.9rem; }
+      .article-body { min-width: 0; padding: 12px 0; }
+      .article-body st-markdown {
+        display: block;
+        font-size: 0.9rem;
+        line-height: 1.8;
+        --st-markdown-heading-gap: 2.4em;
+        --st-markdown-heading-bottom: 0.7em;
+        --st-markdown-line-height: 1.8;
+      }
+      .article-body st-markdown h2 { margin-top: 2.2rem; padding-top: 1rem; border-top: 1px solid var(--md-sys-color-outline-variant); font-size: 1.25rem; }
+      .article-body st-markdown pre { overflow: auto; padding: 14px; border-radius: 12px; border: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-lowest); }
+      @media (max-width: 1080px) {
+        .article-layout { grid-template-columns: minmax(0, 760px); }
+        .toc { display: none; }
+      }
+    </style>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="article-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/api/index.html">API Docs</a>
+        <span class="spread">Architecture / Peer</span>
+      
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/articles/peer-network.html" aria-current="true">EN</a><a href="/showcase/cn/articles/peer-network.html">中文</a></div>
+      </header>
+      <section class="article-hero">
+        <div class="article-eyebrow">Architecture note</div>
+        <h1>Peer Network Connections and Data Flow</h1>
+        <p>A complete explanation of everything from PeerUser, PeerClient, PeerCore, WebSocket, and RTC to Store queries and the various "why" questions.</p>
+      </section>
+      <div class="article-layout">
+        <article class="article-body">
+          <st-markdown>
+# The big picture first
+
+```text
+PeerUser (page, business entry point)
+├─ identity: PeerIdentity
+├─ store: open(appId) → PeerService
+└─ PeerClient (page-side RPC + events)
+     └─ PeerCore (account-level SharedWorker)
+          ├─ Relay connections × N (auth / mux / probing / exponential-backoff reconnect)
+          ├─ One PeerSession per peer (candidate links: each Relay / RTC)
+          ├─ RTC coordination (PC lives in the leader tab)
+          └─ StoreResponder (the only responder within the account)
+```
+
+- `PeerIdentity`: keys, account, userId, card
+- `PeerUser`: the user aggregate root and business entry point
+- `PeerCore`: the account-level connection core (path selection / failover / reconnect all live here)
+- `PeerService`: an application service handle for one appId
+
+## 01 · How users connect to each other
+
+A does not directly find B's IP. Instead:
+
+```text
+A connects to Relay WS
+B connects to Relay WS
+A discovers B's userId through Relay service discovery
+A sends a message → Relay forwards it to B by userId
+```
+
+The first connection is always Relay WebSocket.
+
+## 02 · Why messages can be sent
+
+Relay only routes. What actually guarantees message ordering, ACK, and retransmission is `PeerSession`:
+
+```text
+PeerService
+  └─ Peer
+      └─ PeerSession
+          └─ Link
+```
+
+`PeerSession` uses seq / ACK / reordering to guarantee that upper layers see a reliable message stream.
+
+## 03 · When RTC is established
+
+RTC is not a prerequisite; it is a gradual upgrade:
+
+```text
+t0  Both sides connect to Relay
+t1  A sends its first message to B; the message goes over WS immediately
+t2  SDP / ICE is exchanged in the background
+t3  The RTC DataChannel is established
+t4  Subsequent messages automatically switch to RTC
+```
+
+So:
+
+- Once WS is connected, the business layer can already communicate
+- There is no need to wait for RTC
+- If RTC fails, WS keeps being used
+- The switch is transparent to the business layer
+
+## 04 · RTC signaling also goes over WS
+
+There is no "other channel" before RTC. Offers / answers / ICE candidates are all forwarded through Relay's WS control frames:
+
+```text
+A createOffer → WS → Relay → B
+B createAnswer → WS → Relay → A
+ICE candidates work the same way
+```
+
+WebRTC itself uses DTLS to generate data encryption keys. NoneOS also has a SecureLink layer at the link layer
+(ephemeral ECDH + whole-frame AES-GCM). The two layers stack, and the same session key is reused when switching between RTC and Relay.
+
+## 05 · What happens when one user connects to two Relays
+
+```text
+PeerUser
+  └─ PeerCore (account-level Worker)
+       ├─ Relay connection relay1 (transport + mux)
+       ├─ Relay connection relay2 (transport + mux)
+       └─ RTC coordination ×1 (the real PC lives in the leader tab)
+```
+
+- One connection per Relay; sessions for the same peer treat them as candidate links;
+- RTC is not established separately per Relay: each peer initiates signaling through only one Relay to avoid creating duplicate PCs;
+- The real `RTCPeerConnection` exists only in the leader tab; other tabs share it through the SharedWorker / MessagePort;
+- If a Relay disconnects unexpectedly, the Core reconnects with exponential backoff and automatically switches candidate links; the Peer handle and session are still reused.
+
+## 06 · Does each appId create its own connection?
+
+No.
+
+```js
+const blog = await user.openApp("noneos-blog");
+const chat = await user.openApp("noneos-chat");
+```
+
+This only opens two application service handles:
+
+- Two `PeerService` instances
+- Two `ServiceStore` instances
+- Messages are routed by appId
+
+Underneath it is still the same PeerUser / PeerCore / PeerSession. `open()` itself does not access the network.
+
+## 07 · Store queries and signature verification
+
+A Store holds data local to its author:
+
+```text
+Author put → local nos/storage → reader query → verify signature
+```
+
+`from` specifies "who to ask", and `authors` specifies "whose signatures to accept". A query is actually sent to every `from` node; offline or timed-out nodes are recorded in `errors` while the other nodes still return, with `partial` set to `true` in the result. Every record read must pass signature verification and its author must belong to `authors`.
+
+So what is decentralized is **content and propagation**; discovery and signaling still depend on Relay.
+
+## 08 · Signatures and authorization are not the same thing
+
+A signature proves:
+
+```text
+Who wrote this data
+Whether the content has been modified
+```
+
+It does not automatically prove:
+
+```text
+Whether a user has permission to perform a given operation
+```
+
+Authorization requires a separate grant:
+
+```text
+issuer → subject → appId → scopes → expiresAt → signature
+```
+
+The executor must verify:
+
+- The issuer's signature
+- Whether the subject matches
+- appId / scope
+- Whether it has expired or been revoked
+
+## 09 · Common questions
+
+### Q1 · Why is `peer.card` empty after `find()`
+
+Because `find()` only returns a Peer, and `peer.card` is usually exchanged after the PeerSession is established. If a persistent card is needed, the application can write `user.card.toJSON()` into a standard Profile Store (for example appId `noneos-profile`, collection `cards`) and then read it through `store.get()`; the card itself is signed, and it must still be verified with `PeerCard.verify()` after receipt.
+
+### Q2 · Why can I still chat after `blog.close()`
+
+`blog.close()` only closes blog's ServiceStore listeners; it does not disconnect the user's connections. Only `user.close()` closes all connections.
+
+### Q3 · Why do two appIds for the same user share only one WS
+
+Because appId is an application-layer namespace, not a transport-layer connection. Connections belong to the account-level PeerCore.
+          </st-markdown>
+        </article>
+        <aside class="toc">
+          <strong>On this page</strong>
+          <a href="#sec-01" data-target="01">01 · How users connect</a>
+          <a href="#sec-02" data-target="02">02 · Why messages can be sent</a>
+          <a href="#sec-03" data-target="03">03 · When RTC is established</a>
+          <a href="#sec-04" data-target="04">04 · Where RTC signaling goes</a>
+          <a href="#sec-05" data-target="05">05 · Two Relays</a>
+          <a href="#sec-06" data-target="06">06 · Multiple appIds</a>
+          <a href="#sec-07" data-target="07">07 · Store queries and verification</a>
+          <a href="#sec-08" data-target="08">08 · Signatures and authorization</a>
+          <a href="#sec-09" data-target="09">09 · Common questions</a>
+          <a class="sub" href="#q1" data-target="Q1">Q1 · Empty card</a>
+          <a class="sub" href="#q2" data-target="Q2">Q2 · Chat after close</a>
+          <a class="sub" href="#q3" data-target="Q3">Q3 · Multiple appIds, one connection</a>
+        </aside>
+      </div>
+    </main>
+    <script>
+      (() => {
+        const links = [...document.querySelectorAll(".toc a[data-target]")];
+        let headings = [];
+
+        const setup = () => {
+          const markdown = document.querySelector("st-markdown");
+          const root = markdown?.shadowRoot;
+          if (!root) return false;
+          headings = [...root.querySelectorAll("h2, h3")].filter((heading) =>
+            /^(\d{2}|Q\d) ·/.test(heading.textContent.trim()),
+          );
+          return headings.length > 0;
+        };
+
+        const scrollToTarget = (target) => {
+          const heading = headings.find((item) => item.textContent.trim().startsWith(target + " ·"));
+          heading?.scrollIntoView({ behavior: "smooth", block: "start" });
+        };
+
+        links.forEach((link) => {
+          link.addEventListener("click", (event) => {
+            event.preventDefault();
+            scrollToTarget(link.dataset.target);
+          });
+        });
+
+        const updateActive = () => {
+          let active = null;
+          for (const heading of headings) {
+            if (heading.getBoundingClientRect().top <= 120) active = heading;
+          }
+          links.forEach((link) => link.classList.toggle("active", Boolean(active) && active.textContent.trim().startsWith(link.dataset.target + " ·")));
+        };
+
+        const boot = () => {
+          if (!setup()) {
+            requestAnimationFrame(boot);
+            return;
+          }
+          window.addEventListener("scroll", updateActive, { passive: true });
+          updateActive();
+        };
+
+        customElements.whenDefined("st-markdown").then(() => requestAnimationFrame(boot));
+        boot();
+      })();
+    </script>
+  </body>
+</html>

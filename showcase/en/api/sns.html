@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · Sns (Experimental) | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/dialog/dialog.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/api/index.html">API docs</a>
+        <span class="spread">SNS API / Experimental module</span>
+      
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/sns.html" aria-current="true">EN</a><a href="/showcase/cn/api/sns.html">中文</a></div>
+      </header>
+
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference · Experimental</div>
+        <h1>Sns API</h1>
+        <p>
+          An experimental SNS domain layer built on <code>PeerUser</code> and the signed Store:
+          profiles, blog posts, follows, likes, user pages, and the square.
+        </p>
+        <span class="api-experimental-badge">Experimental module · Experimental</span>
+      </section>
+
+      <div class="api-layout">
+        <nav class="api-nav" aria-label="Sns API navigation">
+          <strong>SNS API</strong>
+          <a href="#overview">Overview</a>
+          <a href="#open">Opening and declaring services</a>
+          <a href="#profile">Profile</a>
+          <a href="#posts">Blog posts</a>
+          <a href="#follows">Following</a>
+          <a href="#user-page">User page</a>
+          <a href="#feeds">Square and feeds</a>
+          <a href="#likes">Explicit likes</a>
+          <a href="#data">Data structures</a>
+          <a href="#limits">Limitations</a>
+        </nav>
+
+        <article class="api-doc">
+          <div class="api-experiment-banner" role="note">
+            <strong>Experimental module</strong>
+            <span>
+              The <code>sns1</code> API, data structures, and default <code>appId</code>
+              may continue to change or be removed; do not treat them as a stable NoneOS Core kernel API or long-term data protocol.
+            </span>
+          </div>
+
+          <div class="api-note api-object-hint">
+            <strong>Interaction tip:</strong> Click a variable name declared with <code>const</code> in a code block to open the object structure dialog.
+            Gray text after a property or method describes it; child properties marked with <code>▸</code> can be expanded to the next level.
+          </div>
+
+          <section id="overview">
+            <st-markdown>
+## Overview
+
+`sns1` combines the existing `PeerUser`, `PeerService`, and signed Store into an SNS domain layer,
+without adding a new transport protocol or database.
+
+The module path includes a version number, `/nlib/sns1/index.js`; if an incompatible upgrade is needed later,
+`sns2`, `sns3`, and similar modules can be provided side by side for version-by-version migration.
+
+```text
+PeerUser
+  └─ Sns.open(user)
+       ├─ profiles  → profile (reuses PeerCard)
+       ├─ posts     → blog posts
+       ├─ follows   → follow relationships
+       ├─ likes     → snapshots of explicitly liked posts
+       ├─ user() / square() / followingFeed() → signature verification and aggregate reads
+       └─ like() → explicit user like, with a saved snapshot
+```
+
+| Collection | Writer | Purpose |
+| --- | --- | --- |
+| `profiles` | The user themselves | Current profile (PeerCard) and `stats.followingCount` |
+| `posts` | The author | Blog posts |
+| `follows` | The follower | Follow relationships |
+| `likes` | The liker | Post snapshot signed by the original author |
+
+The default `appId` is `noneos-sns`, and the current data structure version is `1`. All of this is publicly queryable
+signed Store data, so do not use it for private content.
+            </st-markdown>
+          </section>
+
+          <section id="open">
+            <st-markdown>
+## Opening and declaring services
+
+```js
+import { PeerUser } from "/nos/peer/index.js";
+import { Sns } from "/nlib/sns1/index.js";
+
+const user = await PeerUser.ensure("my-account");
+await user.connect("ws://localhost:8081");
+
+const sns = Sns.open(user); // Default appId: "noneos-sns"
+await sns.serve();          // Publish the current profile and declare the noneos-sns service
+
+console.log(sns.profile);   // The current user's PeerCard profile
+console.log(sns.appId);     // The current SNS namespace (default "noneos-sns")
+```
+
+`Sns.open(user, { appId, storage })` can specify a different SNS namespace.
+After `serve()`, other users can find you through service discovery and query the Store records you publicly serve.
+
+```js
+const sns = Sns.open(user, { appId: "my-sns" });
+await sns.serve();
+
+// When finished, close only this SNS service handle
+sns.close();
+```
+            </st-markdown>
+          </section>
+
+          <section id="profile">
+            <st-markdown>
+## Profile
+
+```js
+const myCard = await user.updateCard({
+  name: "Lin Mo",
+  bio: "Writing something.",
+  avatar: "",
+});
+
+await sns.publishProfile();
+
+console.log(myCard.name);   // Display name of the updated PeerCard
+console.log(sns.profile);   // Current PeerCard (same object as user.card)
+```
+
+```js
+const card = await sns.profileOf(otherUserId);
+
+if (!card) {
+  console.log("User is offline or has no public profile"); // Message when card is null
+} else {
+  console.log(card.name, card.bio); // The other user's display name and bio
+}
+```
+
+The profile belongs to the account-level `PeerUser.card` (`sns.profile` and `user.card` are the same
+PeerCard); it is not an SNS-specific profile. First call `user.updateCard(patch)` to modify, sign, and
+save the card, then call `sns.publishProfile()` to publish the latest PeerCard to the SNS
+`profiles` collection. `profileOf(userId)` reads the specified user's profile and returns
+`null` when offline or absent. `serve()` also publishes the current profile.
+            </st-markdown>
+          </section>
+
+          <section id="posts">
+            <st-markdown>
+## Blog posts
+
+```js
+const post = await sns.publishPost({
+  title: "My first blog post",
+  content: "This is the body.",
+});
+
+console.log(post.id, post.authorId, post.updatedAt); // ID, author ID, and update time of the new post
+```
+
+```js
+const edited = await sns.editPost(post.id, {
+  title: "Revised title",
+});
+
+const ok = await sns.deletePost(post.id);
+```
+
+```js
+const page = await sns.myPosts({ limit: 20 });
+
+for (const item of page.records) {
+  console.log(item.id, item.title, item.updatedAt); // ID, title, and update time of each post
+}
+
+if (page.nextCursor) {
+  const next = await sns.myPosts({
+    limit: 20,
+    cursor: page.nextCursor,
+  });
+  console.log(next.records); // Array of post records on the next page
+}
+```
+
+Titles are limited to 120 characters and bodies to 50,000 characters. Editing re-signs the post and generates a new version;
+deleting writes a standard tombstone. `SnsPost` contains `id`, `authorId`, `title`, `content`,
+`createdAt`, `updatedAt`, `version`, and `record`; posts obtained from a like list also have `likedBy`.
+List APIs return `{ records, nextCursor }`.
+            </st-markdown>
+          </section>
+
+          <section id="follows">
+            <st-markdown>
+## Following
+
+```js
+await sns.follow(otherUserId);
+
+console.log(await sns.isFollowing(otherUserId)); // Whether that user is followed (true/false)
+
+const ids = await sns.following();
+console.log(ids); // List of userIds I follow
+
+const followingPage = await sns.followingOf(otherUserId, { limit: 20 });
+for (const follow of followingPage.records) {
+  console.log(follow.userId); // A userId that this user is following
+}
+
+await sns.unfollow(otherUserId);
+```
+
+Follow relationships are signed by the current user and written to the `follows` collection. **The following list is public Store data**:
+as long as you `serve()`, anyone who knows the user ID can read it. `following()` returns your own
+array of followed userIds; `followingOf(userId, { limit, cursor, timeout })` returns a paginated list
+`{ records, nextCursor, errors, partial }` of anyone's follow list; records contain
+`userId`, `updatedAt`, and the raw signed `record`. The following count is read directly from
+`sns.user(userId).followingCount`, with no need to traverse the whole list.
+            </st-markdown>
+          </section>
+
+          <section id="user-page">
+            <st-markdown>
+## User page
+
+```js
+const page = await sns.user(otherUserId, {
+  limit: 20,
+  timeout: 3000,
+});
+
+console.log(page.profile);   // That user's signed profile (PeerCard)
+console.log(page.isFollowing); // Whether I follow that user (true/false)
+console.log(page.followingCount); // How many users that user follows
+
+for (const post of page.posts.records) {
+  console.log("Written by them:", post.title); // Titles of posts written by that user
+}
+
+for (const post of page.likes.records) {
+  console.log("Liked by them:", post.title); // Titles of posts explicitly liked by that user
+}
+
+if (page.partial) {
+  console.warn(page.errors); // Error list when some sources fail to load
+}
+```
+
+Returns:
+
+```js
+{
+  profile,
+  isFollowing,
+  followingCount,
+  posts: { records, nextCursor },
+  likes: { records, nextCursor },
+  errors,
+  partial,
+}
+```
+
+`posts` are blog posts written by the user themselves; `likes` are posts they explicitly liked.
+`followingCount` comes from `stats.followingCount` in that user's profile record;
+after a successful `follow()` / `unfollow()`, the value is recomputed from the full own `follows` records and the
+profile is republished. If an old profile lacks this field, `user()` performs a one-off paginated count.
+Opening your own page reads the local Store directly without any network request.
+            </st-markdown>
+          </section>
+
+          <section id="feeds">
+            <st-markdown>
+## Square and following feed
+
+```js
+const square = await sns.square({ limit: 20 });
+
+for (const post of square.posts) {
+  console.log(post.title, post.authorId, post.likedBy); // Post title, original author ID, liker ID
+}
+
+if (square.partial) {
+  console.warn(square.errors); // Error list when some square sources fail to load
+}
+```
+
+```js
+const feed = await sns.followingFeed({ limit: 20 });
+console.log(feed.posts); // Array of SnsPost from the following feed
+
+const liked = await sns.likedBy(otherUserId, { limit: 20 });
+console.log(liked.records); // Array of SnsPost records explicitly liked by that user
+```
+
+`square()` and `followingFeed()` return `{ posts, errors, partial }`.
+`square()` merges local content, content from online users visible through the current service discovery, and those users'
+liked posts; **there is no global index**, so results may be incomplete. `likedBy(userId)` returns content explicitly liked by the
+specified user, and the posts retain the original author's `authorId`.
+            </st-markdown>
+          </section>
+
+          <section id="likes">
+            <st-markdown>
+## Explicit likes
+
+```js
+const result = await sns.like(otherPost);
+
+console.log(result.post.title); // Title of the liked post
+console.log(result.liked);      // Whether the like succeeded (true)
+
+console.log(await sns.isLiked(otherPost)); // Whether I have liked this post (true/false)
+```
+
+Likes are explicit user actions. They do not depend on follow relationships and are never triggered automatically by "reading".
+
+1. Verify the original author's signature first;
+2. Write the original signed post record as a snapshot into the `likes` collection;
+3. Others can read it from `likedBy()`, the user page's `likes`, or square aggregation results.
+
+```js
+const likedPage = await sns.likedBy(otherUserId, { limit: 20 });
+for (const post of likedPage.records) {
+  console.log(post.title, post.likedBy); // Title of the liked post and the liker's userId
+}
+
+await sns.unlike(otherPost);
+console.log(await sns.isLiked(otherPost)); // Whether it is still liked after unliking (false)
+```
+
+Liking the same post repeatedly is idempotent. A like snapshot is a historical version: if the original author edits or deletes the post,
+the old snapshot neither changes nor disappears automatically. Unfollowing does not delete liked posts; `unlike(post)` only deletes your own like
+record, and copies already sent to others cannot be revoked.
+            </st-markdown>
+          </section>
+
+          <section id="data">
+            <st-markdown>
+## Underlying data conventions
+
+Exported constants:
+
+```js
+import {
+  SNS_APP_ID,
+  SNS_SCHEMA_VERSION,
+  SNS_COLLECTIONS,
+} from "/nlib/sns1/index.js";
+
+console.log(SNS_APP_ID);          // Default SNS appId ("noneos-sns")
+console.log(SNS_SCHEMA_VERSION); // Current SNS schema version (1)
+console.log(SNS_COLLECTIONS);    // Mapping of the four SNS collection names
+```
+
+Default data structure:
+
+| collection | payload |
+| --- | --- |
+| `profiles` | `{ v: 1, card, stats: { followingCount } }` |
+| `posts` | `{ v: 1, title, content }` |
+| `follows` | `{ v: 1, targetId }` |
+| `likes` | `{ v: 1, snapshot: original signed posts record }` |
+
+These conventions belong only to the experimental `sns1` protocol. On read, the outer signature is verified, along with the
+nested original post signature inside a like snapshot; `record.authorId` does not change because of a like.
+            </st-markdown>
+          </section>
+
+          <section id="limits">
+            <st-markdown>
+## Limitations
+
+- No comments, follower lists, notifications, content moderation, or reporting;
+- No global search, trending topics, or stable square pagination across all users;
+- All `serve()`d Store records are visible to anyone who queries them—do not put private content there;
+- Published signed snapshots cannot be forcibly revoked from others;
+- This is an experimental `nlib/sns1` module, not part of the `nos` core signed package, and it may change or be removed in the future.
+
+Back to top: [Sns API overview](#overview) · [API docs home](/showcase/en/api/index.html)
+            </st-markdown>
+          </section>
+        </article>
+      </div>
+    </main>
+    <st-dialog class="api-object-dialog" id="api-object-dialog" auto-close>
+      <h2 slot="headline" class="api-object-dialog-head">
+        <span class="api-object-dialog-kicker">Object structure</span>
+        <strong data-object-name></strong>
+        <span class="api-object-dialog-type" data-object-type></span>
+      </h2>
+      <p class="api-object-dialog-note" data-object-note hidden></p>
+      <div class="api-object-dialog-body" data-object-body></div>
+      <div slot="actions" class="api-object-dialog-actions">
+        <span class="api-object-dialog-foot">Click ▸ to expand child objects · Press Esc or click outside to close</span>
+        <st-button variant="text" data-object-close>Close</st-button>
+      </div>
+    </st-dialog>
+    <script type="module" src="/showcase/en/api/api-object-inspector.js"></script>
+    <script type="module" src="/showcase/shared/api-scrollspy.js"></script>
+  </body>
+</html>

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · PeerUser | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/dialog/dialog.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/api/index.html">API docs</a>
+        <span class="spread">Peer API / PeerUser</span>
+      
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/peer-user.html" aria-current="true">EN</a><a href="/showcase/cn/api/peer-user.html">中文</a></div>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>PeerUser</h1>
+        <p>Local user aggregate root</p>
+      </section>
+      <div class="api-layout">
+              <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/showcase/en/api/peer-user.html" aria-current="page">PeerUser</a>
+          <a href="/showcase/en/api/peer-architecture.html">Architecture</a>
+          <a href="/showcase/en/api/peer-identity.html">PeerIdentity</a>
+          <a href="/showcase/en/api/peer-card.html">PeerCard</a>
+          <a href="/showcase/en/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/en/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/en/api/peer-session.html">PeerSession</a>
+          <a href="/showcase/en/api/peer.html">Peer / Message</a>
+      </nav>
+        <article class="api-doc">
+          <div class="api-note api-object-hint">
+            <strong>Interaction tip:</strong> Click a variable name declared with <code>const</code> or a callback parameter in a code block to open the object structure dialog.
+            Gray text after a property or method describes it; child properties marked with <code>▸</code> can be expanded to the next level.
+          </div>
+
+          <st-markdown>
+# PeerUser
+
+The application entry point. A `PeerUser` owns an identity, a Store, and multiple Relay connections.
+
+> **How to obtain**: `import { PeerUser } from "/nos/peer/index.js"`.
+> All other APIs are obtained from its instance: `user.identity` (PeerIdentity),
+> `user.card` (PeerCard), `user.store` (Store), `user.services` (service discovery),
+> and `user.peer(id)` (Peer).
+
+```js
+import { PeerUser } from "/nos/peer/index.js";
+
+const user = await PeerUser.ensure("my-app");
+await user.connect("ws://localhost:8081");
+
+const blog = await user.openApp("noneos-blog");
+```
+
+## Creating
+
+```js
+await PeerUser.ensure("my-app");     // Required account name
+await PeerUser.ensure("work");       // Another account
+PeerUser.fromIdentity(identity);     // Existing PeerIdentity
+```
+
+## Properties
+
+```js
+user.id;
+user.identity;
+user.card;
+user.state;
+user.services;
+```
+
+## Store and services
+
+```js
+const blog = await user.openApp("noneos-blog");
+await blog.serve();
+
+const peers = await user.services.find("noneos-blog");
+```
+
+## Multiple appIds share one connection
+
+```js
+const blog = await user.openApp("noneos-blog");
+const chat = await user.openApp("noneos-chat");
+```
+
+These two `open()` calls only create two application service handles; they do not each open a WebSocket or RTC connection.
+
+Under the hood it is still the same:
+
+```text
+PeerUser
+  └─ PeerClient (page-side RPC)
+       └─ PeerCore (account-level Worker)
+            ├─ Relay connections × N
+            └─ one PeerSession per peer (Relay/RTC candidate links)
+```
+
+- `open()` itself does not go online
+- A session is established only on the first query to a user
+- When blog and chat query the same user, they reuse the same `Peer`
+- Messages are routed by `appId` to their respective `ServiceStore`
+- `blog.close()` only stops that service listener; it does not disconnect the user's connection
+- Only `user.close()` closes all connections
+
+## Relay scoring
+
+```js
+await user.probeNow();
+
+const stats = await user.relayStats();
+for (const item of stats) {
+  console.log(item.rtt, item.failureRate, item.state); // RTT, failure rate, and connection state of a Relay
+}
+```
+
+Relays periodically perform lightweight RTT probes; `peer()` prefers the better-scoring connection. The current score is based on the EWMA of Relay query RTT and the failure rate, and does not represent actual RTC round-trip latency.
+
+## Reconnecting
+
+```js
+await user.disconnect("ws://localhost:8081");
+const node = await user.reconnect("ws://localhost:8081");
+
+user.state; // open / connecting / reconnecting / closed
+```
+
+When a Relay closes unexpectedly, the Runtime automatically reconnects with exponential backoff and re-announces any appIds already served with `serve()`.
+
+## Messages
+
+```js
+const peer = user.peer(remoteUserId);
+peer.on("message", (message) => console.log(message.text)); // Log the message text when a message arrives
+
+await user.send(remoteUserId, "hello");
+```
+
+## Closing
+
+```js
+await user.close();
+```
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+    <st-dialog class="api-object-dialog" id="api-object-dialog" auto-close>
+      <h2 slot="headline" class="api-object-dialog-head">
+        <span class="api-object-dialog-kicker">Object structure</span>
+        <strong data-object-name></strong>
+        <span class="api-object-dialog-type" data-object-type></span>
+      </h2>
+      <p class="api-object-dialog-note" data-object-note hidden></p>
+      <div class="api-object-dialog-body" data-object-body></div>
+      <div slot="actions" class="api-object-dialog-actions">
+        <span class="api-object-dialog-foot">Click ▸ to expand child objects · Press Esc or click outside to close</span>
+        <st-button variant="text" data-object-close>Close</st-button>
+      </div>
+    </st-dialog>
+    <script type="module" src="/showcase/en/api/api-object-inspector.js"></script>
+  </body>
+</html>

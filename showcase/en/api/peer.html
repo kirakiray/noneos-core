@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · Peer / PeerMessage | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/dialog/dialog.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/api/index.html">API docs</a>
+        <span class="spread">Peer API / Peer / PeerMessage</span>
+      
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/peer.html" aria-current="true">EN</a><a href="/showcase/cn/api/peer.html">中文</a></div>
+      </header>
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>Peer / PeerMessage</h1>
+        <p>Remote user handle</p>
+      </section>
+      <div class="api-layout">
+              <nav class="api-nav">
+          <strong>Peer API</strong>
+          <a href="/showcase/en/api/peer-user.html">PeerUser</a>
+          <a href="/showcase/en/api/peer-architecture.html">Architecture</a>
+          <a href="/showcase/en/api/peer-identity.html">PeerIdentity</a>
+          <a href="/showcase/en/api/peer-card.html">PeerCard</a>
+          <a href="/showcase/en/api/peer-credential.html">PeerCredential</a>
+          <a href="/showcase/en/api/peer-service.html">PeerService / Store</a>
+          <a href="/showcase/en/api/peer-session.html">PeerSession</a>
+          <a href="/showcase/en/api/peer.html" aria-current="page">Peer / Message</a>
+      </nav>
+        <article class="api-doc">
+          <div class="api-note api-object-hint">
+            <strong>Interaction tip:</strong> Click a variable name declared with <code>const</code> or a callback parameter in a code block to open the object structure dialog.
+            Gray text after a property or method describes it; child properties marked with <code>▸</code> can be expanded to the next level.
+          </div>
+
+          <st-markdown>
+# Peer / PeerMessage
+
+> **How to obtain**: From an instance—`user.peer(remoteUserId)` returns a **Peer**;
+> the return value of `user.services.find()` is also **Peer[]**;
+> the callback parameter of `peer.on("message")` is a **PeerMessage**.
+> For types you can also use `import { Peer, PeerMessage, MessageReceipt } from "/nos/peer/index.js"`.
+
+```js
+const peer = user.peer(remoteUserId);
+
+peer.id;
+peer.state;
+peer.card;
+
+peer.on("message", (message) => console.log(message.text)); // Log the message text when a message arrives
+peer.on("card", (card) => console.log(card.name)); // Log the display name when the peer's card is updated
+peer.on("state", ({ state }) => {});
+```
+
+## Sending
+
+```js
+await peer.sendText("hello");
+await peer.sendJson({ type: "ping" });
+```
+
+## Health
+
+```js
+const rtt = await peer.ping();
+
+peer.rtt;        // Most recent end-to-end RTT
+peer.transport;  // "relay" | "rtc"
+```
+
+## Messages
+
+```js
+message.from;        // Sender userId
+message.via;         // "relay" | "rtc"
+message.seq;
+message.data;        // Uint8Array
+message.text;
+message.json();
+message.byteLength;
+```
+
+          </st-markdown>
+        </article>
+      </div>
+    </main>
+    <st-dialog class="api-object-dialog" id="api-object-dialog" auto-close>
+      <h2 slot="headline" class="api-object-dialog-head">
+        <span class="api-object-dialog-kicker">Object structure</span>
+        <strong data-object-name></strong>
+        <span class="api-object-dialog-type" data-object-type></span>
+      </h2>
+      <p class="api-object-dialog-note" data-object-note hidden></p>
+      <div class="api-object-dialog-body" data-object-body></div>
+      <div slot="actions" class="api-object-dialog-actions">
+        <span class="api-object-dialog-foot">Click ▸ to expand child objects · Press Esc or click outside to close</span>
+        <st-button variant="text" data-object-close>Close</st-button>
+      </div>
+    </st-dialog>
+    <script type="module" src="/showcase/en/api/api-object-inspector.js"></script>
+  </body>
+</html>

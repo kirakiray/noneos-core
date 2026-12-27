@@ -24,7 +24,7 @@
 | `nos-tool/` | 内置工具集（file-explore、system-info、locale-text-tool、rtc-tool、peer-sandbox、peer-store-sandbox、sns、sns-multi）；任何基于 noneos-core 的系统都可通过 `/nos-tool/` 直接使用 |
 | `.agents/skills/` | Skill 知识库（`noneos-core-docs` 等） |
 | `tests/` | sibyl-test 测试用例（peer / fs / storage / crypto / sw / 安装信任） |
-| `showcase/` | 官网展示：`cases/` 交互式案例、`api/` API 文档与结构图 |
+| `showcase/` | 官网展示：`cn/`、`en/` 双语页面（`cases/` 交互式案例、`api/` API 文档与结构图、`articles/` 架构文章），`shared/` 存放跨语言 CSS 与辅助脚本；根 `index.html` 只做语言入口，按 `localStorage.lang` 或浏览器语言跳转到 `/cn/` 或 `/en/` |
 | `scripts/` | 构建/打包/测试脚本 |
 
 ### 运行时虚拟路径（由 Service Worker 在运行时映射，**仓库内不存在**）
@@ -44,7 +44,7 @@
 
 | 文件 | 角色 | 是否需手动修改 |
 |------|------|---------------|
-| `/index.html` | 项目入口 HTML | 是（页面初始化逻辑） |
+| `/index.html` | 语言入口 HTML：按 `localStorage.lang` 或浏览器语言跳转到 `/cn/` 或 `/en/` | 是（语言入口逻辑） |
 | `/sw.js` | SW 注册桥接文件：`importScripts("/sw/dist.js")` | 仅 import 行（不要改成 dist.min.js） |
 | `/nos.json` | 在线版本与哈希清单（构建产物，由 `scripts/pack-nos.js` 生成） | 否（构建生成） |
 | `nlib/<pkg>/nos-pkg.json` | 每个 nlib 包的独立文件哈希清单与签名（构建产物，由 `scripts/sign-nlib-hashes.js` 生成，SW 只加载当前使用包的清单） | 否（构建生成） |

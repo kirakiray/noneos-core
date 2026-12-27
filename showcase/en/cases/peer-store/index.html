@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Case 03 · Find the author with find, then pull the blog | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nlib/nos-version/nos-version.html"></l-m>
+    <style>
+      @media (min-width: 1181px) {
+        .case-layout.store-layout {
+          grid-template-columns: 220px minmax(0, 1fr) minmax(360px, 440px);
+        }
+      }
+
+      .store-posts {
+        display: grid;
+        gap: 10px;
+      }
+
+      .store-post {
+        padding: 12px;
+        border: 1px solid var(--md-sys-color-outline-variant);
+        border-radius: 12px;
+        background: var(--md-sys-color-surface-container-low);
+      }
+
+      .store-post h3 {
+        margin: 0 0 6px;
+        font-size: 0.84rem;
+      }
+
+      .store-post p {
+        margin: 0;
+        font-size: 0.76rem;
+        line-height: 1.6;
+        color: var(--md-sys-color-on-surface-variant);
+      }
+
+      .store-post-meta {
+        margin-top: 8px;
+        font-size: 0.66rem;
+        color: var(--md-sys-color-primary);
+      }
+    </style>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/en/">← Back to NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 03 / 10</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/cases/peer-store/index.html" aria-current="true">EN</a><a href="/showcase/cn/cases/peer-store/index.html">中文</a></div></div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Peer store</div>
+        <h1>Find the author's userId first, then pull the blog</h1>
+        <p>
+          Author B writes the blog to a local Store and serves it to others. Reader A first uses
+          <code>find()</code> to get the author's userId, then uses that userId to pull the matching
+          <code>posts</code> records.
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerUser</span>
+          <span class="case-tag">Store</span>
+          <span class="case-tag">services.find</span>
+          <span class="case-tag">userId</span>
+        </div>
+      </section>
+
+      <main class="case-layout store-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head">
+            <strong>Demo steps</strong>
+            <span id="case-counter">1 / 4</span>
+          </div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">
+              Code log
+              <span>Keeps every step</span>
+            </div>
+            <div class="case-code">
+              <st-markdown id="case-code"></st-markdown>
+            </div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>Load the author and reader</h2>
+              <div class="case-copy">
+                <p>
+                  A is the reader and B is the author. Each account starts its own
+                  <code>PeerUser</code>; after connecting, they exchange identity cards.
+                </p>
+                <div class="case-callout">
+                  This step only prepares the connection; no posts have been published or pulled yet.
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Reconnect</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>Author writes the blog to the local Store</h2>
+              <div class="case-copy">
+                <p>
+                  B opens the blog service, writes two posts, and calls <code>serve()</code>
+                  to declare the service to Relay. That is what lets other users discover B through <code>find()</code>.
+                </p>
+                <div class="case-callout">
+                  <code>put()</code> only writes locally; <code>serve()</code> is what makes B appear in service discovery.
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Republish</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>Find the author's userId with find</h2>
+              <div class="case-copy">
+                <p>
+                  A opens the same blog service and queries online authors with <code>find()</code>.
+                  It returns <code>Peer[]</code>; the application layer picks the
+                  <code>userId</code> it needs.
+                </p>
+                <p>
+                  This is the "find the person" step: know who they are first, then decide whose data to pull.
+                </p>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Search again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>Pull the blog using the userId list</h2>
+              <div class="case-copy">
+                <p>
+                  A passes the <code>userId</code> list from the previous step to
+                  <code>store.query({ from: userIds })</code>.
+                  Store requests <code>posts</code> from those authors and returns the records after verifying signatures.
+                </p>
+                <div class="case-callout">
+                  The application layer doesn't need to know where the data lives; it only needs "author userId list + collection".
+                </div>
+              </div>
+              <div class="case-actions">
+                <st-button variant="outlined" class="case-run">Pull again</st-button>
+                <span class="spacer"></span>
+              </div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">Previous</st-button>
+            <st-button id="case-next">Next</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">
+              Service discovery
+              <span id="case-status" class="case-status">Waiting to run</span>
+            </div>
+            <div class="case-result" id="discovery-result">
+              <div class="case-result-empty">Online author userIds appear after connecting.</div>
+            </div>
+          </section>
+          <section class="case-side-card">
+            <div class="case-side-head">
+              Blog records
+              <span id="record-count">0</span>
+            </div>
+            <div class="case-result" id="record-result">
+              <div class="case-result-empty">The author's blog records appear after step 4.</div>
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerUser } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/en/cases/wizard.js";
+
+      // Local default Relay
+      const RELAY_URL = "ws://localhost:8081";
+      const SERVICE_ID = "noneos-case-blog";
+      const samplePosts = [
+        {
+          id: "browser-blog",
+          title: "Why I put my blog in the browser",
+          body: "Because the content, identity, and connection can belong to the reader, not to some platform's database.",
+        },
+        {
+          id: "peer-store",
+          title: "Peer Store: separate stored data from real-time connections",
+          body: "Posts live on the author's device first and are pulled by readers when needed; real-time chat uses a separate Live channel.",
+        },
+      ];
+
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const discoveryResult = $("#discovery-result");
+      const recordResult = $("#record-result");
+      const discoverySteps = createStepResults(discoveryResult, "Online author userIds appear after connecting.");
+      const recordSteps = createStepResults(recordResult, "The author's blog records appear after step 4.");
+      const recordCount = $("#record-count");
+      let userA;
+      let userB;
+      let blogA;
+      let blogB;
+      let authors = [];
+      let feed = [];
+
+      const escapeHtml = (value) =>
+        String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      async function closeNodes() {
+        authors = [];
+        feed = [];
+        discoverySteps.clear();
+        recordSteps.clear();
+        recordCount.text = "0";
+        for (const node of [userA, userB]) {
+          try {
+            await node?.close();
+          } catch {
+            // Ignore close errors when the connection is already gone
+          }
+        }
+        userA = null;
+        userB = null;
+        blogA = null;
+        blogB = null;
+      }
+
+      async function connect() {
+        await closeNodes();
+        userA = await PeerUser.ensure("store-owner");
+        userB = await PeerUser.ensure("store-author");
+        await userA.updateCard({ name: "Reader A", bio: "Looking for blogs" });
+        await userB.updateCard({ name: "Author B", bio: "Writing a blog in the browser" });
+
+        try {
+          await Promise.all([
+            userA.connect(RELAY_URL),
+            userB.connect(RELAY_URL),
+          ]);
+        } catch (error) {
+          await closeNodes();
+          throw error;
+        }
+
+        setStatus(status, "Connected", "ok");
+        discoverySteps.set(0, "Connection complete", `
+          <div class="case-log" style="margin: 0; max-height: 220px">
+            <div><strong>Reader A</strong> ${userA.card.name}</div>
+            <div><strong>Author B</strong> ${userB.card.name}</div>
+            <div><strong>Author userId</strong> ${userB.id}</div>
+          </div>`);
+      }
+
+      async function publish() {
+        if (!userA || !userB) throw new Error("Connect first");
+
+        blogB = await userB.openApp(SERVICE_ID);
+        await blogB.serve();
+
+        const posts = blogB.store.collection("posts");
+        for (const post of samplePosts) {
+          await posts.put(
+            { title: post.title, body: post.body },
+            { id: post.id },
+          );
+        }
+
+        const local = await posts.listLocal({ limit: 20 });
+        setStatus(status, "Published locally", "ok");
+        discoverySteps.set(1, "Published by the author locally", `
+          <div class="case-log" style="margin: 0; max-height: 220px">
+            <div><strong>Author's local records</strong> ${local.length}</div>
+            <div><strong>Author userId</strong> ${userB.id}</div>
+            <div><strong>Service</strong> ${SERVICE_ID}</div>
+          </div>`);
+      }
+
+      async function findAuthors() {
+        if (!userA) throw new Error("Connect first");
+
+        blogA = await userA.openApp(SERVICE_ID);
+        authors = await blogA.find();
+        if (authors.length === 0) throw new Error("No online author found");
+
+        feed = [];
+        recordSteps.clear();
+        recordCount.text = "0";
+
+        const userIds = authors.map((author) => author.id);
+        setStatus(status, "Author found", "ok");
+        discoverySteps.set(2, "Service discovery result", `
+          <div class="case-log" style="margin: 0; max-height: 240px">
+            <div><strong>appId</strong> ${SERVICE_ID}</div>
+            <div><strong>Online authors</strong> ${authors.length}</div>
+            <div><strong>userIds</strong></div>
+            <pre class="case-response" style="max-height: none">${escapeHtml(JSON.stringify(userIds, null, 2))}</pre>
+          </div>`);
+      }
+
+      async function pullPosts() {
+        if (!blogA || authors.length === 0) {
+          throw new Error("Find an author with find first");
+        }
+
+        const userIds = authors.map((author) => author.id);
+        feed = await blogA.store.query({
+          from: userIds,
+          collection: "posts",
+          limit: 20,
+        });
+
+        setStatus(status, "Records pulled", "ok");
+        recordCount.text = `${feed.length} posts`;
+        recordSteps.set(3, "Pulled blog records", `
+          <div class="store-posts">
+            ${feed
+              .map(
+                (record) => `
+                  <article class="store-post">
+                    <h3>${escapeHtml(record.payload?.title || record.id)}</h3>
+                    <p>${escapeHtml(record.payload?.body || "")}</p>
+                    <div class="store-post-meta">
+                      ${escapeHtml(record.updatedAt)} · Author ${escapeHtml(record.authorId.slice(0, 10))}…
+                    </div>
+                  </article>`,
+              )
+              .join("")}
+          </div>`);
+      }
+
+      const steps = [
+        { title: "Load the author and reader", description: "Two PeerUsers" },
+        { title: "Author publishes locally", description: "store.put + serve" },
+        { title: "Find the author's userId", description: "Service discovery" },
+        { title: "Pull by userId", description: "store.query" },
+      ];
+
+      const wizard = createCaseWizard({
+        steps,
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            if (index === 0) {
+              if (wizard.current === index) setStatus(status, "Connecting", "busy");
+              codeHistory.set(index, "Connect the author and reader", `import { PeerUser } from "/nos/peer/index.js";
+
+const RELAY_URL = "ws://localhost:8081";
+const SERVICE_ID = "noneos-case-blog";
+
+const userA = await PeerUser.ensure("store-owner");
+const userB = await PeerUser.ensure("store-author");
+
+await userA.connect(RELAY_URL);
+await userB.connect(RELAY_URL);
+
+console.log(userA.relayStats().length, userB.relayStats().length);`);
+              await connect();
+              return;
+            }
+
+            if (index === 1) {
+              if (wizard.current === index) setStatus(status, "Publishing", "busy");
+              codeHistory.set(index, "Author publishes", `const blogB = await userB.openApp(SERVICE_ID);
+
+// Declare to Relay: let readers discover B through services.find
+await blogB.serve();
+
+const posts = blogB.store.collection("posts");
+
+await posts.put(
+  { title: "Why put a blog in the browser", body: "..." },
+  { id: "browser-blog" },
+);
+
+console.log(await posts.listLocal({ limit: 20 }));`);
+              await publish();
+              return;
+            }
+
+            if (index === 2) {
+              if (wizard.current === index) setStatus(status, "Searching for authors", "busy");
+              codeHistory.set(index, "Find the author's userId", `const blogA = await userA.openApp(SERVICE_ID);
+
+const authors = await blogA.find();
+const userIds = authors.map((author) => author.id);
+
+console.log(userIds);
+// [
+//   "e07e126fe6af...",
+//   "7c3a07f9385b..."
+// ]`);
+              await findAuthors();
+              return;
+            }
+
+            if (wizard.current === index) setStatus(status, "Pulling", "busy");
+            codeHistory.set(index, "Pull by userId", `const userIds = authors.map((author) => author.id);
+
+const feed = await blogA.store.query({
+  from: userIds,
+  collection: "posts",
+  limit: 20,
+});
+
+console.log(feed);
+// [
+//   {
+//     id: "browser-blog",
+//     appId: "noneos-case-blog",
+//     collection: "posts",
+//     authorId: "7c3a07f9385b...",
+//     updatedAt: "2026-11-29T...",
+//     payload: { title: "...", body: "..." },
+//     signature: "..."
+//   }
+// ]`);
+            await pullPosts();
+          } catch (error) {
+            setStatus(status, "Run failed", "err");
+            discoverySteps.clear();
+            discoveryResult.html = `
+              <div class="case-result-empty" style="color: var(--md-sys-color-error)">
+                ${escapeHtml(error?.message || error)}
+              </div>`;
+          }
+        },
+      });
+
+      document.querySelectorAll(".case-run").forEach((element) => {
+        $(element).on("click", () => wizard.rerun());
+      });
+      wizard.start();
+    </script>
+  </body>
+</html>

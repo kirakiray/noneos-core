@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NoneOS Core</title>
+    <link rel="alternate" hreflang="zh-CN" href="/cn/" />
+    <link rel="alternate" hreflang="en" href="/en/" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/packages/router/dist/router.min.js"></script>
+    <link rel="stylesheet" href="/home/home.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+  </head>
+  <body>
+    <div id="loading" class="loading-container">
+      <div class="spinner"></div>
+    </div>
+
+    <main class="wrap">
+      <header class="top">
+        <a class="brand" href="/cn/">
+          <span class="brand-mark">N</span>
+          <span>NoneOS Core</span>
+        </a>
+        <div class="top-right">
+          <div class="lang-switch" role="group" aria-label="语言">
+            <a href="/cn/" aria-current="true">中文</a>
+            <a href="/en/">EN</a>
+          </div>
+          <a class="top-link" href="/showcase/cn/api/index.html">API</a>
+          <nos-version auto-install></nos-version>
+        </div>
+      </header>
+
+      <section class="intro">
+        <div class="eyebrow">BROWSER-NATIVE RUNTIME</div>
+        <h1>浏览器里的应用容器</h1>
+        <p>
+          用 OPFS 存文件，用 ECDSA 建身份，用 PeerUser 连接用户。
+          没有后端安装，打开网页就能运行与互联。
+        </p>
+        <a class="article-link" href="/showcase/cn/articles/peer-network.html">阅读：Peer 网络连接与数据流 →</a>
+      </section>
+
+      <section class="cases">
+        <a class="case-row" href="/showcase/cn/cases/fs-browser-open/index.html">
+          <span class="case-num">01</span>
+          <div>
+            <h2>写入文件，浏览器打开</h2>
+            <p>把 HTML 写进 OPFS，再通过 <code>/$cases-demo/hello.html</code> GET 打开。</p>
+            <div class="case-tags"><span>nos/fs</span><span>OPFS</span><span>实时预览</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/cn/cases/user-profile/index.html">
+          <span class="case-num">02</span>
+          <div>
+            <h2>创建用户，更新资料</h2>
+            <p>生成 ECDSA 身份、查看 userId，直接更新 identity.card 上的昵称和简介。</p>
+            <div class="case-tags"><span>PeerUser</span><span>userId</span><span>PeerCard</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/cn/cases/peer-connect/index.html">
+          <span class="case-num">03</span>
+          <div>
+            <h2>第一层：连接与直发</h2>
+            <p>PeerUser 连上 Relay，通过 PeerSession 直接发送消息；RTC 可用时自动升级，失败回退 WebSocket。</p>
+            <div class="case-tags"><span>PeerUser</span><span>PeerSession</span><span>sendJson</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/cn/cases/peer-store-layer/index.html">
+          <span class="case-num">04</span>
+          <div>
+            <h2>第二层：服务与数据</h2>
+            <p>openApp + serve 声明服务，find 发现作者，queryPage 拉取并验证签名记录。</p>
+            <div class="case-tags"><span>Store</span><span>find</span><span>queryPage</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/cn/cases/peer-user/index.html">
+          <span class="case-num">05</span>
+          <div>
+            <h2>一个身份，多条 Relay</h2>
+            <p>PeerUser 跟着身份走，服务一次打开，跨多条 Relay 声明与发现。</p>
+            <div class="case-tags"><span>PeerUser</span><span>multi-relay</span><span>service</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/cn/cases/signature/index.html">
+          <span class="case-num">06</span>
+          <div>
+            <h2>签名与验签</h2>
+            <p>用 PeerUser 的 ECDSA 私钥签名，再用公钥验证；篡改内容后验签失败。</p>
+            <div class="case-tags"><span>PeerUser</span><span>sign()</span><span>verifySignature()</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+
+        <a class="case-row" href="/showcase/cn/cases/credential/index.html">
+          <span class="case-num">07</span>
+          <div>
+            <h2>可验证凭证</h2>
+            <p>签发自带公钥和签名的 PeerCredential，data 可承载权限、勋章、关注或设备配对，并验证对象是否被篡改。</p>
+            <div class="case-tags"><span>PeerCredential</span><span>custom data</span><span>tamper detection</span></div>
+          </div>
+          <span class="case-arrow">↗</span>
+        </a>
+      </section>
+
+      <section class="lib-section">
+        <div class="lib-head">
+          <h2>官方在线库 nlib</h2>
+          <p>不需要打包进应用，按需加载。按能力分组使用，不要把所有组件堆在同一个入口里。</p>
+        </div>
+        <div class="lib-groups">
+          <a class="lib-card" href="/showcase/cn/cases/nos-version/index.html">
+            <div class="lib-card-head">
+              <h3>安装 / 升级</h3>
+              <span>↗</span>
+            </div>
+            <p><code>&lt;nos-version&gt;</code> 负责版本检测、安装和升级，支持自动安装与事件回调。</p>
+            <div class="lib-tags"><span>nos-version</span><span>CDN</span><span>auto-install</span></div>
+          </a>
+          <a class="lib-card" href="/showcase/cn/cases/locale-text/index.html">
+            <div class="lib-card-head">
+              <h3>多语言</h3>
+              <span>↗</span>
+            </div>
+            <p><code>&lt;locale-text&gt;</code> 管模板文案，<code>getLocaleText()</code> 管脚本动态文案。</p>
+            <div class="lib-tags"><span>locale-text</span><span>i18n</span><span>setLang</span></div>
+          </a>
+          <a class="lib-card" href="/showcase/cn/cases/n-icon/index.html">
+            <div class="lib-card-head">
+              <h3>图标</h3>
+              <span>↗</span>
+            </div>
+            <p><code>&lt;n-icon&gt;</code> 按需加载图标，并用 <code>nos/storage</code> 做持久化缓存。</p>
+            <div class="lib-tags"><span>n-icon</span><span>mdi</span><span>cache</span></div>
+          </a>
+        </div>
+      </section>
+
+      <section class="lib-section">
+        <div class="lib-head">
+          <h2>官方工具 nos-tool</h2>
+          <p>内置页面级工具，直接通过 <code>/nos-tool/</code> 使用，不需要额外安装。</p>
+        </div>
+
+        <div class="lib-group-label">文件与系统</div>
+        <div class="lib-groups lib-groups--two">
+          <a class="lib-card" href="/nos-tool/file-explore/">
+            <div class="lib-card-head">
+              <h3>File Explore</h3>
+              <span>↗</span>
+            </div>
+            <p>浏览、导入、下载和删除 OPFS 文件，查看目录与文件详情。</p>
+            <div class="lib-tags"><span>file-explore</span><span>OPFS</span><span>文件管理</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/system-info/">
+            <div class="lib-card-head">
+              <h3>System Info</h3>
+              <span>↗</span>
+            </div>
+            <p>查看本地 / 在线版本、Service Worker 与安装状态，执行更新和完整系统安装。</p>
+            <div class="lib-tags"><span>system-info</span><span>版本</span><span>SW</span></div>
+          </a>
+        </div>
+
+        <div class="lib-group-label">网络实验</div>
+        <div class="lib-groups lib-groups--two">
+          <a class="lib-card" href="/nos-tool/peer-sandbox/">
+            <div class="lib-card-head">
+              <h3>Peer Sandbox</h3>
+              <span>↗</span>
+            </div>
+            <p>默认创建多个 PeerUser 并连接 Relay，点击发送随机消息，实时查看对方收到的内容和 RTC / Relay 链路。</p>
+            <div class="lib-tags"><span>peer-sandbox</span><span>PeerUser</span><span>RTC / Relay</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/peer-store-sandbox/">
+            <div class="lib-card-head">
+              <h3>Store Sandbox</h3>
+              <span>↗</span>
+            </div>
+            <p>作者打开 appId 并 serve，读者 find / queryPage 拉取并验证签名记录。</p>
+            <div class="lib-tags"><span>peer-store-sandbox</span><span>Store</span><span>queryPage</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/sns/">
+            <div class="lib-card-head">
+              <h3>SNS 试验场</h3>
+              <span>↗</span>
+            </div>
+            <p>基于试验性 sns1 的社交网络：写博客、逛广场、关注作者，并主动点赞保留可被他人读取的签名帖子快照。</p>
+            <div class="lib-tags"><span>sns</span><span>sns1</span><span>关注 / 点赞</span></div>
+          </a>
+        </div>
+
+        <div class="lib-group-label">开发辅助</div>
+        <div class="lib-groups lib-groups--two">
+          <a class="lib-card" href="/nos-tool/locale-text-tool/">
+            <div class="lib-card-head">
+              <h3>Locale Text Tool</h3>
+              <span>↗</span>
+            </div>
+            <p>扫描页面中的 <code>&lt;locale-text&gt;</code> 和 <code>getLocaleText()</code>，提取文案到 <code>locale-text.json</code>。</p>
+            <div class="lib-tags"><span>locale-text-tool</span><span>i18n</span><span>提取</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/rtc-tool/">
+            <div class="lib-card-head">
+              <h3>RTC Tool</h3>
+              <span>↗</span>
+            </div>
+            <p>管理 WebRTC 的 STUN / TURN 服务器列表，检查配置和连通性。</p>
+            <div class="lib-tags"><span>rtc-tool</span><span>STUN / TURN</span><span>RTC</span></div>
+          </a>
+
+        </div>
+      </section>
+
+      <section class="meta">
+        <div class="meta-card">
+          <h3>本机 Peer 身份</h3>
+          <p>ECDSA P-256，私钥只保存在本机浏览器。</p>
+          <code class="peer-id" id="peer-id">loading...</code>
+        </div>
+        <div class="meta-card">
+          <h3>文件系统</h3>
+          <p>用 File Explore 浏览、导入和下载 OPFS 文件。</p>
+          <a class="meta-link" href="/nos-tool/file-explore/">打开 File Explore →</a>
+        </div>
+      </section>
+
+      <footer>
+        <span>NoneOS Core 5.0</span>
+        <span>·</span>
+        <span>浏览器原生应用容器</span>
+      </footer>
+    </main>
+
+    <script type="module" src="/home/home.js"></script>
+  </body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Icons with n-icon | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <style>
+      .nlib-wrap { width: min(900px, calc(100% - 32px)); margin: 0 auto; padding: 26px 0 60px; }
+      .nlib-code { margin: 14px 0; padding: 14px; overflow: auto; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; background: var(--md-sys-color-surface-container-lowest); font: .78rem/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+      .nlib-demo { margin: 16px 0; padding: 18px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-low); }
+      .nlib-demo h2 { margin: 0 0 10px; font-size: 1rem; }
+      .nlib-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .nlib-note { color: var(--md-sys-color-on-surface-variant); font-size: .8rem; line-height: 1.7; }
+    </style>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/en/">← Back to NoneOS Core</a>
+        <div class="case-topbar-meta"><span>nlib / n-icon</span><div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/cases/n-icon/index.html" aria-current="true">EN</a><a href="/showcase/cn/cases/n-icon/index.html">中文</a></div></div>
+      </header>
+      <section class="case-hero">
+        <div class="case-eyebrow">nlib</div>
+        <h1>Icons with n-icon</h1>
+        <p>Import the icon component, then pick an icon with the icon attribute.</p>
+      </section>
+      <main class="nlib-wrap">
+        <section class="case-panel">
+          <div class="case-copy">
+            <p><code>&lt;n-icon&gt;</code> loads icons on demand and caches the icon data with <code>nos/storage</code>.</p>
+          </div>
+          <pre class="nlib-code">&lt;l-m src="/nlib/n-icon/n-icon.html"&gt;&lt;/l-m&gt;
+
+&lt;n-icon icon="mdi:home"&gt;&lt;/n-icon&gt;
+&lt;n-icon icon="mdi:account"&gt;&lt;/n-icon&gt;</pre>
+        </section>
+        <section class="nlib-demo">
+          <h2>Live example</h2>
+          <div style="display:flex;gap:18px;align-items:center;font-size:1.6rem">
+            <n-icon icon="mdi:home"></n-icon>
+            <n-icon icon="mdi:account"></n-icon>
+            <n-icon icon="mdi:heart"></n-icon>
+          </div>
+        </section>
+        <l-m src="/nlib/n-icon/n-icon.html"></l-m>
+      </main>
+    </div>
+    <script type="module">
+      import { highlightNlibCode } from "/showcase/shared/nlib-code.js";
+      highlightNlibCode();
+    </script>
+  </body>
+</html>
