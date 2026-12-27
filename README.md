@@ -238,7 +238,7 @@ Key references:
 | `npm run relay` | Start the new Rust relay server (default port 8081) |
 | `npm run test:relay` | Run Rust relay tests |
 | `npm run test:peer` | Run Stage 1/2 PeerSession tests |
-| `npm run test:sns` | Run SNS multi-origin browser integration tests (requires `npm run static` + `npm run relay`) |
+| `npm run test:sns` | Run SNS API and multi-origin browser integration tests (requires `npm run static` + `npm run relay`) |
 | `npm run test` | Run browser-based test suites (`sb-test`) |
 
 > **Important**: after changing anything under `sw/src/`, you must re-run `npm run build:sw` (or keep `npm run watch:sw` running), otherwise the deployed service worker won't pick up the change.

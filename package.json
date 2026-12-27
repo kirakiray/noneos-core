@@ -25,7 +25,7 @@
     "watch:sw": "rollup -c -w",
     "test": "node scripts/run-tests.js",
     "test:peer": "node --test tests/peer/*.node.test.mjs",
-    "test:sns": "PLAYWRIGHT_BROWSERS_PATH=$PWD/.pw-browsers sb-test -p 3102 -f tests/sns/sns1.multi-origin-*.sb.html --browsers chrome",
+    "test:sns": "PLAYWRIGHT_BROWSERS_PATH=$PWD/.pw-browsers sb-test -p 3102 -f tests/sns/sns1*.sb.html --browsers chrome",
     "relay": "cd server/relay && cargo run",
     "test:relay": "cd server/relay && cargo test",
     "test:all": "BROWSER=chrome,webkit,firefox node scripts/run-tests.js",

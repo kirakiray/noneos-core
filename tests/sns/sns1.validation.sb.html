@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SNS Kit · 输入校验与幂等返回</title>
+    <script type="module" src="/node_modules/sibyl-test/components/sb-test.mjs"></script>
+  </head>
+  <body>
+    <h1>SNS Kit · 输入校验与幂等返回</h1>
+
+    <sb-test name="输入校验、缺失记录与幂等返回">
+      <template>
+        <script type="module">
+          import { PeerUser } from "/nos/peer/index.js";
+          import { Sns } from "/nos-lib/sns1/index.js";
+          import { uniqueSuffix, rejectsWith } from "/tests/sns/sns1-test-utils.js";
+
+          let user;
+          try {
+            user = await PeerUser.ensure(`sns-validation-${uniqueSuffix()}`);
+            const sns = Sns.open(user);
+
+            const openInvalidOwner = await rejectsWith(() => Sns.open(null), /PeerUser-like owner/);
+            const openInvalidAppId = await rejectsWith(() => Sns.open(user, { appId: "" }), /appId/);
+            const invalidDraftType = await rejectsWith(() => sns.publishPost(null), /must be an object/);
+            const missingTitle = await rejectsWith(() => sns.publishPost({ content: "x" }), /title/);
+            const titleWrongType = await rejectsWith(() => sns.publishPost({ title: 1, content: "x" }), /title/);
+            const blankTitle = await rejectsWith(() => sns.publishPost({ title: "   ", content: "x" }), /title is required/);
+            const longTitle = await rejectsWith(() => sns.publishPost({ title: "x".repeat(121), content: "x" }), /120/);
+            const missingContent = await rejectsWith(() => sns.publishPost({ title: "x" }), /content/);
+            const blankContent = await rejectsWith(() => sns.publishPost({ title: "x", content: "   " }), /content is required/);
+            const longContent = await rejectsWith(
+              () => sns.publishPost({ title: "x", content: "x".repeat(50001) }),
+              /50000/,
+            );
+
+            const maxTitle = await sns.publishPost({ title: "x".repeat(120), content: "max title allowed" });
+            const trimmed = await sns.publishPost({ title: "  Trimmed  ", content: "  content  " });
+            const trimOk = trimmed.title === "Trimmed"
+              && trimmed.content === "  content  "
+              && trimmed.authorId === user.id
+              && trimmed.version === 1;
+            const postShapeOk = typeof trimmed.id === "string"
+              && trimmed.record?.authorId === user.id
+              && typeof trimmed.record?.signature === "string";
+
+            const edited = await sns.editPost(trimmed.id, { title: "Edited" });
+            const partialEditOk = edited.title === "Edited"
+              && edited.content === "  content  "
+              && edited.version === 2;
+            const emptyEdit = await rejectsWith(() => sns.editPost(trimmed.id, {}), /requires title or content/);
+            const missingEdit = await rejectsWith(() => sns.editPost("missing-post", { title: "x" }), /not found/);
+
+            const selfFollow = await rejectsWith(() => sns.follow(user.id), /themselves/);
+            const blankFollow = await rejectsWith(() => sns.follow("   "), /non-empty/);
+            const selfIsFollowing = await sns.isFollowing(user.id) === false;
+            const missingUnfollow = await sns.unfollow("not-followed") === false;
+            const blankUser = await rejectsWith(() => sns.user(""), /non-empty/);
+            const blankFollowingOf = await rejectsWith(() => sns.followingOf(""), /non-empty/);
+            const blankProfileOf = await rejectsWith(() => sns.profileOf(""), /non-empty/);
+
+            const invalidLike = await rejectsWith(() => sns.like(null), /valid SNS post/);
+            const isLikedNull = await sns.isLiked(null) === false;
+            const unlikeNull = await sns.unlike(null) === false;
+            const missingDelete = await sns.deletePost("missing-post") === false;
+            const deletedOnce = await sns.deletePost(trimmed.id) === true;
+            const deletedTwice = await sns.deletePost(trimmed.id) === false;
+
+            const checks = {
+              openInvalidOwner,
+              openInvalidAppId,
+              invalidDraftType,
+              missingTitle,
+              titleWrongType,
+              blankTitle,
+              longTitle,
+              missingContent,
+              blankContent,
+              longContent,
+              maxTitleAccepted: maxTitle.title.length === 120 && maxTitle.version === 1,
+              trimOk,
+              postShapeOk,
+              partialEditOk,
+              emptyEdit,
+              missingEdit,
+              selfFollow,
+              blankFollow,
+              selfIsFollowing,
+              missingUnfollow,
+              blankUser,
+              blankFollowingOf,
+              blankProfileOf,
+              invalidLike,
+              isLikedNull,
+              unlikeNull,
+              missingDelete,
+              deletedOnce,
+              deletedTwice,
+            };
+
+            return { assert: Object.values(checks).every(Boolean), content: { checks } };
+          } catch (error) {
+            return { assert: false, content: { error: error.message, stack: error.stack } };
+          } finally {
+            try { user?.close(); } catch {}
+          }
+        </script>
+      </template>
+    </sb-test>
+  </body>
+</html>

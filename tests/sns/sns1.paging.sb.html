@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SNS Kit · 分页游标</title>
+    <script type="module" src="/node_modules/sibyl-test/components/sb-test.mjs"></script>
+  </head>
+  <body>
+    <h1>SNS Kit · 分页游标</h1>
+
+    <sb-test name="myPosts、likedBy、followingOf 与 user 的分页游标">
+      <template>
+        <script type="module">
+          import { PeerUser } from "/nos/peer/index.js";
+          import { Sns } from "/nos-lib/sns1/index.js";
+          import { uniqueSuffix, setSame } from "/tests/sns/sns1-test-utils.js";
+
+          let alice;
+          let bob;
+          try {
+            const suffix = uniqueSuffix();
+            alice = await PeerUser.ensure(`sns-paging-a-${suffix}`);
+            bob = await PeerUser.ensure(`sns-paging-b-${suffix}`);
+            const snsA = Sns.open(alice);
+            const snsB = Sns.open(bob);
+
+            const readPages = async (fetchPage) => {
+              const pages = [];
+              let cursor = null;
+              for (let i = 0; i < 10; i++) {
+                const page = await fetchPage(cursor);
+                pages.push(page);
+                if (!page.nextCursor) return pages;
+                cursor = page.nextCursor;
+              }
+              throw new Error("pagination did not finish");
+            };
+
+            const posts = [];
+            for (let i = 0; i < 5; i++) {
+              posts.push(await snsA.publishPost({
+                title: `分页博客 ${i}`,
+                content: `分页正文 ${i}`,
+              }));
+            }
+
+            const myPages = await readPages((cursor) => snsA.myPosts({ limit: 2, cursor }));
+            const myIds = myPages.flatMap((page) => page.records.map((post) => post.id));
+            const myShape = myPages.map((page) => page.records.length).join(",") === "2,2,1"
+              && myPages[0].nextCursor
+              && myPages[1].nextCursor
+              && myPages[2].nextCursor === null;
+
+            for (const post of posts.slice(0, 3)) await snsB.like(post);
+            const likePages = await readPages((cursor) => snsB.likedBy(bob.id, { limit: 2, cursor }));
+            const likeIds = likePages.flatMap((page) => page.records.map((post) => post.id));
+            const likeShape = likePages.map((page) => page.records.length).join(",") === "2,1"
+              && likePages[0].nextCursor
+              && likePages[1].nextCursor === null
+              && likePages.flatMap((page) => page.records).every((post) => post.likedBy === bob.id);
+
+            for (const target of ["local-target-1", "local-target-2", "local-target-3"]) {
+              await snsB.follow(target);
+            }
+            const followPages = await readPages((cursor) => snsB.followingOf(bob.id, { limit: 2, cursor }));
+            const followUsers = followPages.flatMap((page) => page.records.map((item) => item.userId));
+            const followShape = followPages.map((page) => page.records.length).join(",") === "2,1"
+              && followPages[0].nextCursor
+              && followPages[1].nextCursor === null
+              && followPages.flatMap((page) => page.records).every((item) => Boolean(item.record?.signature));
+
+            const userPages = [];
+            let userCursor = null;
+            for (let i = 0; i < 10; i++) {
+              const page = await snsA.user(alice.id, { limit: 2, cursor: userCursor });
+              userPages.push(page);
+              if (!page.posts.nextCursor) break;
+              userCursor = page.posts.nextCursor;
+            }
+            const userIds = userPages.flatMap((page) => page.posts.records.map((post) => post.id));
+            const userShape = userPages.map((page) => page.posts.records.length).join(",") === "2,2,1"
+              && userPages[0].posts.nextCursor
+              && userPages[1].posts.nextCursor
+              && userPages[2].posts.nextCursor === null;
+
+            const checks = {
+              myPostPageSizes: myShape,
+              myPostsComplete: setSame(myIds, posts.map((post) => post.id)),
+              myPostsNoDuplicates: new Set(myIds).size === myIds.length,
+              likedPageSizes: likeShape,
+              likedComplete: setSame(likeIds, posts.slice(0, 3).map((post) => post.id)),
+              likedNoDuplicates: new Set(likeIds).size === likeIds.length,
+              followingPageSizes: followShape,
+              followingComplete: setSame(followUsers, ["local-target-1", "local-target-2", "local-target-3"]),
+              followingNoDuplicates: new Set(followUsers).size === followUsers.length,
+              userPageSizes: userShape,
+              userPostsComplete: setSame(userIds, posts.map((post) => post.id)),
+            };
+
+            return { assert: Object.values(checks).every(Boolean), content: { checks } };
+          } catch (error) {
+            return { assert: false, content: { error: error.message, stack: error.stack } };
+          } finally {
+            try { alice?.close(); } catch {}
+            try { bob?.close(); } catch {}
+          }
+        </script>
+      </template>
+    </sb-test>
+  </body>
+</html>

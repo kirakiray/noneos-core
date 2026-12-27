@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SNS Kit · 导出、属性与 appId 隔离</title>
+    <script type="module" src="/node_modules/sibyl-test/components/sb-test.mjs"></script>
+  </head>
+  <body>
+    <h1>SNS Kit · 导出、属性与 appId 隔离</h1>
+
+    <sb-test name="导出常量、实例属性与自定义 appId 的隔离">
+      <template>
+        <script type="module">
+          import { PeerUser } from "/nos/peer/index.js";
+          import {
+            Sns,
+            SNS_APP_ID,
+            SNS_SCHEMA_VERSION,
+            SNS_COLLECTIONS,
+          } from "/nos-lib/sns1/index.js";
+          import { uniqueSuffix } from "/tests/sns/sns1-test-utils.js";
+
+          let user;
+          let alt;
+          let reopened;
+          try {
+            user = await PeerUser.ensure(`sns-appid-${uniqueSuffix()}`);
+            const sns = Sns.open(user);
+            const altAppId = `noneos-sns-alt-${uniqueSuffix()}`;
+            alt = Sns.open(user, { appId: altAppId });
+
+            await user.updateCard({ name: "AppId 测试用户", bio: "属性检查" });
+            await sns.publishPost({ title: "默认命名空间的博客", content: "default" });
+            await alt.publishPost({ title: "自定义命名空间的博客", content: "alt" });
+
+            const defaultMine = await sns.myPosts({ limit: 20 });
+            const altMine = await alt.myPosts({ limit: 20 });
+
+            alt.close();
+            reopened = Sns.open(user, { appId: altAppId });
+            const reopenedMine = await reopened.myPosts({ limit: 20 });
+
+            const checks = {
+              exportedAppId: SNS_APP_ID === "noneos-sns",
+              exportedSchemaVersion: SNS_SCHEMA_VERSION === 1,
+              exportedCollections: SNS_COLLECTIONS.profiles === "profiles"
+                && SNS_COLLECTIONS.posts === "posts"
+                && SNS_COLLECTIONS.follows === "follows"
+                && SNS_COLLECTIONS.likes === "likes"
+                && Object.isFrozen(SNS_COLLECTIONS),
+              ownerGetter: sns.owner === user,
+              appIdGetter: sns.appId === SNS_APP_ID && alt.appId === altAppId,
+              profileGetter: sns.profile === user.card
+                && sns.profile.name === "AppId 测试用户",
+              serviceGetter: sns.service.appId === SNS_APP_ID
+                && typeof sns.service.find === "function"
+                && Boolean(sns.service.store),
+              appIdIsolation: defaultMine.records.length === 1
+                && altMine.records.length === 1
+                && defaultMine.records[0].title === "默认命名空间的博客"
+                && altMine.records[0].title === "自定义命名空间的博客"
+                && defaultMine.records[0].id !== altMine.records[0].id,
+              closeAndReopen:
+                reopenedMine.records.length === 1
+                && reopenedMine.records[0].title === "自定义命名空间的博客",
+            };
+
+            return { assert: Object.values(checks).every(Boolean), content: { checks } };
+          } catch (error) {
+            return { assert: false, content: { error: error.message, stack: error.stack } };
+          } finally {
+            try { alt?.close(); } catch {}
+            try { reopened?.close(); } catch {}
+            try { user?.close(); } catch {}
+          }
+        </script>
+      </template>
+    </sb-test>
+  </body>
+</html>

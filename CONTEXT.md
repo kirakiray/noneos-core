@@ -76,7 +76,7 @@
 |------|------|
 | `npm run relay` | 启动新 Rust 中继服务（默认 8081） |
 | `npm run test:relay` | 运行 Rust 服务端测试 |
-| `npm run test:sns` | 运行 SNS 多 origin 浏览器集成测试（需先启动 `npm run static` 与 `npm run relay`） |
+| `npm run test:sns` | 运行 SNS API 与多 origin 浏览器集成测试（需先启动 `npm run static` 与 `npm run relay`） |
 | `npm run build` | 完整构建 = `build:hashes`（hash 计算 + 签名 + 重打包 + 一致性校验）+ `build:sw` + `build:skill` |
 | `npm run build:sw` | 通过 Rollup 构建 SW（产出 `sw/dist.js` + `sw/dist.min.js`） |
 | `npm run build:hashes` | 计算并签名 `nos/` 源码哈希（产出 `nos.json`）→ 重打 `nos.tgz`（`scripts/pack-nos.js`，USTAR tar + gzip，无时间戳）→ `scripts/verify-pack.js` 校验包与清单逐文件一致（hash/size 与安装器同算法）；同时计算并签发 `nos-lib/nos-lib.json`（`scripts/calculate-noslib-hashes.js` + `scripts/sign-noslib-hashes.js` + `scripts/verify-noslib-manifest.js`）。打包与清单会跳过 `*.md` 与 `*.sb.html`（纯文档/测试，不参与运行时）。**hash 清单与系统包必须同源：改了 `nos/` 后必须重跑本命令**，只刷 hash 不重打包会让客户端安装校验失败；**改了 `nos-lib/` 后也必须重跑**，否则 SW 校验不过 |

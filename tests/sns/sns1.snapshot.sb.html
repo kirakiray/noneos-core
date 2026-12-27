@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SNS Kit · 点赞快照生命周期</title>
+    <script type="module" src="/node_modules/sibyl-test/components/sb-test.mjs"></script>
+  </head>
+  <body>
+    <h1>SNS Kit · 点赞快照生命周期</h1>
+
+    <sb-test name="编辑、删除原帖和取消关注都不会破坏点赞快照">
+      <template>
+        <script type="module">
+          import { PeerUser, verifyRecord } from "/nos/peer/index.js";
+          import { Sns } from "/nos-lib/sns1/index.js";
+          import { uniqueSuffix } from "/tests/sns/sns1-test-utils.js";
+
+          let alice;
+          let bob;
+          try {
+            const suffix = uniqueSuffix();
+            alice = await PeerUser.ensure(`sns-snapshot-a-${suffix}`);
+            bob = await PeerUser.ensure(`sns-snapshot-b-${suffix}`);
+            const snsA = Sns.open(alice);
+            const snsB = Sns.open(bob);
+
+            const original = await snsA.publishPost({
+              title: "原始版本",
+              content: "原始正文",
+            });
+            await snsB.like(original);
+
+            const afterLike = await snsB.likedBy(bob.id, { limit: 20 });
+            const snapshot = afterLike.records[0];
+            const snapshotValid = Boolean(snapshot?.record) && await verifyRecord(snapshot.record);
+
+            await snsA.editPost(original.id, { title: "第二版", content: "第二版正文" });
+            const afterEdit = await snsB.likedBy(bob.id, { limit: 20 });
+            const afterEditSnapshot = afterEdit.records[0];
+            const current = await snsA.myPosts({ limit: 20 });
+
+            await snsA.deletePost(original.id);
+            const afterDelete = await snsB.likedBy(bob.id, { limit: 20 });
+            const afterDeleteSnapshot = afterDelete.records[0];
+            const afterDeleteMine = await snsA.myPosts({ limit: 20 });
+
+            await snsB.follow(alice.id);
+            await snsB.unfollow(alice.id);
+            const afterUnfollow = await snsB.likedBy(bob.id, { limit: 20 });
+
+            const checks = {
+              snapshotBelongsToOriginalAuthor: snapshot?.authorId === alice.id,
+              snapshotLikesByBob: snapshot?.likedBy === bob.id,
+              snapshotValid,
+              snapshotStartsWithVersionOne: snapshot?.version === 1 && snapshot?.title === "原始版本",
+              currentPostEdited: current.records.length === 1
+                && current.records[0].title === "第二版"
+                && current.records[0].version === 2,
+              snapshotIgnoresEdit: afterEditSnapshot?.title === "原始版本"
+                && afterEditSnapshot?.version === 1
+                && afterEditSnapshot?.record?.signature === snapshot?.record?.signature,
+              snapshotIgnoresDelete: afterDeleteSnapshot?.title === "原始版本"
+                && afterDeleteMine.records.length === 0,
+              snapshotStillValidAfterDelete: Boolean(afterDeleteSnapshot?.record)
+                && await verifyRecord(afterDeleteSnapshot.record),
+              unfollowKeepsLike: afterUnfollow.records.length === 1
+                && afterUnfollow.records[0].id === original.id
+                && await snsB.isFollowing(alice.id) === false,
+            };
+
+            return { assert: Object.values(checks).every(Boolean), content: { checks } };
+          } catch (error) {
+            return { assert: false, content: { error: error.message, stack: error.stack } };
+          } finally {
+            try { alice?.close(); } catch {}
+            try { bob?.close(); } catch {}
+          }
+        </script>
+      </template>
+    </sb-test>
+  </body>
+</html>
