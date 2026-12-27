@@ -385,7 +385,7 @@ a.api-mind-root:hover {
 .api-experiment-banner strong { font-size: 0.84rem; }
 .api-doc section { scroll-margin-top: 18px; }
 
-/* sns1 文档：代码块中的 const 变量与对象结构浮层 */
+/* API 文档：代码块中的对象变量与结构弹窗 */
 .api-object-hint { margin-top: 0; margin-bottom: 22px; font-size: .78rem; }
 .api-object-dialog:not(:defined) { display: none; }
 .api-object-dialog::part(panel) {

@@ -1,6 +1,6 @@
 /**
- * SNS API 文档的 const 变量对象结构检查器。
- * st-markdown 的代码块在 shadow DOM 中，渲染后把 `const x` 的 x 包装成按钮；
+ * API 文档的 const 变量对象结构检查器。
+ * st-markdown 的代码块在 shadow DOM 中，渲染后把 `const x` 的 x 与已知类型的回调参数包装成按钮；
  * 点击后打开 st-dialog 结构树，子对象用原生 <details> 逐级展开。
  */
 
@@ -60,6 +60,7 @@ const SHAPES = {
     signature: string("ECDSA P-256", "用户对这份资料的签名"),
   }, "可公开验证的签名资料卡"),
   PeerIdentity: object("PeerIdentity", {
+    id: string("userId", "userId 的别名"),
     userId: string("", "由公钥派生的用户 ID"),
     account: string("", "本机账号名"),
     publicKey: string("base64", "ECDSA P-256 公钥"),
@@ -214,19 +215,140 @@ const SHAPES = {
       send: fn("send(peerId, data, options?) → Promise<MessageReceipt>", "通过 Relay 向指定 peer 发送数据"),
       ping: fn("ping(peerId, options?) → Promise<number>", "探测指定 peer 的往返延迟"),
       relayStats: fn("relayStats() → Promise<RelayStat[]>", "读取当前 Relay 连接统计"),
-      probeNow: fn("probeNow() → Promise<void>", "立即探测 Relay 可用性"),
+      probeNow: fn("probeNow() → Promise<RelayStat[]>", "立即探测 Relay 并返回最新统计"),
       disconnect: fn("disconnect(relay) → Promise<void>", "断开指定 Relay"),
-      reconnect: fn("reconnect(relay) → Promise<void>", "重新连接指定 Relay"),
+      reconnect: fn("reconnect(relay) → Promise<boolean>", "重新连接指定 Relay，返回是否成功"),
       close: fn("close(reason?) → void", "关闭用户连接并释放资源"),
     }, "PeerUser 的公开方法"),
   }, "本地用户聚合根：身份、资料、Store 与多条 Relay 连接"),
+  Peer: object("Peer", {
+    id: string("userId", "远端用户的 userId"),
+    userId: string("", "id 的别名"),
+    state: string('"idle" | "connecting" | "open" | "closed"', "与对端的会话状态"),
+    card: ref("PeerCard", "最近一次收到的对方资料卡；会话建立前可能为 null"),
+    rtt: value("number | null", "毫秒", "最近一次 ping 的往返延迟"),
+    transport: string('"relay" | "rtc"', "当前主链路"),
+    methods: object("methods", {
+      on: fn("on(event, handler) → unsubscribe", "订阅 message / card / state / error"),
+      send: fn("send(data, options?) → Promise<MessageReceipt>", "向对端发送二进制数据"),
+      sendText: fn("sendText(text) → Promise<MessageReceipt>", "发送 UTF-8 文本"),
+      sendJson: fn("sendJson(value) → Promise<MessageReceipt>", "发送 JSON 数据"),
+      ping: fn("ping(options?) → Promise<number>", "测量往返延迟并更新 rtt"),
+    }, "Peer 的公开方法"),
+  }, "远端用户句柄"),
+  PeerMessage: object("PeerMessage", {
+    from: string("userId", "发送方 userId"),
+    to: string("userId", "接收方 userId"),
+    seq: value("number | null", "", "会话内可靠消息序号；可为 null"),
+    via: string('"relay" | "rtc"', "这条消息实际经过的通道"),
+    receivedAt: number("毫秒时间戳", "收到消息的本地时间"),
+    data: value("Uint8Array", "原始字节副本", "消息内容（每次读取返回拷贝）"),
+    byteLength: number("", "消息字节数"),
+    text: string("UTF-8 解码后", "按 UTF-8 解码的消息文本"),
+    json: fn("json() → any", "把 data 当作 JSON 解析"),
+  }, "收到的一条消息"),
+  PeerCredential: object("PeerCredential", {
+    type: string('"PeerCredential"', "凭证类型标记"),
+    version: number("1", "凭证格式版本"),
+    issuerId: string("userId", "签发者的 userId"),
+    issuerPublicKey: string("SPKI base64", "签发者公钥，验证时直接使用"),
+    subjectId: string("userId", "凭证描述的主体用户 ID"),
+    data: object("data", {
+      appId: string('"noneos-blog"', "示例：应用 appId"),
+      scopes: array("string[]", string("scope", "权限字符串"), "示例：权限列表"),
+      level: number("3", "示例：等级"),
+    }, "应用自定义数据；此结构是示例，应用可自由定义"),
+    issuedAt: number("1797221504555", "签发时间（毫秒时间戳）"),
+    signature: string("base64", "对规范化 payload 的 ECDSA 签名"),
+  }, "可独立验证的自定义凭证"),
+  PeerSession: object("PeerSession", {
+    state: string('"new" | "open" | "closed"', "会话状态"),
+    receivedThrough: number("", "已按序交付到的 seq"),
+    rtt: value("number | null", "毫秒", "最近一次 ping 的往返延迟"),
+    pendingCount: number("", "等待 ACK 的消息数量"),
+    link: value("Link", "底层通信链路", "当前主链路，Relay 或 RTC"),
+    methods: object("methods", {
+      start: fn("start() → PeerSession", "绑定链路并启动会话"),
+      send: fn("send(data, options?) → Promise<SendResult>", "可靠发送，收到 ACK 后 resolve"),
+      onMessage: fn("onMessage(handler) → unsubscribe", "注册消息回调，返回取消函数"),
+      onClose: fn("onClose(handler) → unsubscribe", "注册关闭回调，返回取消函数"),
+      ping: fn("ping({ timeout? }) → Promise<number>", "发送 PING 并返回 RTT"),
+      resync: fn("resync() → void", "重置两侧序号空间，用于密钥轮换"),
+      replaceLink: fn("replaceLink(link) → void", "替换主链路并按原 seq 重发未确认消息"),
+      close: fn("close(reason?) → void", "关闭会话并清理定时器"),
+    }, "PeerSession 的公开方法"),
+  }, "一对用户的可靠会话；通常由 PeerCore 内部持有"),
+  StoreCollection: object("StoreCollection", {
+    name: string('"posts"', "集合名称"),
+    put: fn("put(payload, { id? }) → Promise<StoreRecord>", "写入或更新一条签名记录"),
+    getLocal: fn("getLocal(id) → Promise<StoreRecord | null>", "读取当前用户的本地记录"),
+    listLocal: fn("listLocal(options?) → Promise<StoreRecord[]>", "分页读取本地记录"),
+    delete: fn("delete(id) → Promise<StoreRecord>", "写入 tombstone 删除记录"),
+    pruneTombstones: fn("pruneTombstones(options?) → Promise<PruneResult>", "清理过期的删除记录"),
+  }, "某个 collection 的本地读写入口"),
+  StorePage: object("StorePage", {
+    records: array("StoreRecord[]", ref("StoreRecord", "这一页的记录"), "本页的签名记录"),
+    nextCursor: value("Cursor | null", "分页游标", "下一页游标；null 表示没有更多"),
+    errors: array("StoreError[]", ref("StoreError", "读取失败的来源错误"), "加载失败来源的错误"),
+    partial: boolean("", "是否有来源失败，结果可能不完整"),
+  }, "ServiceStore.queryPage() 的分页结果"),
+  StoreRecord: object("StoreRecord", {
+    appId: string("", "所属 appId"),
+    collection: string("", "所属集合"),
+    id: string("", "记录 ID"),
+    authorId: string("userId", "签名作者"),
+    publicKey: string("base64", "作者公钥"),
+    createdAt: string("ISO 时间", "记录创建时间"),
+    updatedAt: string("ISO 时间", "最近更新时间"),
+    version: number("1", "记录版本号"),
+    payload: value("object", "任意 JSON 数据", "业务载荷，由写入方定义"),
+    signature: string("ECDSA P-256", "作者对记录的签名"),
+  }, "ServiceStore / StoreCollection 的签名记录"),
+  RelayStat: object("RelayStat", {
+    url: string("ws://…", "这条 Relay 的地址"),
+    state: string('"open"', "当前 Relay 状态"),
+    rtt: number("毫秒", "探测延迟"),
+    samples: number("", "有效探测样本数"),
+    failures: number("", "探测失败次数"),
+    attempts: number("", "探测总次数"),
+    failureRate: number("0..1", "失败率"),
+  }, "一条 Relay 连接的统计"),
+  MessageReceipt: object("MessageReceipt", {
+    to: string("userId", "接收方 userId"),
+    seq: value("number | null", "", "会话内可靠消息序号"),
+    acked: boolean("", "对方是否已 ACK"),
+    attempts: number("1", "发送尝试次数"),
+  }, "Peer.send 系列方法的返回回执"),
+  PeerArray: array("Peer[]", ref("Peer", "一个远端用户句柄"), "Peer 列表"),
+  RelayStatArray: array("RelayStat[]", ref("RelayStat", "一条 Relay 连接的统计"), "当前打开的 Relay 列表"),
+  StringValue: string("", "字符串基础值"),
+  NumberValue: number("", "数字基础值"),
 };
 
 const SIMPLE_SHAPES = {
   user: "PeerUser",
   sns: "Sns",
+  blog: "PeerService",
+  chat: "PeerService",
   myCard: "PeerCard",
   card: "PeerCard",
+  identity: "PeerIdentity",
+  def: "PeerIdentity",
+  work: "PeerIdentity",
+  bob: "Peer",
+  peer: "Peer",
+  peers: "PeerArray",
+  stats: "RelayStatArray",
+  session: "PeerSession",
+  credential: "PeerCredential",
+  posts: "StoreCollection",
+  one: "StoreRecord",
+  record: "StoreRecord",
+  message: "PeerMessage",
+  signature: "StringValue",
+  rtt: "NumberValue",
+  valid: "Boolean",
+  node: "Boolean",
   post: "SnsPost",
   edited: "SnsPost",
   ok: "Boolean",
@@ -297,7 +419,14 @@ function shapeForVariable(name, line) {
   if (name === "page") {
     if (/\bsns\.user\s*\(/.test(line)) return "UserPage";
     if (/\bsns\.myPosts\s*\(/.test(line)) return "PostPage";
+    if (/\bqueryPage\s*\(/.test(line)) return "StorePage";
     return null;
+  }
+  if (name === "profile") {
+    return /\bopenApp\s*\(/.test(line) ? "PeerService" : "PeerProfile";
+  }
+  if (name === "item") {
+    return /\bstats\b/.test(line) ? "RelayStat" : "SnsPost";
   }
   return SIMPLE_SHAPES[name] || null;
 }
@@ -326,24 +455,36 @@ function decorateCodeBlock(code) {
     text += node.data;
     nodes.push({ node, start, end: text.length });
   }
-  if (!text.includes("const ")) return;
+  if (!text.includes("const ") && !text.includes("=>")) return;
 
   const declarations = [];
+  const addDeclaration = (name, start, anchorIndex) => {
+    const keyword = locateText(nodes, anchorIndex);
+    if (!keyword || keyword.node.parentElement?.closest(".tk-comment, .tk-string")) return;
+    const lineStart = text.lastIndexOf("\n", anchorIndex) + 1;
+    const lineEnd = text.indexOf("\n", anchorIndex);
+    const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+    const shapeName = shapeForVariable(name, line);
+    if (!shapeName) return;
+    const end = start + name.length;
+    const target = locateText(nodes, start);
+    if (!target || end > target.end) return;
+    if (declarations.some((item) =>
+      item.target.node === target.node && item.start === start - target.start)) return;
+    declarations.push({ target, start: start - target.start, end: end - target.start, name, shapeName });
+  };
+
   const re = /\b(?:const|let)\s+([A-Za-z_$][\w$]*)/g;
   let match;
   while ((match = re.exec(text))) {
-    const keyword = locateText(nodes, match.index);
-    if (!keyword || keyword.node.parentElement?.closest(".tk-comment, .tk-string")) continue;
-    const lineStart = text.lastIndexOf("\n", match.index) + 1;
-    const lineEnd = text.indexOf("\n", match.index);
-    const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
-    const shapeName = shapeForVariable(match[1], line);
-    if (!shapeName) continue;
     const start = match.index + match[0].length - match[1].length;
-    const end = start + match[1].length;
-    const target = locateText(nodes, start);
-    if (!target || end > target.end) continue;
-    declarations.push({ target, start: start - target.start, end: end - target.start, name: match[1], shapeName });
+    addDeclaration(match[1], start, match.index);
+  }
+
+  const arrowParam = /\(\s*([A-Za-z_$][\w$]*)\s*\)\s*=>/g;
+  while ((match = arrowParam.exec(text))) {
+    const start = match.index + match[0].indexOf(match[1]);
+    addDeclaration(match[1], start, match.index);
   }
 
   const grouped = new Map();
