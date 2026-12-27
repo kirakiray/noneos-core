@@ -4,183 +4,220 @@
  * 点击后打开 st-dialog 结构树，子对象用原生 <details> 逐级展开。
  */
 
-const value = (type, preview = "") => ({ kind: "value", type, preview });
-const string = (preview = "") => value("string", preview);
-const number = (preview = "") => value("number", preview);
-const boolean = (preview = "") => value("boolean", preview);
-const fn = (signature) => ({ kind: "function", signature });
-const ref = (name) => ({ kind: "ref", name });
-const array = (type, item) => ({ kind: "array", type, item });
+// 变量按钮在 st-markdown 的 shadow DOM 内，页面级 api.css 不会命中它。
+const VAR_STYLE = `
+.api-var {
+  display: inline;
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--md-sys-color-primary) 70%, transparent);
+  text-underline-offset: .16em;
+  cursor: pointer;
+}
+.api-var:hover {
+  color: var(--md-sys-color-primary);
+  text-decoration-color: currentColor;
+}
+.api-var:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+.api-var[aria-expanded="true"] {
+  color: var(--md-sys-color-primary);
+  text-decoration-color: currentColor;
+}
+`;
+
+const value = (type, preview = "", note = "") => ({ kind: "value", type, preview, note });
+const string = (preview = "", note = "") => value("string", preview, note);
+const number = (preview = "", note = "") => value("number", preview, note);
+const boolean = (preview = "", note = "") => value("boolean", preview, note);
+const fn = (signature, note = "") => ({ kind: "function", signature, note });
+const ref = (name, note = "") => ({ kind: "ref", name, note });
+const array = (type, item, note = "") => ({ kind: "array", type, item, note });
 const object = (type, fields, note = "") => ({ kind: "object", type, fields, note });
 
 const SHAPES = {
   PeerCard: object("PeerCard", {
-    userId: string("32-byte hex"),
-    publicKey: string("ECDSA P-256 · base64"),
-    name: string(),
-    bio: string(),
-    avatar: string(),
-    updatedAt: string("ISO 时间"),
-    signature: string("ECDSA P-256"),
+    userId: string("32-byte hex", "资料卡所属用户的 userId"),
+    publicKey: string("ECDSA P-256 · base64", "用户公钥，用于验证资料签名"),
+    name: string("", "公开显示名"),
+    bio: string("", "个人简介"),
+    avatar: string("", "头像内容或地址"),
+    updatedAt: string("ISO 时间", "资料最近更新时间"),
+    signature: string("ECDSA P-256", "用户对这份资料的签名"),
   }, "可公开验证的签名资料卡"),
   PeerIdentity: object("PeerIdentity", {
-    userId: string(),
-    account: string(),
-    publicKey: string("base64"),
-    hasPrivateKey: boolean("true"),
-    sign: fn("sign(data) → Promise<string>"),
-    verifySignature: fn("verifySignature(data, signature) → Promise<boolean>"),
+    userId: string("", "由公钥派生的用户 ID"),
+    account: string("", "本机账号名"),
+    publicKey: string("base64", "ECDSA P-256 公钥"),
+    hasPrivateKey: boolean("true", "本地是否保存签名私钥"),
+    sign: fn("sign(data) → Promise<string>", "用私钥签署数据并返回签名"),
+    verifySignature: fn("verifySignature(data, signature) → Promise<boolean>", "用公钥校验数据与签名"),
   }, "密钥、账号与签名身份"),
   PeerProfile: object("PeerProfile", {
-    account: string(),
-    identity: ref("PeerIdentity"),
-    card: ref("PeerCard"),
-    update: fn("update(patch) → Promise<PeerCard>"),
-    ensureValid: fn("ensureValid() → Promise<PeerCard>"),
-    save: fn("save() → Promise<void>"),
+    account: string("", "对应本机账号"),
+    identity: ref("PeerIdentity", "该账号的签名身份"),
+    card: ref("PeerCard", "当前公开资料卡"),
+    update: fn("update(patch) → Promise<PeerCard>", "合并更新资料并返回新的 PeerCard"),
+    ensureValid: fn("ensureValid() → Promise<PeerCard>", "确保资料卡有效，必要时重新签发"),
+    save: fn("save() → Promise<void>", "把当前资料卡保存到本地"),
   }, "本机用户的公开资料存储"),
   PeerClient: object("PeerClient", {
-    userId: string(),
-    account: string(),
-    state: string('"idle" | "connecting" | "open" | "reconnecting" | "closed"'),
-    connected: boolean(),
-    isLeader: boolean(),
-    connect: fn("connect(options) → Promise<PeerClient>"),
-    close: fn("close() → void"),
+    userId: string("", "当前登录用户的 userId"),
+    account: string("", "当前登录账号名"),
+    state: string('"idle" | "connecting" | "open" | "reconnecting" | "closed"', "与 Relay / PeerCore 的连接状态"),
+    connected: boolean("", "当前是否已连接"),
+    isLeader: boolean("", "此页面是否是该账号的 leader 连接"),
+    connect: fn("connect(options) → Promise<PeerClient>", "连接 Relay 并初始化 PeerCore"),
+    close: fn("close() → void", "断开连接并释放资源"),
   }, "页面与账号级 PeerCore 之间的客户端"),
   Services: object("Services", {
-    serve: fn("serve(appId | appIds) → Promise<PeerUser>"),
-    find: fn("find(appId, { limit? }) → Promise<Peer[]>"),
-    lookup: fn("lookup(appId, { limit? }) → Promise<string[]>"),
-    open: fn("open(appId, options?) → PeerService"),
+    serve: fn("serve(appId | appIds) → Promise<PeerUser>", "对外声明某个 appId 的服务"),
+    find: fn("find(appId, { limit? }) → Promise<Peer[]>", "发现提供某个 appId 的在线 Peer"),
+    lookup: fn("lookup(appId, { limit? }) → Promise<string[]>", "按 appId 查找在线用户 userId"),
+    open: fn("open(appId, options?) → PeerService", "打开某个 appId 的 PeerService"),
   }, "服务声明与发现"),
   PeerService: object("PeerService", {
-    appId: string('"noneos-sns"'),
-    store: ref("ServiceStore"),
-    serve: fn("serve() → Promise<void>"),
-    find: fn("find(options?) → Promise<PeerUser[]>"),
-    close: fn("close() → void"),
+    appId: string('"noneos-sns"', "服务所属 appId"),
+    store: ref("ServiceStore", "用于查询 Store 的服务句柄"),
+    serve: fn("serve() → Promise<void>", "对外声明该服务"),
+    find: fn("find(options?) → Promise<PeerUser[]>", "查找提供同一服务的其他用户"),
+    close: fn("close() → void", "关闭该服务并释放资源"),
   }, "一个 SNS 服务句柄"),
   ServiceStore: object("ServiceStore", {
-    appId: string('"noneos-sns"'),
-    collection: fn("collection(name) → StoreCollection"),
-    query: fn("query({ from, authors, collection }) → Promise<Page>"),
-    queryPage: fn("queryPage({ from, authors, collection, limit?, cursor? }) → Promise<Page>"),
-    get: fn("get(authorId, collection, id) → Promise<Record | null>"),
+    appId: string('"noneos-sns"', "Store 所属的 appId"),
+    collection: fn("collection(name) → StoreCollection", "取得某个集合的读写入口"),
+    query: fn("query({ from, authors, collection }) → Promise<Page>", "按条件查询签名 Store 记录"),
+    queryPage: fn("queryPage({ from, authors, collection, limit?, cursor? }) → Promise<Page>", "按游标分页查询记录"),
+    get: fn("get(authorId, collection, id) → Promise<Record | null>", "按作者、集合和 ID 读取单条记录"),
   }, "Store 查询与记录读取层"),
   SnsPost: object("SnsPost", {
-    id: string(),
-    authorId: string(),
-    title: string(),
-    content: string(),
-    createdAt: string("ISO 时间"),
-    updatedAt: string("ISO 时间"),
-    version: number("1"),
-    "likedBy?": string("点赞者 userId"),
-    record: ref("SignedRecord"),
+    id: string("", "帖子 ID"),
+    authorId: string("", "作者 userId"),
+    title: string("", "帖子标题"),
+    content: string("", "帖子正文"),
+    createdAt: string("ISO 时间", "创建时间"),
+    updatedAt: string("ISO 时间", "最近编辑时间"),
+    version: number("1", "编辑版本号"),
+    "likedBy?": string("点赞者 userId", "读取点赞快照时的点赞者"),
+    record: ref("SignedRecord", "对应的原始签名 Store 记录"),
   }, "Sns 博客文章视图"),
   SignedRecord: object("SignedRecord", {
-    appId: string('"noneos-sns"'),
-    collection: string('"posts" | "profiles" | "follows" | "likes"'),
-    id: string(),
-    authorId: string(),
-    createdAt: string("ISO 时间"),
-    updatedAt: string("ISO 时间"),
-    version: number("1"),
+    appId: string('"noneos-sns"', "记录所属的 appId"),
+    collection: string('"posts" | "profiles" | "follows" | "likes"', "记录所在集合"),
+    id: string("", "记录 ID"),
+    authorId: string("", "签名作者的 userId"),
+    createdAt: string("ISO 时间", "记录创建时间"),
+    updatedAt: string("ISO 时间", "记录最近更新时间"),
+    version: number("1", "记录版本号"),
     payload: object("payload", {
-      v: number("1"),
-      title: string(),
-      content: string(),
-    }, "posts 记录的 payload 形状；其他集合的 payload 不同"),
-    signature: string("ECDSA P-256"),
+      v: number("1", "payload 的 schema 版本"),
+      title: string("", "帖子标题"),
+      content: string("", "帖子正文"),
+    }, "业务载荷；不同集合的字段不同"),
+    signature: string("ECDSA P-256", "作者对整条记录的签名"),
   }, "普通签名 Store 记录"),
   PostPage: object("PostPage", {
-    records: array("SnsPost[]", ref("SnsPost")),
-    nextCursor: value("Cursor | null", "分页游标"),
+    records: array("SnsPost[]", ref("SnsPost", "分页结果中的一篇帖子"), "本页的 SnsPost 列表"),
+    nextCursor: value("Cursor | null", "分页游标", "下一页游标；null 表示没有更多"),
   }, "分页结果"),
   FeedPage: object("FeedPage", {
-    posts: array("SnsPost[]", ref("SnsPost")),
-    errors: array("StoreError[]", ref("StoreError")),
-    partial: boolean(),
+    posts: array("SnsPost[]", ref("SnsPost", "聚合结果中的一篇帖子"), "聚合后的 SnsPost 列表"),
+    errors: array("StoreError[]", ref("StoreError", "读取失败的来源错误"), "加载失败来源的错误"),
+    partial: boolean("", "是否有来源失败，结果可能不完整"),
   }, "广场或关注动态聚合结果"),
   UserPage: object("UserPage", {
-    profile: ref("PeerCard"),
-    isFollowing: boolean(),
-    posts: ref("PostPage"),
-    likes: ref("PostPage"),
-    errors: array("StoreError[]", ref("StoreError")),
-    partial: boolean(),
+    profile: ref("PeerCard", "该用户的公开资料卡"),
+    isFollowing: boolean("", "我当前是否已关注该用户"),
+    followingCount: number("", "该用户正在关注多少人（profile 的 stats 缓存）"),
+    posts: ref("PostPage", "该用户发布的博客"),
+    likes: ref("PostPage", "该用户主动点赞的帖子"),
+    errors: array("StoreError[]", ref("StoreError", "读取失败的来源错误"), "读取失败来源的错误"),
+    partial: boolean("", "是否有来源失败，结果可能不完整"),
   }, "sns.user(userId) 的返回值"),
   FollowPage: object("FollowPage", {
-    records: array("FollowRecord[]", ref("FollowRecord")),
-    nextCursor: value("Cursor | null", "分页游标"),
-    errors: array("StoreError[]", ref("StoreError")),
-    partial: boolean(),
+    records: array("FollowRecord[]", ref("FollowRecord", "关注列表中的一条记录"), "正在关注用户的记录列表"),
+    nextCursor: value("Cursor | null", "分页游标", "下一页游标；null 表示没有更多"),
+    errors: array("StoreError[]", ref("StoreError", "读取失败的来源错误"), "读取失败来源的错误"),
+    partial: boolean("", "是否有来源失败，结果可能不完整"),
   }, "sns.followingOf(userId) 的返回值"),
   FollowRecord: object("FollowRecord", {
-    userId: string("被关注者的 userId"),
-    updatedAt: string("ISO 时间"),
-    record: ref("SignedRecord"),
+    userId: string("被关注者的 userId", "该用户正在关注的对象"),
+    updatedAt: string("ISO 时间", "关注关系的更新时间"),
+    record: ref("SignedRecord", "原始签名关注记录"),
   }, "关注列表中的一条记录"),
   StoreError: object("StoreError", {
-    peerId: string("失败的来源"),
-    code: string("错误码"),
-    message: string(),
+    peerId: string("失败的来源 peer，可缺省", "读取失败的数据来源"),
+    code: string("错误码，可缺省", "错误分类码"),
+    message: string("", "错误说明"),
   }, "部分来源加载失败时的错误"),
   LikeResult: object("LikeResult", {
-    post: ref("SnsPost"),
-    liked: boolean("true"),
+    post: ref("SnsPost", "被点赞的帖子快照"),
+    liked: boolean("true", "本次是否处于已点赞状态"),
   }, "sns.like(post) 的返回值"),
-  StringArray: array("string[]", string("userId")),
-  Boolean: value("boolean", "true | false"),
+  StringArray: array("string[]", string("userId", "一个被关注者的 userId"), "userId 列表"),
+  Boolean: value("boolean", "true | false", "布尔基础值"),
   Sns: object("Sns", {
-    owner: ref("PeerUser"),
-    appId: string('"noneos-sns"'),
-    service: ref("PeerService"),
-    profile: ref("PeerCard"),
+    owner: ref("PeerUser", "这个 Sns 实例所属的本地用户"),
+    appId: string('"noneos-sns"', "SNS 命名空间，默认 noneos-sns"),
+    service: ref("PeerService", "SNS 的 Store 服务句柄"),
+    profile: ref("PeerCard", "当前用户自己的公开资料卡"),
     methods: object("methods", {
-      serve: fn("serve() → Promise<Sns>"),
-      profileOf: fn("profileOf(userId) → Promise<PeerCard | null>"),
-      publishProfile: fn("publishProfile() → Promise<PeerCard>"),
-      publishPost: fn("publishPost({ title, content }) → Promise<SnsPost>"),
-      editPost: fn("editPost(postId, patch) → Promise<SnsPost>"),
-      deletePost: fn("deletePost(postId) → Promise<boolean>"),
-      myPosts: fn("myPosts({ limit?, cursor? }) → Promise<PostPage>"),
-      follow: fn("follow(userId) → Promise<FollowRecord>"),
-      unfollow: fn("unfollow(userId) → Promise<boolean>"),
-      isFollowing: fn("isFollowing(userId) → Promise<boolean>"),
-      following: fn("following() → Promise<string[]>"),
-      followingOf: fn("followingOf(userId, options?) → Promise<FollowPage>"),
-      user: fn("user(userId, options?) → Promise<UserPage>"),
-      likedBy: fn("likedBy(userId, options?) → Promise<PostPage>"),
-      square: fn("square(options?) → Promise<FeedPage>"),
-      followingFeed: fn("followingFeed(options?) → Promise<FeedPage>"),
-      like: fn("like(post) → Promise<LikeResult>"),
-      isLiked: fn("isLiked(post) → Promise<boolean>"),
-      unlike: fn("unlike(post) → Promise<boolean>"),
-      close: fn("close() → void"),
+      serve: fn("serve() → Promise<Sns>", "发布资料并声明 SNS 服务"),
+      profileOf: fn("profileOf(userId) → Promise<PeerCard | null>", "读取某用户已发布的资料卡"),
+      publishProfile: fn("publishProfile() → Promise<PeerCard>", "把当前资料卡发布到 profiles 集合"),
+      publishPost: fn("publishPost({ title, content }) → Promise<SnsPost>", "发布一篇带签名的博客"),
+      editPost: fn("editPost(postId, patch) → Promise<SnsPost>", "编辑自己的博客"),
+      deletePost: fn("deletePost(postId) → Promise<boolean>", "删除自己的博客，返回是否成功"),
+      myPosts: fn("myPosts({ limit?, cursor? }) → Promise<PostPage>", "分页读取自己发布的博客"),
+      follow: fn("follow(userId) → Promise<FollowRecord>", "关注用户并写入签名 follows 记录"),
+      unfollow: fn("unfollow(userId) → Promise<boolean>", "取消关注，返回是否删除记录"),
+      isFollowing: fn("isFollowing(userId) → Promise<boolean>", "检查我是否关注了该用户"),
+      following: fn("following() → Promise<string[]>", "返回我关注的 userId 列表"),
+      followingOf: fn("followingOf(userId, options?) → Promise<FollowPage>", "分页读取任意用户正在关注的人"),
+      user: fn("user(userId, options?) → Promise<UserPage>", "读取某用户的资料、关注数、博客和点赞"),
+      likedBy: fn("likedBy(userId, options?) → Promise<PostPage>", "读取某用户主动点赞的帖子"),
+      square: fn("square(options?) → Promise<FeedPage>", "读取广场帖子聚合结果"),
+      followingFeed: fn("followingFeed(options?) → Promise<FeedPage>", "读取我关注的人的帖子聚合结果"),
+      like: fn("like(post) → Promise<LikeResult>", "给帖子点赞并保存签名快照"),
+      isLiked: fn("isLiked(post) → Promise<boolean>", "检查我是否已点赞该帖子"),
+      unlike: fn("unlike(post) → Promise<boolean>", "取消点赞，返回是否删除记录"),
+      close: fn("close() → void", "关闭 SNS 实例并释放服务"),
     }, "Sns 的公开方法（全部 async，close 除外）"),
   }, "Sns：SNS 领域层实例"),
   PeerUser: object("PeerUser", {
-    id: string("userId"),
-    account: string('"my-account"'),
-    state: string('"idle" | "connecting" | "open" | "reconnecting" | "closed"'),
-    identity: ref("PeerIdentity"),
-    card: ref("PeerCard"),
-    profile: ref("PeerProfile"),
-    client: ref("PeerClient"),
-    services: ref("Services"),
+    id: string("userId", "userId 的别名"),
+    account: string('"my-account"', "本机账号名"),
+    state: string('"idle" | "connecting" | "open" | "reconnecting" | "closed"', "PeerUser 的连接状态"),
+    identity: ref("PeerIdentity", "当前账号的签名身份"),
+    card: ref("PeerCard", "当前用户的公开资料卡"),
+    profile: ref("PeerProfile", "本机资料管理对象"),
+    client: ref("PeerClient", "底层 PeerClient 连接客户端"),
+    services: ref("Services", "服务声明与发现入口"),
     methods: object("methods", {
-      connect: fn("connect(options?) → Promise<PeerUser>"),
-      updateCard: fn("updateCard(patch) → Promise<PeerCard>"),
-      peer: fn("peer(peerId) → Peer"),
-      send: fn("send(peerId, data, options?) → Promise<MessageReceipt>"),
-      ping: fn("ping(peerId, options?) → Promise<number>"),
-      relayStats: fn("relayStats() → Promise<RelayStat[]>"),
-      probeNow: fn("probeNow() → Promise<void>"),
-      disconnect: fn("disconnect(relay) → Promise<void>"),
-      reconnect: fn("reconnect(relay) → Promise<void>"),
-      close: fn("close(reason?) → void"),
+      connect: fn("connect(options?) → Promise<PeerUser>", "连接 Relay 并准备 PeerCore"),
+      updateCard: fn("updateCard(patch) → Promise<PeerCard>", "更新本地用户资料卡"),
+      peer: fn("peer(peerId) → Peer", "获取某个 peerId 的 Peer 句柄"),
+      send: fn("send(peerId, data, options?) → Promise<MessageReceipt>", "通过 Relay 向指定 peer 发送数据"),
+      ping: fn("ping(peerId, options?) → Promise<number>", "探测指定 peer 的往返延迟"),
+      relayStats: fn("relayStats() → Promise<RelayStat[]>", "读取当前 Relay 连接统计"),
+      probeNow: fn("probeNow() → Promise<void>", "立即探测 Relay 可用性"),
+      disconnect: fn("disconnect(relay) → Promise<void>", "断开指定 Relay"),
+      reconnect: fn("reconnect(relay) → Promise<void>", "重新连接指定 Relay"),
+      close: fn("close(reason?) → void", "关闭用户连接并释放资源"),
     }, "PeerUser 的公开方法"),
   }, "本地用户聚合根：身份、资料、Store 与多条 Relay 连接"),
 };
@@ -225,6 +262,8 @@ function typeLabel(shape) {
 
 function nodeHTML(spec, key = "", stack = new Set()) {
   let shape = resolveShape(spec);
+  const note = spec?.note || (spec?.kind === "ref" ? shape.note : "") || "";
+  const noteHTML = note ? `<span class="obj-note">— ${escapeHTML(note)}</span>` : "";
   if (spec?.kind === "ref") {
     if (stack.has(spec.name)) {
       return `<div class="obj-leaf"><span class="obj-spacer"></span>${key ? `<span class="obj-key">${escapeHTML(key)}:</span>` : ""}<span class="obj-type">${escapeHTML(spec.name)}</span><span class="obj-preview">↺ 递归引用</span></div>`;
@@ -234,16 +273,15 @@ function nodeHTML(spec, key = "", stack = new Set()) {
   }
   const keyHTML = key ? `<span class="obj-key">${escapeHTML(key)}</span><span class="obj-punct">:</span>` : "";
   if (shape.kind === "object") {
-    const title = shape.note ? ` title="${escapeHTML(shape.note)}"` : "";
-    return `<details class="obj-node"${title}><summary>${keyHTML}<span class="obj-type">${escapeHTML(shape.type)}</span><span class="obj-brace">{…}</span></summary><div class="obj-branch">${fieldsHTML(shape.fields, stack)}</div></details>`;
+    return `<details class="obj-node"><summary>${keyHTML}<span class="obj-type">${escapeHTML(shape.type)}</span><span class="obj-brace">{…}</span>${noteHTML}</summary><div class="obj-branch">${fieldsHTML(shape.fields, stack)}</div></details>`;
   }
   if (shape.kind === "array") {
-    return `<details class="obj-node"><summary>${keyHTML}<span class="obj-type">${escapeHTML(typeLabel(shape))}</span><span class="obj-brace">[…]</span></summary><div class="obj-branch"><div class="obj-array-item"><span class="obj-index">0</span>${nodeHTML(shape.item, "", stack)}</div></div></details>`;
+    return `<details class="obj-node"><summary>${keyHTML}<span class="obj-type">${escapeHTML(typeLabel(shape))}</span><span class="obj-brace">[…]</span>${noteHTML}</summary><div class="obj-branch"><div class="obj-array-item"><span class="obj-index">0</span>${nodeHTML(shape.item, "", stack)}</div></div></details>`;
   }
   if (shape.kind === "function") {
-    return `<div class="obj-leaf"><span class="obj-spacer"></span>${keyHTML}<span class="obj-fn">ƒ ${escapeHTML(shape.signature)}</span></div>`;
+    return `<div class="obj-leaf"><span class="obj-spacer"></span>${keyHTML}<span class="obj-fn">ƒ ${escapeHTML(shape.signature)}</span>${noteHTML}</div>`;
   }
-  return `<div class="obj-leaf"><span class="obj-spacer"></span>${keyHTML}<span class="obj-value-type">${escapeHTML(shape.type)}</span>${shape.preview ? `<span class="obj-preview">${escapeHTML(shape.preview)}</span>` : ""}</div>`;
+  return `<div class="obj-leaf"><span class="obj-spacer"></span>${keyHTML}<span class="obj-value-type">${escapeHTML(shape.type)}</span>${shape.preview ? `<span class="obj-preview">${escapeHTML(shape.preview)}</span>` : ""}${noteHTML}</div>`;
 }
 
 function fieldsHTML(fields, stack) {
@@ -392,6 +430,12 @@ function decorateAll() {
   for (const markdown of document.querySelectorAll("st-markdown")) {
     const root = markdown.shadowRoot;
     if (!root) continue;
+    if (!root.querySelector("style[data-object-inspector]")) {
+      const style = document.createElement("style");
+      style.dataset.objectInspector = "";
+      style.textContent = VAR_STYLE;
+      root.appendChild(style);
+    }
     for (const block of root.querySelectorAll(".code-block")) {
       if (block.querySelector(".code-lang")?.textContent.trim().toUpperCase() !== "JS") continue;
       const code = block.querySelector("code");

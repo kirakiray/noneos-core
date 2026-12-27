@@ -56,7 +56,7 @@
 
           <div class="api-note api-object-hint">
             <strong>交互提示：</strong>点击代码块中由 <code>const</code> 声明的变量名，会打开对象结构弹窗；
-            带 <code>▸</code> 的子属性还可以继续展开下一级。
+            属性或方法后的灰字是它的说明，带 <code>▸</code> 的子属性还可以继续展开下一级。
           </div>
 
           <section id="overview">
@@ -82,7 +82,7 @@ PeerUser
 
 | 集合 | 写入者 | 用途 |
 | --- | --- | --- |
-| `profiles` | 用户自己 | 当前资料（PeerCard） |
+| `profiles` | 用户自己 | 当前资料（PeerCard）与 `stats.followingCount` |
 | `posts` | 作者自己 | 博客 |
 | `follows` | 关注者 | 关注关系 |
 | `likes` | 点赞者 | 带原作者签名的帖子快照 |
@@ -226,7 +226,8 @@ await sns.unfollow(otherUserId);
 只要自己 `serve()`，其他知道用户 ID 的人就能读取它。`following()` 返回自己的
 关注 userId 数组；`followingOf(userId, { limit, cursor, timeout })` 返回任意用户
 正在关注的分页列表 `{ records, nextCursor, errors, partial }`，记录包含
-`userId`、`updatedAt` 和原始签名 `record`。
+`userId`、`updatedAt` 和原始签名 `record`。关注数量直接读取
+`sns.user(userId).followingCount`，不需要遍历整个列表。
             </st-markdown>
           </section>
 
@@ -242,6 +243,7 @@ const page = await sns.user(otherUserId, {
 
 console.log(page.profile);   // 该用户的签名资料（PeerCard）
 console.log(page.isFollowing); // 我是否已关注该用户（true/false）
+console.log(page.followingCount); // 该用户正在关注多少人
 
 for (const post of page.posts.records) {
   console.log("ta 写的：", post.title); // 该用户自己写的博客标题
@@ -262,6 +264,7 @@ if (page.partial) {
 {
   profile,
   isFollowing,
+  followingCount,
   posts: { records, nextCursor },
   likes: { records, nextCursor },
   errors,
@@ -270,6 +273,9 @@ if (page.partial) {
 ```
 
 `posts` 是这个用户自己写的博客；`likes` 是 ta 主动点赞的帖子。
+`followingCount` 来自该用户 profile 记录中的 `stats.followingCount`；
+`follow()` / `unfollow()` 成功后会从自己的 `follows` 记录全量重算并重新发布
+profile。旧 profile 没有该字段时，`user()` 会临时分页统计一次。
 打开自己的主页时直接读取本地 Store，不会发网络请求。
             </st-markdown>
           </section>
@@ -362,7 +368,7 @@ console.log(SNS_COLLECTIONS);    // SNS 四个集合名称的映射
 
 | collection | payload |
 | --- | --- |
-| `profiles` | `{ v: 1, card }` |
+| `profiles` | `{ v: 1, card, stats: { followingCount } }` |
 | `posts` | `{ v: 1, title, content }` |
 | `follows` | `{ v: 1, targetId }` |
 | `likes` | `{ v: 1, snapshot: 原始签名 posts 记录 }` |

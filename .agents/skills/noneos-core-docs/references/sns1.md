@@ -21,7 +21,7 @@ await sns.serve();          // 发布当前资料 + 声明 SNS 服务
 - `sns.profileOf(userId)`：读取签名资料，离线时返回 `null`。
 - `sns.publishPost({ title, content })`、`sns.editPost(id, patch)`、`sns.deletePost(id)`、`sns.myPosts({ limit, cursor })`。
 - `sns.follow(userId)`、`sns.unfollow(userId)`、`sns.isFollowing(userId)`、`sns.following()`；`sns.followingOf(userId, { limit, cursor, timeout })` 返回该用户正在关注的分页列表。
-- `sns.user(userId, { limit, cursor, timeout })`：返回 `{ profile, isFollowing, posts, likes, errors, partial }`。
+- `sns.user(userId, { limit, cursor, timeout })`：返回 `{ profile, isFollowing, followingCount, posts, likes, errors, partial }`；`followingCount` 读取 profile 的 `stats.followingCount`，旧资料缺失时会回退统计。
 - `sns.likedBy(userId, { limit, cursor, timeout })`：读取某人主动点赞的帖子。
 - `sns.square({ limit, timeout, discoverLimit })`、`sns.followingFeed({ limit, timeout })`。
 - `sns.like(post)`：主动点赞并保存原作者签名的帖子快照，返回 `{ post, liked: true }`；无需关注原作者。
@@ -33,7 +33,7 @@ await sns.serve();          // 发布当前资料 + 声明 SNS 服务
 
 | collection | writer | payload |
 |---|---|---|
-| `profiles` | 用户自己 | `{ v: 1, card: PeerCard.toJSON() }` |
+| `profiles` | 用户自己 | `{ v: 1, card: PeerCard.toJSON(), stats: { followingCount } }` |
 | `posts` | 用户自己 | `{ v: 1, title, content }` |
 | `follows` | 关注者 | `{ v: 1, targetId }` |
 | `likes` | 点赞者 | `{ v: 1, snapshot: 原始签名 posts 记录 }` |
@@ -43,6 +43,7 @@ await sns.serve();          // 发布当前资料 + 声明 SNS 服务
 ## 语义与边界
 
 - `like` 是明确的用户主动动作；不依赖关注关系，重复调用是幂等的。
+- `follow()` / `unfollow()` 成功后会从自己的 `follows` 记录全量重算 `followingCount` 并重新发布 profile；关注数不要用 `following().length`（只读一页）计算。
 - 点赞快照是点赞时的历史版本；原作者之后编辑/删除不会自动修改旧快照。作者离线时，只要点赞者在线上，其他用户仍可通过点赞者的 `likes` 获取。
 - 取消关注不会删除已有点赞；`unlike(post)` 只删除自己的点赞记录，已发出的副本不能强制撤回。
 - `square` 只合并本地内容与当前 `services.find()` 可发现的在线 SNS 服务提供者，没有全局索引，当前也不返回跨请求游标。

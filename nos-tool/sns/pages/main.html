@@ -1312,6 +1312,9 @@
         const posts = page.posts.records;
         const likes = page.likes.records;
         const following = view.following?.records || [];
+        const followingCount = Number.isInteger(page.followingCount)
+          ? page.followingCount
+          : following.length;
         const followingChips = following
           .map(({ userId }) => `<button class="follow-chip" data-action="open-profile" data-user-id="${esc(userId)}">${avatarHtml(profileCache.get(userId), userId)}<span>${esc(displayName(userId))}</span></button>`)
           .join("");
@@ -1350,7 +1353,7 @@
           <div class="profile-stats"><span><strong>${posts.length}</strong> 博客</span><span><strong>${likes.length}</strong> 点赞</span></div>
         </div>
         <div class="following-strip profile-following">
-          <div class="strip-head">正在关注 <span>${following.length}</span></div>
+          <div class="strip-head">正在关注 <span>${followingCount}</span></div>
           ${following.length
             ? `<div class="following-people">${followingChips}</div>`
             : `<p class="profile-following-empty">还没有关注任何人。</p>`}

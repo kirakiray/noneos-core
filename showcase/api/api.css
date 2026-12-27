@@ -381,25 +381,6 @@ a.api-mind-root:hover {
 
 /* sns1 文档：代码块中的 const 变量与对象结构浮层 */
 .api-object-hint { margin-top: 0; margin-bottom: 22px; font-size: .78rem; }
-.api-var {
-  display: inline;
-  margin: 0 -.1em;
-  padding: 0 .1em;
-  border: 0;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
-  color: var(--md-sys-color-primary);
-  font: inherit;
-  letter-spacing: inherit;
-  line-height: inherit;
-  text-align: left;
-  text-decoration: underline dotted;
-  text-underline-offset: .18em;
-  cursor: pointer;
-}
-.api-var:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); text-decoration-style: solid; }
-.api-var:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
-.api-var[aria-expanded="true"] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); text-decoration-style: solid; }
 .api-object-dialog:not(:defined) { display: none; }
 .api-object-dialog::part(panel) {
   width: min(760px, 100%);
@@ -436,14 +417,14 @@ a.api-mind-root:hover {
 .api-object-dialog-foot { color: var(--md-sys-color-on-surface-variant); font-size: .62rem; }
 .obj-tree { min-width: 0; }
 .obj-node { margin: 0; }
-.obj-node > summary { display: flex; align-items: baseline; gap: 4px; padding: 1px 3px; border-radius: 4px; cursor: pointer; list-style: none; }
+.obj-node > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; padding: 1px 3px; border-radius: 4px; cursor: pointer; list-style: none; }
 .obj-node > summary::-webkit-details-marker { display: none; }
 .obj-node > summary::before { content: "▸"; flex: none; width: .8em; color: var(--md-sys-color-primary); font-size: .82em; }
 .obj-node[open] > summary::before { content: "▾"; }
 .obj-node > summary:hover { background: var(--md-sys-color-surface-container-low); }
 .obj-node > summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
 .obj-branch { margin-left: .55em; padding-left: .8em; border-left: 1px solid var(--md-sys-color-outline-variant); }
-.obj-leaf { display: flex; align-items: baseline; gap: 4px; padding: 1px 3px; }
+.obj-leaf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; padding: 1px 3px; }
 .obj-spacer { display: inline-block; flex: none; width: .8em; }
 .obj-key { color: var(--md-sys-color-on-surface); }
 .obj-punct { color: var(--md-sys-color-outline); }
@@ -452,5 +433,6 @@ a.api-mind-root:hover {
 .obj-value-type { color: var(--md-sys-color-tertiary); }
 .obj-preview { color: var(--md-sys-color-on-surface-variant); font-size: .93em; }
 .obj-fn { color: var(--md-sys-color-on-surface-variant); font-size: .94em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.obj-note { color: var(--md-sys-color-on-surface-variant); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: .92em; font-weight: 400; }
 .obj-array-item { display: flex; align-items: baseline; gap: 4px; }
 .obj-index { flex: none; min-width: 1em; color: var(--md-sys-color-outline); font-size: .62rem; }

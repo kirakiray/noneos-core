@@ -40,6 +40,11 @@ const normalizeLimit = (limit, fallback = 20) => {
   return Math.min(Math.max(limit, 1), MAX_LIMIT);
 };
 
+const readFollowingCount = (payload) => {
+  const count = payload?.stats?.followingCount;
+  return Number.isInteger(count) && count >= 0 ? count : null;
+};
+
 const cursorOfRecord = (record) => ({
   updatedAt: record.updatedAt,
   id: record.id,
@@ -228,18 +233,21 @@ export class Sns {
     }
 
     const profiles = this.#collection(SNS_COLLECTIONS.profiles);
+    const followingCount = (await this.#countFollowingFromRecords(this.#owner.id)).count;
     const existing = await profiles.getLocal(this.#owner.id);
     if (
       existing
       && !existing.deleted
       && existing.payload?.v === SNS_SCHEMA_VERSION
       && existing.payload?.card?.signature === card.signature
+      && readFollowingCount(existing.payload) === followingCount
     ) {
       return card;
     }
     await profiles.put({
       v: SNS_SCHEMA_VERSION,
       card: card.toJSON(),
+      stats: { followingCount },
     }, { id: this.#owner.id });
     return card;
   }
@@ -412,11 +420,16 @@ export class Sns {
     const follows = this.#collection(SNS_COLLECTIONS.follows);
     const id = followRecordId(this.#owner.id, targetId);
     const existing = await follows.getLocal(id);
-    if (existing && !existing.deleted) return existing;
-    return follows.put({
+    if (existing && !existing.deleted) {
+      await this.#publishProfile();
+      return existing;
+    }
+    const record = await follows.put({
       v: SNS_SCHEMA_VERSION,
       targetId,
     }, { id });
+    await this.#publishProfile();
+    return record;
   }
 
   async unfollow(userId) {
@@ -426,6 +439,7 @@ export class Sns {
     const existing = await follows.getLocal(id);
     if (!existing || existing.deleted) return false;
     await follows.delete(id);
+    await this.#publishProfile();
     return true;
   }
 
@@ -490,6 +504,27 @@ export class Sns {
     };
   }
 
+  async #countFollowingFromRecords(userId, { timeout = 3000 } = {}) {
+    let count = 0;
+    let cursor = null;
+    const pages = [];
+    do {
+      const page = await this.followingOf(userId, {
+        limit: MAX_LIMIT,
+        cursor,
+        timeout,
+      });
+      pages.push(page);
+      count += page.records.length;
+      cursor = page.nextCursor;
+    } while (cursor);
+    return {
+      count,
+      errors: uniqueErrors(pages),
+      partial: pages.some((page) => page.partial),
+    };
+  }
+
   async #localLikesPage({ limit = 20, cursor = null } = {}) {
     const page = await this.#readLocalPage(SNS_COLLECTIONS.likes, { limit, cursor });
     const records = [];
@@ -502,15 +537,23 @@ export class Sns {
 
   /**
    * 获取某个人的个人页面数据：
-   * profile = 个人资料；posts = 自己写的博客；likes = 主动点赞过的帖子。
+   * profile = 个人资料；followingCount = 关注数量；
+   * posts = 自己写的博客；likes = 主动点赞过的帖子。
    * 自己调用时直接读本地，不发起网络请求。
    */
   async user(userId, { limit = 20, cursor = null, timeout = 3000 } = {}) {
     const targetId = normalizeUserId(userId);
     if (targetId === this.#owner.id) {
+      const ownProfile = await this.#collection(SNS_COLLECTIONS.profiles)
+        .getLocal(this.#owner.id);
+      let followingCount = readFollowingCount(ownProfile?.payload);
+      if (followingCount === null) {
+        followingCount = (await this.#countFollowingFromRecords(this.#owner.id)).count;
+      }
       return {
         profile: this.#owner.card,
         isFollowing: false,
+        followingCount,
         posts: await this.myPosts({ limit, cursor }),
         likes: await this.#localLikesPage({ limit, cursor }),
         errors: [],
@@ -545,9 +588,13 @@ export class Sns {
     ]);
 
     let profile = null;
+    let followingCount = null;
     for (const record of profilePage.records) {
       profile = await this.#profileFromRecord(record, targetId);
-      if (profile) break;
+      if (profile) {
+        followingCount = readFollowingCount(record.payload);
+        break;
+      }
     }
     if (!profile) {
       const peerCard = this.#owner.peer?.(targetId)?.card;
@@ -558,6 +605,11 @@ export class Sns {
       ) {
         profile = peerCard;
       }
+    }
+    let followingFallback = null;
+    if (followingCount === null) {
+      followingFallback = await this.#countFollowingFromRecords(targetId, { timeout });
+      followingCount = followingFallback.count;
     }
 
     const posts = [];
@@ -571,10 +623,11 @@ export class Sns {
       if (post) likes.push(post);
     }
 
-    const errors = uniqueErrors([profilePage, postsPage, likesPage]);
+    const errors = uniqueErrors([profilePage, postsPage, likesPage, followingFallback]);
     return {
       profile,
       isFollowing: await this.isFollowing(targetId),
+      followingCount,
       posts: { records: posts, nextCursor: postsPage.nextCursor },
       likes: { records: likes, nextCursor: likesPage.nextCursor },
       errors,

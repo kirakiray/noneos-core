@@ -239,7 +239,7 @@
         "Sns.user": {
           desc: "读取用户主页与主动点赞。",
           meta: "user(userId, { limit, cursor, timeout }) · likedBy(userId, { limit, cursor, timeout })",
-          detail: "user() 返回 { profile, isFollowing, posts, likes, errors, partial }；likedBy() 返回该用户主动点赞的记录，帖子保留原作者的 authorId。",
+          detail: "user() 返回 { profile, isFollowing, followingCount, posts, likes, errors, partial }；followingCount 来自 profile 的 stats，follow/unfollow 后重算并更新。likedBy() 返回该用户主动点赞的记录，帖子保留原作者的 authorId。",
         },
         "Sns.likes": {
           desc: "主动点赞并保存签名帖子快照。",

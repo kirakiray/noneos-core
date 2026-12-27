@@ -12,7 +12,7 @@
       <template>
         <script type="module">
           import { PeerUser, verifyRecord } from "/nos/peer/index.js";
-          import { Sns } from "/nos-lib/sns1/index.js";
+          import { Sns, SNS_COLLECTIONS } from "/nos-lib/sns1/index.js";
 
           const suffix = Math.random().toString(36).slice(2, 9);
           let alice;
@@ -50,6 +50,18 @@
             await snsB.follow(alice.id);
             const following = await snsB.isFollowing(alice.id);
             const followingIds = await snsB.following();
+            const bobPageAfterFollow = await snsB.user(bob.id);
+            await snsB.follow(alice.id);
+            const bobPageAfterRepeatFollow = await snsB.user(bob.id);
+            const profileCollection = snsB.service.store.collection(SNS_COLLECTIONS.profiles);
+            const profileRecordAfterFollow = await profileCollection.getLocal(bob.id);
+            const followingCountPersisted =
+              profileRecordAfterFollow?.payload?.stats?.followingCount === 1;
+            await profileCollection.put({
+              v: 1,
+              card: profileRecordAfterFollow.payload.card,
+            }, { id: bob.id });
+            const bobPageLegacy = await snsB.user(bob.id);
             const followingPage = await snsB.followingOf(bob.id);
             const followingRecordValid = followingPage.records[0]?.record
               ? await verifyRecord(followingPage.records[0].record)
@@ -63,6 +75,11 @@
             const unliked = await snsB.unlike(post);
             const likedAfterUnlike = await snsB.isLiked(post);
             const afterUnlike = await snsB.likedBy(bob.id);
+            const unfollowed = await snsB.unfollow(alice.id);
+            const followingAfterUnfollow = await snsB.following();
+            const bobPageAfterUnfollow = await snsB.user(bob.id);
+            const followingCountPersistedAfterUnfollow =
+              (await profileCollection.getLocal(bob.id))?.payload?.stats?.followingCount === 0;
 
             const checks = {
               profileUpdated: card.name === "Alice" && profileLoaded?.name === "Alice",
@@ -81,6 +98,13 @@
                 && likedResult.liked === true
                 && likedBeforeFollow === true,
               likesWithoutFollowing: notFollowingYet === true,
+              followingCountStartsAtZero:
+                ownPage.followingCount === 0 && bobPage.followingCount === 0,
+              followingCountAfterFollow: bobPageAfterFollow.followingCount === 1,
+              followingCountIdempotent:
+                bobPageAfterRepeatFollow.followingCount === 1,
+              followingCountPersisted,
+              followingCountLegacyFallback: bobPageLegacy.followingCount === 1,
               likeStoredAndPublic:
                 likedPage.records.length === 1
                 && likedPage.records[0].authorId === alice.id
@@ -111,6 +135,11 @@
                 unliked === true
                 && likedAfterUnlike === false
                 && afterUnlike.records.length === 0,
+              followingCountAfterUnfollow:
+                unfollowed === true
+                && followingAfterUnfollow.length === 0
+                && bobPageAfterUnfollow.followingCount === 0
+                && followingCountPersistedAfterUnfollow,
             };
 
             return {

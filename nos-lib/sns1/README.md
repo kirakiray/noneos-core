@@ -89,14 +89,17 @@ for (const follow of followingPage.records) {
 Store 数据**：只要自己 `serve()`，其他知道用户 ID 的人就能按普通 Store
 查询读取它。`following()` 返回我关注的 userId 数组；`followingOf(userId)`
 返回其他用户正在关注的分页列表 `{ records, nextCursor, errors, partial }`，
-每条记录含 `userId`、`updatedAt` 和原始签名 `record`。这个试验版没有私密关注列表。
+每条记录含 `userId`、`updatedAt` 和原始签名 `record`。关注数量从
+`sns.user(userId).followingCount` 读取；它来自 profile 记录的
+`stats.followingCount`，`follow()` / `unfollow()` 成功后会全量重算并重新发布，
+不要求调用方遍历关注列表。这个试验版没有私密关注列表。
 
 ### 个人页面
 
 ```js
 const page = await sns.user(otherUserId, { limit: 20 });
 // {
-//   profile, isFollowing,
+//   profile, isFollowing, followingCount,
 //   posts: { records, nextCursor },
 //   likes: { records, nextCursor },
 //   errors, partial,
@@ -104,8 +107,9 @@ const page = await sns.user(otherUserId, { limit: 20 });
 ```
 
 `posts` 是这个用户自己写的博客，`likes` 是 ta 主动点赞过的帖子。
-`record.authorId` 始终是原作者；`likedBy` 是点赞者的 userId。打开自己的
-页面时直接读取本地 Store，不会发网络请求。
+`followingCount` 是 ta 正在关注的人数，来自 profile 的 `stats.followingCount`；
+旧 profile 没有该字段时，会回退到分页统计。`record.authorId` 始终是原作者；
+`likedBy` 是点赞者的 userId。打开自己的页面时直接读取本地 Store，不会发网络请求。
 
 ```js
 const liked = await sns.likedBy(userId, { limit: 20, cursor: null });
@@ -154,7 +158,7 @@ console.log(await sns.isLiked(post)); // false
 
 | collection | 写入者 | payload |
 |---|---|---|
-| `profiles` | 每个用户自己 | `{ v: 1, card }` |
+| `profiles` | 每个用户自己 | `{ v: 1, card, stats: { followingCount } }` |
 | `posts` | 每个用户自己 | `{ v: 1, title, content }` |
 | `follows` | 关注者 | `{ v: 1, targetId }` |
 | `likes` | 点赞者 | `{ v: 1, snapshot: 原始签名 posts 记录 }` |

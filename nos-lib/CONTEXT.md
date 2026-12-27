@@ -69,7 +69,7 @@ nos-lib/
 
 - **入口**：`import { Sns } from "/nos-lib/sns1/index.js"`，使用 `Sns.open(user)` 打开默认 `noneos-sns` 命名空间。
 - **能力**：`publishProfile` / `publishPost` / `editPost` / `deletePost` / `follow` / `following` / `followingOf` / `user` / `square` / `likedBy` / `like` / `isLiked` / `unlike`。
-- **资料**：资料是账号级 `PeerUser.card`；先 `user.updateCard(patch)`，再用 `sns.publishProfile()` 发布到 SNS `profiles`。
+- **资料**：资料是账号级 `PeerUser.card`；先 `user.updateCard(patch)`，再用 `sns.publishProfile()` 发布到 SNS `profiles`。`profiles` 记录的 `stats.followingCount` 是关注数量缓存，`follow()` / `unfollow()` 后全量重算并重新发布，`sns.user()` 返回 `followingCount`。
 - **规则**：`like(post)` 是用户主动点赞，不依赖关注关系；把原始签名帖子作为快照存进自己的 `likes`，供其他人通过 `likedBy`、个人页或 `square` 读取。
 - **数据**：`profiles`、`posts`、`follows`、`likes` 四个普通 Store 集合，默认 `appId = noneos-sns`，当前 schema `v = 1`。
 - **边界**：无全局索引，广场只聚合当前 `services.find()` 可发现的在线用户及本地内容；公开 Store 数据没有私密性；快照不能撤回；接口和 schema 均可能调整或移除。
