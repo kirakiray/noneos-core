@@ -1,0 +1,13 @@
+{
+  "version": 1798375396398,
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
+  "signTime": 1798375396398,
+  "hashes": [
+    {
+      "path": "n-icon.html",
+      "hash": "5dacea6a09396f651a55d1121a38d1cc7014da0a9dad2027c9eb2c08e840c656",
+      "size": 1648
+    }
+  ],
+  "signature": "Pt6u46Y8Gyii4ZfVZnG0J4vc4ycVy+hCYmf12uj9stCG58Kt80G1wzuCPe/efFZq0Oit+ajyPnBJ14+4S+gJ5w=="
+}

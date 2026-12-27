@@ -1,0 +1,28 @@
+{
+  "version": 1798375396396,
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
+  "signTime": 1798375396396,
+  "hashes": [
+    {
+      "path": "_install-nos.html",
+      "hash": "7ef26b345db9bd32ff077ce16d542177f9e746674ce8de7d9acea1a310e46239",
+      "size": 1640
+    },
+    {
+      "path": "main.js",
+      "hash": "483145ea8e470d23dec571a7424a1170fb8f02ea141056d170cc75b3a6a51c89",
+      "size": 6287
+    },
+    {
+      "path": "register.js",
+      "hash": "3bf5a51e0163e326046b71096d61e4afa84eb614c6856defbc09e0a8b8b9360b",
+      "size": 454
+    },
+    {
+      "path": "util.js",
+      "hash": "0a40bd0ca9e90941484925554ea86b2928ad1668c75f7d6beafa21c187f22509",
+      "size": 9894
+    }
+  ],
+  "signature": "zPB/DJ4H33rmYeQpjyMjHomUvmfoGtttsgDQZpt1tcIHAYZ8Hd/BpOGKh7bJu+oi1r0/6KwTEewAkhUSmG/0/g=="
+}

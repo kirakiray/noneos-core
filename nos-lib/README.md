@@ -11,7 +11,8 @@
 | [n-icon/](n-icon/) | `<n-icon>` 图标组件（基于 `nos/storage` 做持久化缓存） |
 | [sns1/](sns1/) | **试验性** SNS 领域层：资料、博客、关注、个人页、广场与主动点赞快照 |
 | [_install/](_install/) | 安装/升级引导：SW 注册（`registerSw()`）、版本检查、完整系统安装、根证书信任链校验 |
-| [nos-lib.json](nos-lib.json) | 签名文件清单（构建产物）：SW 在缓存 `nos-lib` 文件前验签 + 校验 hash |
+
+每个子目录都是独立包，目录内有一份构建产物 `nos-pkg.json`（签名文件清单）：SW 只加载当前文件所属包的清单，验签并校验该文件的 size/hash 后才写入缓存。
 
 ## 设计原则
 

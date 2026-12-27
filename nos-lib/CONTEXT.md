@@ -4,7 +4,7 @@
 
 ## 一、目录定位
 
-`nos-lib` 是 NoneOS Core 的**官方在线库**：由官方 CDN（`core.noneos.com`）分发、**不进入 `nos.tgz` 签名包**的公共资源目录。与 `nos/` 的边界：必须随系统安装、参与哈希签名校验的核心能力放 `nos/`；官方在线分发的可复用资源放 `nos-lib/`。
+`nos-lib` 是 NoneOS Core 的**官方在线库**：由官方 CDN（`core.noneos.com`）分发、**不进入 `nos.tgz` 签名包**的公共资源目录。每个顶层子目录是一个独立包，包内自带签名清单 `nos-pkg.json`。与 `nos/` 的边界：必须随系统安装、参与哈希签名校验的核心能力放 `nos/`；官方在线分发的可复用资源放 `nos-lib/`。
 
 包含三类内容：
 
@@ -20,23 +20,27 @@
 nos-lib/
 ├── CONTEXT.md                  # 本文档
 ├── README.md                   # 面向人类的说明文档
-├── nos-lib.json                # 签名文件清单（构建产物，SW 校验用）
 ├── locale-text/
 │   ├── locale-text.html        # <locale-text> 组件
 │   ├── get-locale-text.js      # getLocaleText / getLang / setLang 运行时
+│   ├── nos-pkg.json            # 本包签名文件清单（构建产物，SW 校验用）
 │   └── README.md               # 使用说明
 ├── n-icon/
-│   └── n-icon.html             # <n-icon> 图标组件
+│   ├── n-icon.html             # <n-icon> 图标组件
+│   └── nos-pkg.json            # 本包签名文件清单（构建产物，SW 校验用）
 ├── sns1/
 │   ├── index.js               # Sns、SNS_APP_ID、SNS_COLLECTIONS、SNS_SCHEMA_VERSION
-│   └── README.md              # 试验性声明、API 与数据约定
+│   ├── nos-pkg.json            # 本包签名文件清单（构建产物，SW 校验用）
+│   └── README.md               # 试验性声明、API 与数据约定
 ├── nos-version/
-│   └── nos-version.html        # 安装/版本入口组件
+│   ├── nos-version.html        # 安装/版本入口组件
+│   └── nos-pkg.json            # 本包签名文件清单（构建产物，SW 校验用）
 └── _install/
     ├── main.js                 # 安装/升级主流程（install/check/installServiceWorker/updateSystemConfig）
     ├── util.js                 # 验签与在线数据（PINNED_ROOT_KEY_HASHES 信任锚、verifyRootCert/verifyRootStatus/getOnlineData/registerSw/clearSw）
     ├── register.js             # 测试环境快速注册 SW
-    └── _install-nos.html       # nos-version 手动测试页（未纳入 test-index 编排）
+    ├── _install-nos.html       # nos-version 手动测试页（未纳入 test-index 编排）
+    └── nos-pkg.json            # 本包签名文件清单（构建产物，SW 校验用）
 ```
 
 ## 三、内容说明
@@ -63,6 +67,7 @@ nos-lib/
   - `check()` 判定：`serviceWorkerVersion` 或 `systemConfig.version` 缺失，或 `systemConfig.mode !== "local"`（`mode:"online"` 是安装过程的过渡态，装到一半被打断会停留在此）→ 返回 `uninstalled` 触发重装自愈；否则版本与线上一致返回 `installed`、不一致返回 `upgradable`。版本比对用 `getOnlineData({ allowCache: true })`：在线配置拉取失败（网络异常/被拦截）时降级用 `nos/storage` 缓存的最近一份在线校验通过的数据（视为已安装、跳过升级判断），全新安装无缓存可降级时抛可读错误；install 流程（`installServiceWorker` / `installSystemFile`）不降级、必须实时在线。
 - `util.js`：导出 `verifyRootStatus` / `verifyRootCert` / `getOnlineData` / `registerSw` / `clearSw`；内置 `PINNED_ROOT_KEY_HASHES` 信任锚（由 `scripts/rotate-root.js` 自动重写，路径硬编码于该脚本，移动目录时必须同步）。`getOnlineData({ allowCache = false } = {})`：`allowCache` 为 `true` 时 root-cert.json / nos.json 在线拉取失败降级用 `nos-root-trust` 空间的缓存（`cached-root-cert` / `cached-nos-json`，写入时机 = 每次在线拉取且校验通过后；降级数据不回写），无缓存抛带 cause 的可读错误；默认 `false` 原样抛网络错误。
 - `register.js`：测试环境快速注册 SW，测试文件以 `import registration from "/nos-lib/_install/register.js"` 引用。
+- `nos-pkg.json`：本包签名清单，由 `npm run build:hashes` 生成；`_install/` 实时回源但不缓存，生产环境仍按此清单校验。
 - 信任链机制详见 [CONTEXT.md「根证书信任集」](../CONTEXT.md#根证书信任集与发布签名链) 与 skill 的 `references/root-cert.md`。
 
 ### `sns1/`（试验性 SNS 领域层）
@@ -95,10 +100,10 @@ nos-lib/
 
 - **`/nos-lib/{path}`** → `handleNosLibRequest`（`sw/src/modules/cache-handlers.js`，SWR 工厂）：
   - **`localhost:*`（dev）**：网络优先，候选源依次为 `localhost:3002` → 官方源 → 同域兜底；成功后同步写 OPFS 缓存。
-  - **非本地**：SWR 策略，单一候选源 `https://core.noneos.com/nos-lib/{path}`；5 分钟内存 TTL（SW 进程内 `lastRefreshAt: Map`），过期后重新拉取、校验通过才覆盖；OPFS 存文件本体与已验签清单（`nos-lib/.manifest.json`）。
+  - **非本地**：SWR 策略，单一候选源 `https://core.noneos.com/nos-lib/{path}`；5 分钟内存 TTL（SW 进程内 `lastRefreshAt: Map`），过期后重新拉取、校验通过才覆盖；OPFS 存文件本体，已验签清单按包存于 `nos-lib/.manifests/{pkg}.json`。
   - OPFS 缓存键即 path，落在 `nos-lib/` 目录。
-  - **签名校验**（`sw/src/modules/noslib-verify.js`）：缓存未命中时拉取 `nos-lib/nos-lib.json`（`no-store`）→ pin 校验签名者 → 验签 → 文件 hash 比对，通过后才写 OPFS；缓存命中直接返回。清单 `version` 防回滚，版本升高时清空 `nos-lib/` 缓存；localhost / 127.0.0.1 / [::1] 跳过校验。清单不收录 `*.md` 与 `*.sb.html`。
-- **`/nos-lib/_install/{path}`** → `handleOfficialSourceRequest`（`sw/src/modules/official-handle.js`）：安装引导必须实时回源，**不读写任何缓存**；`localhost:3002` 直接 fetch，其他 localhost 代理到 3002，生产回源官方。生产环境同样按 `nos-lib.json` 验签，失败返回 502。
+  - **签名校验**（`sw/src/modules/noslib-verify.js`）：由请求路径解析出所属顶层包，只拉取该包的 `nos-lib/{pkg}/nos-pkg.json`（`no-store`）→ pin 校验签名者 → 验签 → 文件 hash 比对，通过后才写 OPFS；缓存命中直接返回。清单 `version` 按包防回滚，版本升高时只清空该包的 OPFS 缓存目录 `nos-lib/{pkg}/`；localhost / 127.0.0.1 / [::1] 跳过校验。清单不收录 `*.md` 与 `*.sb.html`，清单内路径相对包目录。
+- **`/nos-lib/_install/{path}`** → `handleOfficialSourceRequest`（`sw/src/modules/official-handle.js`）：安装引导必须实时回源，**不读写任何缓存**；`localhost:3002` 直接 fetch，其他 localhost 代理到 3002，生产回源官方。生产环境同样按 `_install/nos-pkg.json` 验签，失败返回 502。
 
 ## 六、开发规范
 
@@ -107,4 +112,4 @@ nos-lib/
 3. 组件内部引用 `nos` 能力时：需要在 SW 接管前也能通过完整 CDN URL 直接加载的组件，使用相对路径 `../../nos/...`；只在 SW 宿主内运行的组件可用绝对路径 `/nos/...`，保持在不同项目中路径一致。
 4. 新增资源前，先确认它应该放 `nos/`（进签名包随系统安装）还是 `nos-lib/`（在线分发），不要把应随包安装的内容放进 `nos-lib/`。
 5. 移动/重命名本目录内容时，必须同步：`sw/src/main.js` 路由、`scripts/rotate-root.js` 的 `clientUtilPath`、各文档与 skill 引用。
-6. 修改本目录任何文件后必须重跑 `npm run build:hashes`（重新签发 `nos-lib/nos-lib.json`），否则 SW 校验会失败；只跑 `build:sw` 不会更新清单。
+6. 修改本目录任何文件后必须重跑 `npm run build:hashes`（重新签发对应包的 `nos-pkg.json`），否则 SW 校验会失败；只跑 `build:sw` 不会更新清单。新增顶层包时构建脚本会自动发现并签发清单，同时需在测试与文档中同步登记。

@@ -2,6 +2,13 @@
 
 本项目的主要变更记录。版本号遵循语义化版本。
 
+## [Unreleased]
+
+### Changed
+
+- **`nos-lib` 分包签名校验**：移除全局 `nos-lib/nos-lib.json`，改为每个顶层包目录自带签名清单 `nos-lib/<pkg>/nos-pkg.json`（逐文件 SHA-256 + 根密钥签名 + 按包单调版本）。Service Worker 只加载当前请求所属包的清单（按包缓存于 OPFS `nos-lib/.manifests/`），校验通过后才写该包缓存；版本升高只清空该包缓存目录。
+- **构建**：`build:hashes` 按顶层包分别计算哈希、签发并校验 `nos-pkg.json`。
+
 ## [5.0.0] - 2026-11-15
 
 ### Removed

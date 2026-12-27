@@ -26,7 +26,7 @@ sw/
 │       ├── nos-handle.js        # /nos/ 资源代理（线上 / OPFS 本地缓存）
 │       ├── official-handle.js   # /nos-tool/ 与 /nos-lib/_install/ 官方源代理（调试模式透传、官方源回退）
 │       ├── cache-handlers.js    # /gh/ /npm/ /nos-lib/ 统一 SWR 处理器
-│       ├── noslib-verify.js     # nos-lib.json 签名清单校验（pin / 验签 / 回滚 / 缓存清理）
+│       ├── noslib-verify.js     # nos-lib 分包 nos-pkg.json 签名清单校验（pin / 验签 / 按包回滚 / 按包清理缓存）
 │       ├── file-handler.js      # /\$/ 本地 OPFS 文件代理
 │       ├── mount-handle.js      # /\$mount-{id}>/ 挂载目录文件代理
 │       ├── file-system.js       # OPFS 根目录与文件句柄工具
@@ -71,8 +71,8 @@ sw/src/main.js
 | 路径前缀 | 处理器 | 说明 |
 |----------|--------|------|
 | `/__config` | (main.js 内联) | 特殊路由，触发配置重载并返回 JSON |
-| `/nos-lib/_install/` | `official-handle.js` | 安装引导代理；始终实时回源不缓存（`localhost:3002` 直接 fetch，否则回退官方源）；生产环境对返回内容按 `nos-lib.json` 验签，失败返回 502 |
-| `/nos-lib/` | `cache-handlers.js` | nos-lib 官方在线库组件；生产环境 SWR + 写入前按 `nos-lib.json` 验签/验 hash，dev（localhost / 127.0.0.1 / [::1]）网络优先且跳过校验 |
+| `/nos-lib/_install/` | `official-handle.js` | 安装引导代理；始终实时回源不缓存（`localhost:3002` 直接 fetch，否则回退官方源）；生产环境对返回内容按 `_install/nos-pkg.json` 验签，失败返回 502 |
+| `/nos-lib/` | `cache-handlers.js` | nos-lib 官方在线库组件；生产环境 SWR + 写入前按文件所属包的 `nos-pkg.json` 验签/验 hash，dev（localhost / 127.0.0.1 / [::1]）网络优先且跳过校验 |
 | `/nos-tool/` | `official-handle.js` | nos-tool 工具集资源代理；调试模式直接 fetch，否则回退官方源 |
 | `/nos/` | `nos-handle.js` | nos 核心资源代理；支持 online / local 模式，调试模式直接 fetch |
 | `/gh/` | `cache-handlers.js` | GitHub 仓库文件代理，映射到 jsDelivr |
@@ -104,7 +104,7 @@ sw/src/main.js
 - **非本地环境**：请求 `https://core.noneos.com/` 对应路径。
 - path 一律由 main.js 归一化为仓库物理路径，保证回源目标始终是新路径。
 - `/nos-lib/_install/` 与 `/nos-tool/` 共用本处理器：安装引导必须实时回源，不做任何缓存。
-- `_install` 在非开发环境会传入 `verify` 回调：返回内容按 `nos-lib.json` 验签 + 验 hash，不通过返回 502；`/nos-tool/` 不校验。
+- `_install` 在非开发环境会传入 `verify` 回调：返回内容按该文件所属包的 `nos-pkg.json` 验签 + 验 hash，不通过返回 502；`/nos-tool/` 不校验。
 
 ### 3. `/gh/` `/npm/` `/nos-lib/` 统一 SWR 策略（cache-handlers.js）
 
@@ -130,10 +130,10 @@ sw/src/main.js
 
 ### 3.1 nos-lib 签名校验（noslib-verify.js）
 
-- **清单**：`nos-lib/nos-lib.json`，内容 `{ version, publicKey, signTime, hashes, signature }`；`hashes` 为 nos-lib 文件的整文件 SHA-256（不收录 `*.md` 与 `*.sb.html`），由 `scripts/sign-noslib-hashes.js` 用根证书 active 密钥签发。
+- **清单**：每个顶层包一份 `nos-lib/<pkg>/nos-pkg.json`，内容 `{ version, publicKey, signTime, hashes, signature }`；`hashes` 为该包文件的整文件 SHA-256（路径相对包目录，不收录 `*.md` 与 `*.sb.html` 与清单自身），由 `scripts/sign-noslib-hashes.js` 用根证书 active 密钥逐包签发。
 - **pin**：Rollup 构建期读取 `nos/root-cert.json`，把未退役密钥公钥注入本模块（`__NOSLIB_PINNED_KEYS__` 占位符），SW 只接受 pin 集合内公钥签发的清单。
-- **流程**：首次需要 nos-lib 文件时 `fetch` 清单（`no-store`）→ pin 校验 → `verifyData` 验签 → 比对文件 size/hash → 通过才写 OPFS。缓存命中直接返回（写入前已校验）。
-- **回滚保护**：清单 `version` 必须不低于已缓存版本；更低时拒绝并沿用缓存。版本升高时先清空 `nos-lib/` OPFS 缓存再写入新清单。
+- **流程**：由请求 `/nos-lib/<pkg>/<relPath>` 解析出包名，只 `fetch` 该包的 `nos-pkg.json`（`no-store`）→ pin 校验 → `verifyData` 验签 → 比对文件 size/hash → 通过才写 OPFS。缓存命中直接返回（写入前已校验）。清单按包缓存在 `nos-lib/.manifests/<pkg>.json`，内存中按包缓存 5 分钟。
+- **回滚保护**：每个包的清单 `version` 必须不低于该包已缓存版本；更低时拒绝并沿用缓存。版本升高时只清空该包的 OPFS 缓存目录 `nos-lib/<pkg>/` 再写入新清单，不影响其他包。
 - **开发环境**：`localhost` / `127.0.0.1` / `[::1]` 跳过全部校验。
 - **边界**：SW 激活前的 `nos-version` / `_install` / 入口页 `locale-text` 不受覆盖，仍依赖 HTTPS 与域名信任。
 

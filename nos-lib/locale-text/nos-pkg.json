@@ -1,0 +1,18 @@
+{
+  "version": 1798375396397,
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
+  "signTime": 1798375396397,
+  "hashes": [
+    {
+      "path": "get-locale-text.js",
+      "hash": "cf43f530ece1dc8b7dec5c5cf346d680789f3ee62558f27ed9c3cb43a6e8d81a",
+      "size": 4019
+    },
+    {
+      "path": "locale-text.html",
+      "hash": "cfbe317c6269e3cd052365123da71894ae28d5604ce17f65808da4305f584392",
+      "size": 9071
+    }
+  ],
+  "signature": "aiqaA1KpmnJQcHpb7XoPOm/Iyyw0fqylc99SrcYXI4NO5WvjTjOH8TTX5ifYJIDB8eCnw5JUrxNcqauQavzgpA=="
+}
