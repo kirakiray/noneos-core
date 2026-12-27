@@ -46,7 +46,13 @@ a { color: var(--md-sys-color-primary); }
 }
 .api-nav strong { display: block; margin: 6px 8px 8px; font-size: 0.74rem; color: var(--md-sys-color-on-surface-variant); }
 .api-nav a { display: block; padding: 8px 10px; border-radius: 9px; text-decoration: none; color: var(--md-sys-color-on-surface-variant); font-size: 0.78rem; }
-.api-nav a:hover, .api-nav a[aria-current="page"] { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container-high); }
+.api-nav a:hover,
+.api-nav a[aria-current="page"],
+.api-nav a[aria-current="location"] {
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface-container-high);
+}
+.api-nav a[aria-current="location"] { font-weight: 650; }
 
 .api-doc { min-width: 0; padding: 8px 0; }
 .api-doc st-markdown {
