@@ -29,7 +29,16 @@ nlib/
 │   ├── n-icon.html             # <n-icon> 图标组件
 │   └── nos-pkg.json            # 本包签名文件清单（构建产物，SW 校验用）
 ├── sns1/
-│   ├── index.js               # Sns、SNS_APP_ID、SNS_COLLECTIONS、SNS_SCHEMA_VERSION
+│   ├── index.js                # Sns 门面与公开导出
+│   ├── constants.js            # SNS_APP_ID / SCHEMA_VERSION / COLLECTIONS / 长度限制
+│   ├── normalize.js            # 输入校验、记录 id、分页与错误聚合辅助
+│   ├── context.js              # 共享上下文（owner/appId/service/store）与本地分页
+│   ├── records.js              # profile/post/follow/like 记录解码与验签
+│   ├── profile.js              # 资料发布与读取
+│   ├── posts.js                # 博客发布、编辑、删除与分页
+│   ├── follows.js              # 关注、取关、关注列表与关注数统计
+│   ├── likes.js                # 点赞、取消点赞、是否点赞与点赞列表
+│   ├── feeds.js                # 个人页、广场与关注动态聚合
 │   ├── nos-pkg.json            # 本包签名文件清单（构建产物，SW 校验用）
 │   └── README.md               # 试验性声明、API 与数据约定
 ├── nos-version/
@@ -73,6 +82,7 @@ nlib/
 ### `sns1/`（试验性 SNS 领域层）
 
 - **入口**：`import { Sns } from "/nlib/sns1/index.js"`，使用 `Sns.open(user)` 打开默认 `noneos-sns` 命名空间。
+- **模块结构**：`index.js` 仅保留 `Sns` 薄门面；内部按 `constants` / `normalize` / `context` / `records` / `profile` / `posts` / `follows` / `likes` / `feeds` 拆分，公开 API 与导出常量不变。
 - **能力**：`publishProfile` / `publishPost` / `editPost` / `deletePost` / `follow` / `following` / `followingOf` / `user` / `square` / `likedBy` / `like` / `isLiked` / `unlike`。
 - **资料**：资料是账号级 `PeerUser.card`；先 `user.updateCard(patch)`，再用 `sns.publishProfile()` 发布到 SNS `profiles`。`profiles` 记录的 `stats.followingCount` 是关注数量缓存，`follow()` / `unfollow()` 后全量重算并重新发布，`sns.user()` 返回 `followingCount`。
 - **规则**：`like(post)` 是用户主动点赞，不依赖关注关系；把原始签名帖子作为快照存进自己的 `likes`，供其他人通过 `likedBy`、个人页或 `square` 读取。

@@ -1,7 +1,7 @@
 {
-  "version": 1798379560738,
+  "version": 1798380858568,
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1798379560738,
+  "signTime": 1798380858568,
   "hashes": [
     {
       "path": "get-locale-text.js",
@@ -14,5 +14,5 @@
       "size": 9071
     }
   ],
-  "signature": "BHo1JIdKz6RJVOgBUzomSCXP+kUEDbAtI+sLPdQxmv5hKIyiZYfi9VToNgP2ISa/mCg/Ne0EEAFw4O4CscKF6Q=="
+  "signature": "MKTfDNe7QZ3fulfQ+VbKBvQDyj7BfexLU9lTYdNUJQgyXaVa/+rp1WOUrdML7HNad7JKRrAzj38uYgNzi8xrPw=="
 }

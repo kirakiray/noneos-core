@@ -13,6 +13,8 @@ await sns.serve();          // 发布当前资料 + 声明 SNS 服务
 
 导出的常量：`SNS_APP_ID`、`SNS_SCHEMA_VERSION`、`SNS_COLLECTIONS`（`profiles` / `posts` / `follows` / `likes`）。`Sns.open(user, { appId })` 可使用隔离的命名空间。
 
+内部按职责拆分为 `constants.js` / `normalize.js` / `context.js` / `records.js` / `profile.js` / `posts.js` / `follows.js` / `likes.js` / `feeds.js`，`index.js` 仅保留 `Sns` 门面与公开导出；调用方仍从 `/nlib/sns1/index.js` 导入。
+
 ## API 速查
 
 - `sns.profile`：当前 `PeerCard`。

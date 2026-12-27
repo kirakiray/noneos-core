@@ -15,6 +15,24 @@
 
 它不增加新的传输协议或数据库。资料、博客、关注和点赞都只是普通 Store 记录，因此仍然使用原有的 `serve()`、`service.find()`、`queryPage()`、签名和 tombstone。
 
+## 模块结构
+
+对外入口固定为 `index.js`（`Sns` 门面 + 常量导出），内部按职责拆分：
+
+| 文件 | 职责 |
+|---|---|
+| `constants.js` | `SNS_APP_ID`、`SNS_SCHEMA_VERSION`、`SNS_COLLECTIONS`、字段长度与分页上限 |
+| `normalize.js` | 入参校验、记录 id、分页游标与错误聚合 |
+| `context.js` | 共享上下文（`owner` / `appId` / `service` / `store`）与本地分页 |
+| `records.js` | `profiles` / `posts` / `follows` / `likes` 记录解码与验签 |
+| `profile.js` | 资料发布与读取 |
+| `posts.js` | 博客发布、编辑、删除与分页 |
+| `follows.js` | 关注、取关、关注列表与关注数统计 |
+| `likes.js` | 点赞、取消点赞、是否点赞与点赞列表 |
+| `feeds.js` | 个人页、广场与关注动态聚合 |
+
+调用方仍只从 `/nlib/sns1/index.js` 导入，不需要感知内部文件。
+
 ## 使用
 
 ```js
