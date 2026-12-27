@@ -12,7 +12,7 @@
     <sb-test name="unzip - 解包真实系统包，条目与 nos.json 清单完全一致">
       <template>
         <script>
-          import registration from "/nos-lib/_install/register.js";
+          import registration from "/nlib/_install/register.js";
           await registration;
           import { unzip } from "/nos/util/zip.js";
           {
@@ -58,7 +58,7 @@
     <sb-test name="unzip - 抽查条目内容哈希与签名清单一致">
       <template>
         <script>
-          import registration from "/nos-lib/_install/register.js";
+          import registration from "/nlib/_install/register.js";
           await registration;
           import { unzip } from "/nos/util/zip.js";
           import { getFileHash } from "/nos/util/hash/get-file-hash.js";
@@ -109,7 +109,7 @@
     <sb-test name="unzip - 非 gzip 输入应报 unsupported archive">
       <template>
         <script>
-          import registration from "/nos-lib/_install/register.js";
+          import registration from "/nlib/_install/register.js";
           await registration;
           import { unzip } from "/nos/util/zip.js";
           {

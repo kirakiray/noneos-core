@@ -6,8 +6,9 @@
 
 ### Changed
 
-- **`nos-lib` 分包签名校验**：移除全局 `nos-lib/nos-lib.json`，改为每个顶层包目录自带签名清单 `nos-lib/<pkg>/nos-pkg.json`（逐文件 SHA-256 + 根密钥签名 + 按包单调版本）。Service Worker 只加载当前请求所属包的清单（按包缓存于 OPFS `nos-lib/.manifests/`），校验通过后才写该包缓存；版本升高只清空该包缓存目录。
-- **构建**：`build:hashes` 按顶层包分别计算哈希、签发并校验 `nos-pkg.json`。
+- **`nos-lib` 更名为 `nlib`（破坏性变更）**：目录、虚拟 URL 前缀 `/nlib/`、官方 CDN 路径、OPFS 缓存路径、构建脚本与文档全部切换；不保留 `/nos-lib/` 兼容别名。
+- **`nlib` 分包签名校验**：移除全局签名清单，改为每个顶层包目录自带 `nlib/<pkg>/nos-pkg.json`（逐文件 SHA-256 + 根密钥签名 + 按包单调版本）。Service Worker 只加载当前请求所属包的清单（按包缓存于 OPFS `nlib/.manifests/`），校验通过后才写该包缓存；版本升高只清空该包缓存目录。
+- **构建**：`build:hashes` 按顶层包分别计算哈希、逐包签发并校验 `nos-pkg.json`。
 
 ## [5.0.0] - 2026-11-15
 

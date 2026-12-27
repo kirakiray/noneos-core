@@ -21,10 +21,10 @@
     <div class="case-page">
       <header class="case-topbar">
         <a class="case-back" href="/index.html">← 返回 NoneOS Core</a>
-        <div class="case-topbar-meta"><span>nos-lib / locale-text</span></div>
+        <div class="case-topbar-meta"><span>nlib / locale-text</span></div>
       </header>
       <section class="case-hero">
-        <div class="case-eyebrow">nos-lib</div>
+        <div class="case-eyebrow">nlib</div>
         <h1>多语言 locale-text</h1>
         <p>在 HTML 和脚本里共享同一套语言判定。</p>
       </section>
@@ -33,7 +33,7 @@
           <div class="case-copy">
             <p>模板文案用 <code>&lt;locale-text&gt;</code>，脚本文案用 <code>getLocaleText()</code>。两者共享语言判定。</p>
           </div>
-          <pre class="nlib-code">&lt;l-m src="/nos-lib/locale-text/locale-text.html"&gt;&lt;/l-m&gt;
+          <pre class="nlib-code">&lt;l-m src="/nlib/locale-text/locale-text.html"&gt;&lt;/l-m&gt;
 
 &lt;locale-text&gt;
   &lt;span lang="cn"&gt;开始&lt;/span&gt;
@@ -55,7 +55,7 @@
         <section class="case-panel">
           <h2>脚本用法</h2>
           <pre class="nlib-code">import getLocaleText, { setLang }
-  from "/nos-lib/locale-text/get-locale-text.js";
+  from "/nlib/locale-text/get-locale-text.js";
 
 setLang("cn");
 getLocaleText({ cn: "保存失败", en: "Save failed" });
@@ -64,9 +64,9 @@ getLocaleText(
   { msg: "timeout" },
 );</pre>
         </section>
-        <l-m src="/nos-lib/locale-text/locale-text.html"></l-m>
+        <l-m src="/nlib/locale-text/locale-text.html"></l-m>
         <script type="module">
-          import getLocaleText, { setLang } from "/nos-lib/locale-text/get-locale-text.js";
+          import getLocaleText, { setLang } from "/nlib/locale-text/get-locale-text.js";
           const output = document.querySelector("#demo-output");
           const render = () => {
             output.textContent = getLocaleText({ cn: "保存失败", en: "Save failed" });

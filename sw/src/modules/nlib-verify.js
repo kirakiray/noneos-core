@@ -1,9 +1,9 @@
 /**
- * nos-lib 分包签名清单校验。
+ * nlib 分包签名清单校验。
  *
- * - 每个顶层包目录（如 nos-lib/locale-text/）各有自己的清单
- *   nos-lib/<pkg>/nos-pkg.json，由 scripts/calculate-noslib-hashes.js +
- *   scripts/sign-noslib-hashes.js 构建期生成并签发（整文件 SHA-256）。
+ * - 每个顶层包目录（如 nlib/locale-text/）各有自己的清单
+ *   nlib/<pkg>/nos-pkg.json，由 scripts/calculate-nlib-hashes.js +
+ *   scripts/sign-nlib-hashes.js 构建期生成并签发（整文件 SHA-256）。
  * - 运行时只加载当前请求所属包的清单：先用内置 pin 校验签名者，再验签名；
  *   清单 version 按包单调递增（防回滚），升级版本时只清空该包的 OPFS 缓存。
  * - 缓存命中不重复校验（写入前已校验）；缓存未命中才校验并落盘。
@@ -12,18 +12,18 @@
 import { verifyData } from "../../../nos/crypto/crypto-verify.js";
 import { getFileHandle, getRootDirectory } from "./file-system.js";
 
-const MANIFEST_BASE_URL = "https://core.noneos.com/nos-lib";
+const MANIFEST_BASE_URL = "https://core.noneos.com/nlib";
 const MANIFEST_NAME = "nos-pkg.json";
-const CACHE_DIR = "nos-lib";
-const MANIFEST_CACHE_DIR = "nos-lib/.manifests";
+const CACHE_DIR = "nlib";
+const MANIFEST_CACHE_DIR = "nlib/.manifests";
 
 // 构建期由 rollup.config.js 注入（根证书中未退役的密钥公钥）
-const PINNED_PUBLIC_KEYS = new Set(__NOSLIB_PINNED_KEYS__);
+const PINNED_PUBLIC_KEYS = new Set(__NLIB_PINNED_KEYS__);
 
 const manifestPromises = new Map();
 const manifestLoadedAt = new Map();
 
-// 与文件 SWR 相同的 TTL：定期重新拉取清单，避免 SW 常驻时长期看不到 nos-lib 更新
+// 与文件 SWR 相同的 TTL：定期重新拉取清单，避免 SW 常驻时长期看不到 nlib 更新
 const MANIFEST_TTL = 5 * 60 * 1000;
 
 export const isLocalhostHost = (host = location.host) =>
@@ -49,9 +49,9 @@ const isTrustedManifest = async (manifest) => {
 
 const manifestCachePath = (pkg) => `${MANIFEST_CACHE_DIR}/${pkg}.json`;
 
-// 解析 /nos-lib/<pkg>/<relPath>，非法路径返回 null
+// 解析 /nlib/<pkg>/<relPath>，非法路径返回 null
 const parsePackagePath = (path) => {
-  const match = /^\/nos-lib\/([^/]+)\/(.+)$/.exec(path);
+  const match = /^\/nlib\/([^/]+)\/(.+)$/.exec(path);
   if (!match) return null;
   const pkg = match[1];
   if (!pkg || pkg === "." || pkg === "..") return null;
@@ -86,9 +86,9 @@ const writeCachedManifest = async (pkg, manifest) => {
 const purgePackageCache = async (pkg) => {
   try {
     const root = await getRootDirectory();
-    const nosLibDir = await root.getDirectoryHandle(CACHE_DIR).catch(() => null);
-    if (!nosLibDir) return;
-    await nosLibDir.removeEntry(pkg, { recursive: true });
+    const nlibDir = await root.getDirectoryHandle(CACHE_DIR).catch(() => null);
+    if (!nlibDir) return;
+    await nlibDir.removeEntry(pkg, { recursive: true });
   } catch (err) {
     if (err?.name !== "NotFoundError") throw err;
   }
@@ -103,7 +103,7 @@ const fetchOnlineManifest = async (pkg) => {
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
     return await response.json();
   } catch (err) {
-    console.warn(`[nos-lib] fetch manifest failed (${pkg}):`, err);
+    console.warn(`[nlib] fetch manifest failed (${pkg}):`, err);
     return null;
   }
 };
@@ -120,7 +120,7 @@ const loadManifest = async (pkg) => {
     if (onlineVersion < cachedVersion) {
       // 旧签名清单重放：拒绝降级，继续使用已缓存的较新清单
       console.warn(
-        `[nos-lib] manifest rollback rejected (${pkg}): online=${onlineVersion} cached=${cachedVersion}`,
+        `[nlib] manifest rollback rejected (${pkg}): online=${onlineVersion} cached=${cachedVersion}`,
       );
       return trustedCached;
     }
@@ -155,12 +155,12 @@ export const getVerifiedManifest = (pkg) => {
 };
 
 /**
- * 校验 nos-lib 文件（只加载该文件所属包的清单）
- * @param {string} path 归一化后的虚拟路径，如 /nos-lib/locale-text/...
+ * 校验 nlib 文件（只加载该文件所属包的清单）
+ * @param {string} path 归一化后的虚拟路径，如 /nlib/locale-text/...
  * @param {Blob} blob 文件内容
  * @returns {Promise<boolean>}
  */
-export const verifyNosLibFile = async (path, blob) => {
+export const verifyNlibFile = async (path, blob) => {
   if (isLocalhostHost()) return true;
 
   const parsed = parsePackagePath(path);

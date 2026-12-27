@@ -231,21 +231,21 @@
   };
 
   /**
-   * nos-lib 分包签名清单校验。
+   * nlib 分包签名清单校验。
    *
-   * - 每个顶层包目录（如 nos-lib/locale-text/）各有自己的清单
-   *   nos-lib/<pkg>/nos-pkg.json，由 scripts/calculate-noslib-hashes.js +
-   *   scripts/sign-noslib-hashes.js 构建期生成并签发（整文件 SHA-256）。
+   * - 每个顶层包目录（如 nlib/locale-text/）各有自己的清单
+   *   nlib/<pkg>/nos-pkg.json，由 scripts/calculate-nlib-hashes.js +
+   *   scripts/sign-nlib-hashes.js 构建期生成并签发（整文件 SHA-256）。
    * - 运行时只加载当前请求所属包的清单：先用内置 pin 校验签名者，再验签名；
    *   清单 version 按包单调递增（防回滚），升级版本时只清空该包的 OPFS 缓存。
    * - 缓存命中不重复校验（写入前已校验）；缓存未命中才校验并落盘。
    * - localhost / 127.0.0.1 / [::1] 视为开发环境，跳过整套校验（与 dev 直连一致）。
    */
 
-  const MANIFEST_BASE_URL = "https://core.noneos.com/nos-lib";
+  const MANIFEST_BASE_URL = "https://core.noneos.com/nlib";
   const MANIFEST_NAME = "nos-pkg.json";
-  const CACHE_DIR = "nos-lib";
-  const MANIFEST_CACHE_DIR = "nos-lib/.manifests";
+  const CACHE_DIR = "nlib";
+  const MANIFEST_CACHE_DIR = "nlib/.manifests";
 
   // 构建期由 rollup.config.js 注入（根证书中未退役的密钥公钥）
   const PINNED_PUBLIC_KEYS = new Set(["MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg=="]);
@@ -253,7 +253,7 @@
   const manifestPromises = new Map();
   const manifestLoadedAt = new Map();
 
-  // 与文件 SWR 相同的 TTL：定期重新拉取清单，避免 SW 常驻时长期看不到 nos-lib 更新
+  // 与文件 SWR 相同的 TTL：定期重新拉取清单，避免 SW 常驻时长期看不到 nlib 更新
   const MANIFEST_TTL = 5 * 60 * 1000;
 
   const isLocalhostHost = (host = location.host) =>
@@ -279,9 +279,9 @@
 
   const manifestCachePath = (pkg) => `${MANIFEST_CACHE_DIR}/${pkg}.json`;
 
-  // 解析 /nos-lib/<pkg>/<relPath>，非法路径返回 null
+  // 解析 /nlib/<pkg>/<relPath>，非法路径返回 null
   const parsePackagePath = (path) => {
-    const match = /^\/nos-lib\/([^/]+)\/(.+)$/.exec(path);
+    const match = /^\/nlib\/([^/]+)\/(.+)$/.exec(path);
     if (!match) return null;
     const pkg = match[1];
     if (!pkg || pkg === "." || pkg === "..") return null;
@@ -316,9 +316,9 @@
   const purgePackageCache = async (pkg) => {
     try {
       const root = await getRootDirectory();
-      const nosLibDir = await root.getDirectoryHandle(CACHE_DIR).catch(() => null);
-      if (!nosLibDir) return;
-      await nosLibDir.removeEntry(pkg, { recursive: true });
+      const nlibDir = await root.getDirectoryHandle(CACHE_DIR).catch(() => null);
+      if (!nlibDir) return;
+      await nlibDir.removeEntry(pkg, { recursive: true });
     } catch (err) {
       if (err?.name !== "NotFoundError") throw err;
     }
@@ -333,7 +333,7 @@
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
       return await response.json();
     } catch (err) {
-      console.warn(`[nos-lib] fetch manifest failed (${pkg}):`, err);
+      console.warn(`[nlib] fetch manifest failed (${pkg}):`, err);
       return null;
     }
   };
@@ -350,7 +350,7 @@
       if (onlineVersion < cachedVersion) {
         // 旧签名清单重放：拒绝降级，继续使用已缓存的较新清单
         console.warn(
-          `[nos-lib] manifest rollback rejected (${pkg}): online=${onlineVersion} cached=${cachedVersion}`,
+          `[nlib] manifest rollback rejected (${pkg}): online=${onlineVersion} cached=${cachedVersion}`,
         );
         return trustedCached;
       }
@@ -385,12 +385,12 @@
   };
 
   /**
-   * 校验 nos-lib 文件（只加载该文件所属包的清单）
-   * @param {string} path 归一化后的虚拟路径，如 /nos-lib/locale-text/...
+   * 校验 nlib 文件（只加载该文件所属包的清单）
+   * @param {string} path 归一化后的虚拟路径，如 /nlib/locale-text/...
    * @param {Blob} blob 文件内容
    * @returns {Promise<boolean>}
    */
-  const verifyNosLibFile = async (path, blob) => {
+  const verifyNlibFile = async (path, blob) => {
     if (isLocalhostHost()) return true;
 
     const parsed = parsePackagePath(path);
@@ -597,15 +597,15 @@
   });
 
   /**
-   * /nos-lib/xxx（nos 官方在线库：公共组件等，不进 nos.tgz 签名包）
+   * /nlib/xxx（nos 官方在线库：公共组件等，不进 nos.tgz 签名包）
    * - localhost dev：优先 localhost:3002 → 官方源 → 同域兜底（网络优先）
    * - 生产环境：直接走官方源（SWR）
-   * OPFS 缓存键即 path，落在 nos-lib/ 目录。
+   * OPFS 缓存键即 path，落在 nlib/ 目录。
    */
-  const handleNosLibRequest = createHandler({
-    tag: "nos-lib",
+  const handleNlibRequest = createHandler({
+    tag: "nlib",
     networkFirstWhen: () => isLocalhostHost(),
-    verifyBlob: (path, blob) => verifyNosLibFile(path, blob),
+    verifyBlob: (path, blob) => verifyNlibFile(path, blob),
     resolveSources: ({ path }) => {
       const isDev = isLocalhostHost();
       return [
@@ -782,14 +782,14 @@
   };
 
   /**
-   * 官方源代理（/nos-tool/ 工具集与 /nos-lib/_install/ 共用，不读写缓存）：
+   * 官方源代理（/nos-tool/ 工具集与 /nlib/_install/ 共用，不读写缓存）：
    * - localhost:3002：直接透传本地静态服务器
    * - 其他 localhost 端口（含 127.0.0.1 / [::1]）：优先代理到 3002，失败回退官方源
    * - 生产环境：直接回源官方
    *
    * path 由 main.js 归一化为仓库物理路径，保证回源目标始终正确。
    *
-   * 可选 verify(path, blob)：对 `_install/` 等 nos-lib 资源做签名清单校验，
+   * 可选 verify(path, blob)：对 `_install/` 等 nlib 资源做签名清单校验，
    * 不通过时返回 502 且不返回内容。
    */
 
@@ -798,7 +798,7 @@
 
     const blob = await response.blob();
     if (!(await verify(path, blob))) {
-      return new Response(`nos-lib verification failed: ${path}`, {
+      return new Response(`nlib verification failed: ${path}`, {
         status: 502,
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       });
@@ -913,22 +913,22 @@
     }
 
     try {
-      // /nos-lib/_install/ 为安装引导（必须实时回源，不缓存）
-      if (/^\/nos-lib\/_install\//.test(pathname)) {
+      // /nlib/_install/ 为安装引导（必须实时回源，不缓存）
+      if (/^\/nlib\/_install\//.test(pathname)) {
         return event.respondWith(
           handleOfficialSourceRequest({
             path: pathname,
             request,
             systemConfig,
-            verify: verifyNosLibFile,
+            verify: verifyNlibFile,
           }),
         );
       }
 
-      // /nos-lib/ 官方在线库（SWR 缓存）
-      if (/^\/nos-lib\//.test(pathname)) {
+      // /nlib/ 官方在线库（SWR 缓存）
+      if (/^\/nlib\//.test(pathname)) {
         return event.respondWith(
-          handleNosLibRequest({
+          handleNlibRequest({
             path: pathname,
             request,
             systemConfig,

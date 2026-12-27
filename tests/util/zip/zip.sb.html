@@ -12,7 +12,7 @@
     <sb-test name="zip - 单文件压缩产出合法 ZIP 头">
       <template>
         <script>
-          import registration from "/nos-lib/_install/register.js";
+          import registration from "/nlib/_install/register.js";
           await registration;
           import { zip } from "/nos/util/zip.js";
           {
@@ -39,7 +39,7 @@
     <sb-test name="zip - 多文件条目可被独立解析还原（中央目录 + deflate-raw）">
       <template>
         <script>
-          import registration from "/nos-lib/_install/register.js";
+          import registration from "/nlib/_install/register.js";
           await registration;
           import { zip } from "/nos/util/zip.js";
           {
@@ -120,7 +120,7 @@
     <sb-test name="zip - 空文件列表返回 null">
       <template>
         <script>
-          import registration from "/nos-lib/_install/register.js";
+          import registration from "/nlib/_install/register.js";
           await registration;
           import { zip } from "/nos/util/zip.js";
           {

@@ -1,22 +1,22 @@
 /**
- * 官方源代理（/nos-tool/ 工具集与 /nos-lib/_install/ 共用，不读写缓存）：
+ * 官方源代理（/nos-tool/ 工具集与 /nlib/_install/ 共用，不读写缓存）：
  * - localhost:3002：直接透传本地静态服务器
  * - 其他 localhost 端口（含 127.0.0.1 / [::1]）：优先代理到 3002，失败回退官方源
  * - 生产环境：直接回源官方
  *
  * path 由 main.js 归一化为仓库物理路径，保证回源目标始终正确。
  *
- * 可选 verify(path, blob)：对 `_install/` 等 nos-lib 资源做签名清单校验，
+ * 可选 verify(path, blob)：对 `_install/` 等 nlib 资源做签名清单校验，
  * 不通过时返回 502 且不返回内容。
  */
-import { isLocalhostHost } from "./noslib-verify.js";
+import { isLocalhostHost } from "./nlib-verify.js";
 
 const verifiedResponse = async (path, response, verify) => {
   if (!verify || isLocalhostHost() || !response.ok) return response;
 
   const blob = await response.blob();
   if (!(await verify(path, blob))) {
-    return new Response(`nos-lib verification failed: ${path}`, {
+    return new Response(`nlib verification failed: ${path}`, {
       status: 502,
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });

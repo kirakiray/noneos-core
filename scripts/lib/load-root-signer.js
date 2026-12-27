@@ -1,4 +1,4 @@
-// 读取根证书信任集中的 active 密钥并创建签名器（供 nos.json / nos-lib/<pkg>/nos-pkg.json 共用）
+// 读取根证书信任集中的 active 密钥并创建签名器（供 nos.json / nlib/<pkg>/nos-pkg.json 共用）
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";

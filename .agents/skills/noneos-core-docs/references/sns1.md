@@ -1,11 +1,11 @@
 # sns1（试验性）
 
-`/nos-lib/sns1/index.js` 是建立在 Peer / Store 之上的一层试验性 SNS 领域 API。接口、数据结构和默认 `appId` 都可能调整或移除，不是稳定的 NoneOS Core 内核 API。
+`/nlib/sns1/index.js` 是建立在 Peer / Store 之上的一层试验性 SNS 领域 API。接口、数据结构和默认 `appId` 都可能调整或移除，不是稳定的 NoneOS Core 内核 API。
 
 ## 入口
 
 ```js
-import { Sns } from "/nos-lib/sns1/index.js";
+import { Sns } from "/nlib/sns1/index.js";
 
 const sns = Sns.open(user); // 默认 appId: noneos-sns
 await sns.serve();          // 发布当前资料 + 声明 SNS 服务

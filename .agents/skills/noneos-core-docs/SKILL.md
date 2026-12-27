@@ -12,7 +12,7 @@ NoneOS Core 是基于浏览器的虚拟操作系统内核，提供**虚拟文件
 
 ```html
 <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
-<l-m src="https://core.noneos.com/nos-lib/nos-version/nos-version.html"></l-m>
+<l-m src="https://core.noneos.com/nlib/nos-version/nos-version.html"></l-m>
 <nos-version auto-install></nos-version>
 <script type="module">
   $("nos-version").on("installed", () => console.log("NoneOS Core 已就绪"));
@@ -161,7 +161,7 @@ await appStore.setItem("token", "abc");
 - [nos-version](references/nos-version.md)
 - [根证书与密钥轮换](references/root-cert.md)
 - [n-icon](references/n-icon.md)
-- [nos-lib](references/nos-lib.md)
+- [nlib](references/nlib.md)
 - [locale-text](references/locale-text.md)
 - [sns1（试验性）](references/sns1.md)
 - [代码风格规范](references/fs-api.md#代码风格规范)

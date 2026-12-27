@@ -2,14 +2,14 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <title>nos-lib 签名清单测试</title>
+    <title>nlib 签名清单测试</title>
     <script
       type="module"
       src="https://cdn.jsdelivr.net/gh/ofajs/sibyl-test/components/sb-test.mjs"
     ></script>
   </head>
   <body>
-    <h1>nos-lib 签名清单测试</h1>
+    <h1>nlib 签名清单测试</h1>
 
     <sb-test name="各包 nos-pkg.json 签名有效且文件 hash 与清单一致">
       <template>
@@ -29,7 +29,7 @@
 
             for (const pkg of packages) {
               const manifest = await fetch(
-                `/nos-lib/${pkg}/nos-pkg.json`,
+                `/nlib/${pkg}/nos-pkg.json`,
                 { cache: "no-store" },
               ).then((res) => res.json());
 
@@ -43,7 +43,7 @@
 
               if (pkg === "locale-text") {
                 const blob = await fetch(
-                  "/nos-lib/locale-text/get-locale-text.js",
+                  "/nlib/locale-text/get-locale-text.js",
                 ).then((res) => res.blob());
                 fileHash = await getHash(blob);
                 fileValid =

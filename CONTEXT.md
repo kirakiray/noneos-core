@@ -18,7 +18,7 @@
 | 目录 | 角色 |
 |------|------|
 | `nos/` | 核心能力层（fs/storage/crypto/util/peer，根证书 `root-cert.json`；`peer` 为 5.1 PeerCore 架构：`PeerUser + PeerClient + PeerCore`（账号级 Worker）+ 每 peer 一个 `PeerSession`（SecureLink 整帧加密、多 Relay 候选链路、密钥轮换 resync）） |
-| `nos-lib/` | nos 官方在线库（CDN 分发，不进 `nos.tgz` 签名包）：`<nos-version>`、`<n-icon>`、`<locale-text>`、i18n 运行时 `getLocaleText`、安装/升级引导 `_install/` 与试验性 `sns1/`；任何基于 noneos-core 的系统都可通过 `/nos-lib/` 直接使用 |
+| `nlib/` | nos 官方在线库（CDN 分发，不进 `nos.tgz` 签名包）：`<nos-version>`、`<n-icon>`、`<locale-text>`、i18n 运行时 `getLocaleText`、安装/升级引导 `_install/` 与试验性 `sns1/`；任何基于 noneos-core 的系统都可通过 `/nlib/` 直接使用 |
 | `sw/` | Service Worker 源码（`sw/src/`，构建产物 `sw/dist.js`、`sw/dist.min.js`） |
 | `server/relay/` | 5.0 Rust 中继服务（WS 多路复用、认证、公钥/服务查询、可选持久化信箱；详见 `server/relay/CONTEXT.md`） |
 | `nos-tool/` | 内置工具集（file-explore、system-info、locale-text-tool、rtc-tool、peer-sandbox、peer-store-sandbox、sns、sns-multi）；任何基于 noneos-core 的系统都可通过 `/nos-tool/` 直接使用 |
@@ -34,7 +34,7 @@
 | `/nos/...` | online 模式（默认）直接同域 fetch；local 模式映射到 OPFS `systemConfig.nosMapPath`（如 `nos/nos-{version}/`，公共系统目录 `nos/` 内）；dev 时 localhost:3002 直连、其他 localhost 端口先代理到 3002 | nos-handle.js |
 | `/gh/{path}` | `https://cdn.jsdelivr.net/gh/{path}` | cache-handlers.js |
 | `/npm/{path}` | `https://cdn.jsdelivr.net/npm/{path}` | cache-handlers.js |
-| `/nos-lib/{path}` | 生产：`https://core.noneos.com/nos-lib/{path}`（SWR 缓存到 OPFS，写盘前按该文件所属包的 `nos-lib/<pkg>/nos-pkg.json` 验签 + 验 hash）；dev：localhost:3002 优先（网络优先，跳过验签）。其中 `/nos-lib/_install/` 为安装引导，始终实时回源、不缓存（同样验签） | cache-handlers.js / official-handle.js / noslib-verify.js |
+| `/nlib/{path}` | 生产：`https://core.noneos.com/nlib/{path}`（SWR 缓存到 OPFS，写盘前按该文件所属包的 `nlib/<pkg>/nos-pkg.json` 验签 + 验 hash）；dev：localhost:3002 优先（网络优先，跳过验签）。其中 `/nlib/_install/` 为安装引导，始终实时回源、不缓存（同样验签） | cache-handlers.js / official-handle.js / nlib-verify.js |
 | `/nos-tool/{path}` | 生产：`https://core.noneos.com/nos-tool/{path}`；dev：localhost:3002 优先 | official-handle.js |
 | `/$mount-{id}>/{path}` | 本地挂载目录（IndexedDB 中持久化的 FileSystemHandle） | mount-handle.js |
 | `/$/{path}` | 本地 OPFS 系统目录文件 | file-handler.js |
@@ -47,7 +47,7 @@
 | `/index.html` | 项目入口 HTML | 是（页面初始化逻辑） |
 | `/sw.js` | SW 注册桥接文件：`importScripts("/sw/dist.js")` | 仅 import 行（不要改成 dist.min.js） |
 | `/nos.json` | 在线版本与哈希清单（构建产物，由 `scripts/pack-nos.js` 生成） | 否（构建生成） |
-| `nos-lib/<pkg>/nos-pkg.json` | 每个 nos-lib 包的独立文件哈希清单与签名（构建产物，由 `scripts/sign-noslib-hashes.js` 生成，SW 只加载当前使用包的清单） | 否（构建生成） |
+| `nlib/<pkg>/nos-pkg.json` | 每个 nlib 包的独立文件哈希清单与签名（构建产物，由 `scripts/sign-nlib-hashes.js` 生成，SW 只加载当前使用包的清单） | 否（构建生成） |
 | `/root-status.json` | 根密钥吊销状态（泄漏保底机制，见 `scripts/rotate-root.js revoke`；效力来自域名信任根，不签名，永不入 OPFS） | 是（泄漏应急时手动/脚本更新） |
 | `/nos.tgz` | 系统发布包（USTAR tar + gzip，无时间戳、可复现构建；构建产物） | 否（构建生成） |
 | `/404.html` | Cloud Pages 404 页面 | 视部署需求 |
@@ -79,7 +79,7 @@
 | `npm run test:sns` | 运行 SNS API 与多 origin 浏览器集成测试（需先启动 `npm run static` 与 `npm run relay`） |
 | `npm run build` | 完整构建 = `build:hashes`（hash 计算 + 签名 + 重打包 + 一致性校验）+ `build:sw` + `build:skill` |
 | `npm run build:sw` | 通过 Rollup 构建 SW（产出 `sw/dist.js` + `sw/dist.min.js`） |
-| `npm run build:hashes` | 计算并签名 `nos/` 源码哈希（产出 `nos.json`）→ 重打 `nos.tgz`（`scripts/pack-nos.js`，USTAR tar + gzip，无时间戳）→ `scripts/verify-pack.js` 校验包与清单逐文件一致（hash/size 与安装器同算法）；同时按顶层包逐个计算并签发 `nos-lib/<pkg>/nos-pkg.json`（`scripts/calculate-noslib-hashes.js` + `scripts/sign-noslib-hashes.js` + `scripts/verify-noslib-manifest.js`）。打包与清单会跳过 `*.md` 与 `*.sb.html`（纯文档/测试，不参与运行时）。**hash 清单与系统包必须同源：改了 `nos/` 后必须重跑本命令**，只刷 hash 不重打包会让客户端安装校验失败；**改了 `nos-lib/` 后也必须重跑**，否则 SW 校验不过 |
+| `npm run build:hashes` | 计算并签名 `nos/` 源码哈希（产出 `nos.json`）→ 重打 `nos.tgz`（`scripts/pack-nos.js`，USTAR tar + gzip，无时间戳）→ `scripts/verify-pack.js` 校验包与清单逐文件一致（hash/size 与安装器同算法）；同时按顶层包逐个计算并签发 `nlib/<pkg>/nos-pkg.json`（`scripts/calculate-nlib-hashes.js` + `scripts/sign-nlib-hashes.js` + `scripts/verify-nlib-manifest.js`）。打包与清单会跳过 `*.md` 与 `*.sb.html`（纯文档/测试，不参与运行时）。**hash 清单与系统包必须同源：改了 `nos/` 后必须重跑本命令**，只刷 hash 不重打包会让客户端安装校验失败；**改了 `nlib/` 后也必须重跑**，否则 SW 校验不过 |
 | `npm run build:skill` | 构建 `.agents/skills/noneos-core-docs` 知识库（生成 `noneos-core-docs.zip`）；打包前会把仓库 `package.json` 的版本号幂等写入 SKILL.md frontmatter 的 `version` 字段 |
 | `npm test` | 运行 sibyl-test 测试套件（`sb-test -p 3002`）。CLI 会先同步根目录测试清单 `test-index.html` 再执行。5.0 重写期间清单纯计算/fs/storage/sw/安装信任用例；新分层测试会随阶段加入 |
 | `npm run bump` | 升级版本号 = `bump.js` + `npm i` + `npm run build` |
@@ -88,16 +88,16 @@
 
 ### 根证书信任集与发布签名链
 
-发布完整性依赖两级签名：根证书信任集 `nos/root-cert.json` 是信任锚，`nos.json`（版本 + `hashes.json` 文件哈希清单）必须由信任集中 **active** 状态的密钥签发。客户端安装/更新时（`nos-lib/_install/util.js`）执行校验：
+发布完整性依赖两级签名：根证书信任集 `nos/root-cert.json` 是信任锚，`nos.json`（版本 + `hashes.json` 文件哈希清单）必须由信任集中 **active** 状态的密钥签发。客户端安装/更新时（`nlib/_install/util.js`）执行校验：
 
 1. `root-cert.json` 为信任集格式：`{ type, name, generation, signTime, publicKey, keys: [{ id, publicKey, status: active|grace|retired }], signature }`，`generation` 单调递增；
 2. 整体签名必须来自信任集中 active/grace 的密钥（`verifyData`）；
 3. 信任链二选一：全新安装（无本地缓存）时签名者公钥指纹必须命中代码内置的 `PINNED_ROOT_KEY_HASHES`；已有缓存时签名者必须属于上一份受信信任集的有效密钥，且 `generation` 不回滚（缓存放 `nos/storage` 的 `nos-root-trust` 空间）；
 4. `nos.json` 验签通过，且其 `publicKey` 属于信任集 active 密钥。
 
-> **nos-lib 签名（SW 侧）**：每个顶层包目录有自己的 `nos-lib/<pkg>/nos-pkg.json`，由同一根证书 active 密钥签发，内容是 `{ version, publicKey, signTime, hashes, signature }`（`hashes` 为该包文件的整文件 SHA-256，路径相对包目录）。SW 在构建期把根证书中未退役公钥通过 Rollup 注入 `noslib-verify.js` 作为 pin；首次需要某包文件时只拉取该包的清单（`no-store`）→ pin 校验签名者 → `verifyData` 验签 → 文件 hash 比对通过后才写 OPFS。每个包的 `version` 独立单调递增，发现低于缓存版本时拒绝回滚；版本升高时只清空该包的 OPFS 缓存目录。开发环境（localhost / 127.0.0.1 / [::1]）跳过整套校验。**边界**：SW 激活前的 `nos-version` / `_install` / 入口页 `locale-text` 仍只依赖 HTTPS 与域名信任。
+> **nlib 签名（SW 侧）**：每个顶层包目录有自己的 `nlib/<pkg>/nos-pkg.json`，由同一根证书 active 密钥签发，内容是 `{ version, publicKey, signTime, hashes, signature }`（`hashes` 为该包文件的整文件 SHA-256，路径相对包目录）。SW 在构建期把根证书中未退役公钥通过 Rollup 注入 `nlib-verify.js` 作为 pin；首次需要某包文件时只拉取该包的清单（`no-store`）→ pin 校验签名者 → `verifyData` 验签 → 文件 hash 比对通过后才写 OPFS。每个包的 `version` 独立单调递增，发现低于缓存版本时拒绝回滚；版本升高时只清空该包的 OPFS 缓存目录。开发环境（localhost / 127.0.0.1 / [::1]）跳过整套校验。**边界**：SW 激活前的 `nos-version` / `_install` / 入口页 `locale-text` 仍只依赖 HTTPS 与域名信任。
 
-密钥文件：根密钥 `rootkeys/root.json`（id 为 `root`，被 gitignore，**不入库**）；轮换新增密钥存 `rootkeys/keys/<id>.json`。轮换用 `scripts/rotate-root.js`（`check`：校验根密钥配对；`init` / `add <id>`：新钥以 grace 加入、旧钥签名；`promote <id>`：新钥转 active、旧钥 retired、改由新钥签名；`swap-root`：手动换根——新钥放 `rootkeys/root.json`、旧钥保留为 `rootkeys/root-legacy.json` 后执行，自动重签证书并把客户端 `PINNED_ROOT_KEY_HASHES` 重写为所有未退役密钥的指纹，随后过渡期满用 `retire root-legacy` 彻底退役；`revoke <id|指纹>`：吊销密钥；`pin-hash [id]`：输出指纹）。所有变更命令都会自动重写 pin 并重算 hashes、重签 `nos.json`、重打 `nos.tgz`、逐包重签 `nos-pkg.json`（经 `build:hashes` 全链）。发布流程：`npm run build:hashes`（计算 hashes → `sign-hashes.js` 按 active 密钥签发 `nos.json` → `pack-nos.js` 重打 `nos.tgz` → `verify-pack.js` 校验包与清单一致 → 按包计算 nos-lib hashes → 逐包签发 `nos-lib/<pkg>/nos-pkg.json` → 校验各包清单）。
+密钥文件：根密钥 `rootkeys/root.json`（id 为 `root`，被 gitignore，**不入库**）；轮换新增密钥存 `rootkeys/keys/<id>.json`。轮换用 `scripts/rotate-root.js`（`check`：校验根密钥配对；`init` / `add <id>`：新钥以 grace 加入、旧钥签名；`promote <id>`：新钥转 active、旧钥 retired、改由新钥签名；`swap-root`：手动换根——新钥放 `rootkeys/root.json`、旧钥保留为 `rootkeys/root-legacy.json` 后执行，自动重签证书并把客户端 `PINNED_ROOT_KEY_HASHES` 重写为所有未退役密钥的指纹，随后过渡期满用 `retire root-legacy` 彻底退役；`revoke <id|指纹>`：吊销密钥；`pin-hash [id]`：输出指纹）。所有变更命令都会自动重写 pin 并重算 hashes、重签 `nos.json`、重打 `nos.tgz`、逐包重签 `nos-pkg.json`（经 `build:hashes` 全链）。发布流程：`npm run build:hashes`（计算 hashes → `sign-hashes.js` 按 active 密钥签发 `nos.json` → `pack-nos.js` 重打 `nos.tgz` → `verify-pack.js` 校验包与清单一致 → 按包计算 nlib hashes → 逐包签发 `nlib/<pkg>/nos-pkg.json` → 校验各包清单）。
 
 **泄漏保底机制（吊销）**：根目录 `root-status.json`（`{ type, signTime, minGeneration, revokedKeyHashes }`）是独立于签名体系的域名信任根——其真实性由部署渠道（HTTPS + 域名控制权）保证，因此**不签名**（用根私钥签会被泄漏钥一并伪造，毫无意义）。放在仓库根目录（`nos/` 之外），与 `nos.json` 一样不经过 SW 的 `/nos/` OPFS 代理，保证客户端永远读到线上版本。客户端更新时一并拉取（`no-store`，失败则降级用 `nos/storage` 缓存的最后一份；从未获取到则跳过）：证书 generation 低于 `minGeneration`，或信任集中任一密钥指纹命中 `revokedKeyHashes`，直接拒绝。主私钥泄漏后执行 `node scripts/rotate-root.js revoke root` 并部署，攻击者用泄漏钥签发的一切信任集立即失效，随后换钥重签恢复服务。该机制的前提是渠道未被攻破。
 
@@ -112,7 +112,7 @@
 - [nos/fs/CONTEXT.md](nos/fs/CONTEXT.md) - 文件系统（OPFS 虚拟 FS、挂载、跨标签页同步）
 - [nos/storage/CONTEXT.md](nos/storage/CONTEXT.md) - 官方键值存储（IndexedDB、类 localStorage、跨标签页同步、句柄序列化）
 - [sw/CONTEXT.md](sw/CONTEXT.md) - Service Worker（请求拦截、资源代理、缓存策略）
-- [nos-lib/CONTEXT.md](nos-lib/CONTEXT.md) - nos 官方在线库（公共组件、nos-version、安装引导 `_install/`）
+- [nlib/CONTEXT.md](nlib/CONTEXT.md) - nos 官方在线库（公共组件、nos-version、安装引导 `_install/`）
 - [server/relay/CONTEXT.md](server/relay/CONTEXT.md) - 5.0 Rust 中继服务（WS 多路复用、认证、服务发现、信箱）
 - [nos/peer/CONTEXT.md](nos/peer/CONTEXT.md) - Peer 用户互联（PeerUser/PeerClient/PeerCore 三层、一 peer 一会话、RelayPool、RtcCoordinator、Store 应答唯一）
 
@@ -153,12 +153,12 @@ HTML 中（文案必须包在 `<locale-text>` 内，每语种一个带 `lang` �
 脚本中（HTML 内联 `<script>` 或独立 `.js`/`.mjs` 文件均可，关键是必须通过 `getLocaleText` 函数调用；动态值用 `{key}` 占位符 + `vars`，不要用模板字符串插值）：
 
 ```javascript
-import getLocaleText from "/nos-lib/locale-text/get-locale-text.js";
+import getLocaleText from "/nlib/locale-text/get-locale-text.js";
 
 getLocaleText({ cn: "保存失败", en: "Save failed" });
 getLocaleText({ cn: "网络请求失败: {msg}", en: "Network failed: {msg}" }, { msg: err.message });
 ```
 
-格式不规范的条目无法被工具收录，也就无法进入中央翻译表获得扩展语种。详见 [nos-lib/locale-text/README.md](nos-lib/locale-text/README.md)。
+格式不规范的条目无法被工具收录，也就无法进入中央翻译表获得扩展语种。详见 [nlib/locale-text/README.md](nlib/locale-text/README.md)。
 
 - Peer Relay 的 `service-lookup` 支持 `limit`，默认最多返回 10 个 userId；客户端 `services.find` 仍会按 limit 做兜底截断。

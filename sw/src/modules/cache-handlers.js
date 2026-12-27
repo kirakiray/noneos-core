@@ -1,6 +1,6 @@
 import { getFileHandle } from "./file-system.js";
 import { getContentType } from "./mime-types.js";
-import { isLocalhostHost, verifyNosLibFile } from "./noslib-verify.js";
+import { isLocalhostHost, verifyNlibFile } from "./nlib-verify.js";
 
 /**
  * 统一的 SWR（Stale-While-Revalidate）资源处理器。
@@ -193,15 +193,15 @@ export const handleNpmRequest = createHandler({
 });
 
 /**
- * /nos-lib/xxx（nos 官方在线库：公共组件等，不进 nos.tgz 签名包）
+ * /nlib/xxx（nos 官方在线库：公共组件等，不进 nos.tgz 签名包）
  * - localhost dev：优先 localhost:3002 → 官方源 → 同域兜底（网络优先）
  * - 生产环境：直接走官方源（SWR）
- * OPFS 缓存键即 path，落在 nos-lib/ 目录。
+ * OPFS 缓存键即 path，落在 nlib/ 目录。
  */
-export const handleNosLibRequest = createHandler({
-  tag: "nos-lib",
+export const handleNlibRequest = createHandler({
+  tag: "nlib",
   networkFirstWhen: () => isLocalhostHost(),
-  verifyBlob: (path, blob) => verifyNosLibFile(path, blob),
+  verifyBlob: (path, blob) => verifyNlibFile(path, blob),
   resolveSources: ({ path }) => {
     const isDev = isLocalhostHost();
     return [

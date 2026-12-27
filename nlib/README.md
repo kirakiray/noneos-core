@@ -1,6 +1,6 @@
-# nos-lib
+# nlib
 
-`nos-lib` 是 NoneOS Core 的**官方在线库**：由官方 CDN（`core.noneos.com`）分发、不进入 `nos.tgz` 签名包的公共资源。基于 `nos` 的上层项目可以通过 `/nos-lib/{path}` 路径直接引用。
+`nlib` 是 NoneOS Core 的**官方在线库**：由官方 CDN（`core.noneos.com`）分发、不进入 `nos.tgz` 签名包的公共资源。基于 `nos` 的上层项目可以通过 `/nlib/{path}` 路径直接引用。
 
 ## 目录内容
 
@@ -16,7 +16,7 @@
 
 ## 设计原则
 
-- **与 `nos/` 的边界**：必须随系统安装、参与哈希签名校验的核心能力一律放 `nos/`；官方在线分发的可复用资源放 `nos-lib/`。
+- **与 `nos/` 的边界**：必须随系统安装、参与哈希签名校验的核心能力一律放 `nos/`；官方在线分发的可复用资源放 `nlib/`。
 - **克制收录**：只存放与 `nos` 核心能力强相关、在多个项目中会被高频复用的资源。
 - **试验功能显式标记**：`sns1/` 是仍在试验的 SNS 领域层，API 和数据结构均可能调整或移除；不要把它的接口视作稳定约定。
 - **可定制性**：组件保持简洁，允许第三方基于它们做较大程度的定制和扩展。
@@ -28,13 +28,13 @@
 NoneOS 宿主页面内引用：
 
 ```html
-<l-m src="/nos-lib/n-icon/n-icon.html"></l-m>
+<l-m src="/nlib/n-icon/n-icon.html"></l-m>
 <n-icon icon="mdi:home"></n-icon>
 ```
 
 跨域页面（未安装 NoneOS Core 的站点）使用完整官方地址加载安装组件：
 
 ```html
-<l-m src="https://core.noneos.com/nos-lib/nos-version/nos-version.html"></l-m>
+<l-m src="https://core.noneos.com/nlib/nos-version/nos-version.html"></l-m>
 <nos-version auto-install></nos-version>
 ```

@@ -1,4 +1,4 @@
-// 校验 nos-lib 各包的 nos-pkg.json：签名有效性、签名者是否 active、文件清单是否与磁盘一致
+// 校验 nlib 各包的 nos-pkg.json：签名有效性、签名者是否 active、文件清单是否与磁盘一致
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -12,7 +12,7 @@ import { shouldIncludeInPack } from "./lib/pack-filter.js";
 const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..");
-const nosLibDir = join(repoRoot, "nos-lib");
+const nlibDir = join(repoRoot, "nlib");
 const MANIFEST_NAME = "nos-pkg.json";
 
 const rootCert = require(join(repoRoot, "nos/root-cert.json"));
@@ -21,7 +21,7 @@ const activeKeys = rootCert.keys
   .map((key) => key.publicKey);
 
 const packages = fs
-  .readdirSync(nosLibDir, { withFileTypes: true })
+  .readdirSync(nlibDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
   .map((entry) => entry.name)
   .sort();
@@ -30,7 +30,7 @@ const errors = [];
 let totalFiles = 0;
 
 for (const pkg of packages) {
-  const pkgDir = join(nosLibDir, pkg);
+  const pkgDir = join(nlibDir, pkg);
   const manifestPath = join(pkgDir, MANIFEST_NAME);
 
   if (!fs.existsSync(manifestPath)) {
@@ -96,20 +96,16 @@ for (const pkg of packages) {
 
   totalFiles += files.length;
   console.log(
-    `verify-noslib ok：${pkg}/nos-pkg.json version=${manifest.version}，${files.length} 个文件`,
+    `verify-nlib ok：${pkg}/nos-pkg.json version=${manifest.version}，${files.length} 个文件`,
   );
 }
 
-if (fs.existsSync(join(nosLibDir, "nos-lib.json"))) {
-  errors.push("legacy global manifest nos-lib/nos-lib.json should be removed");
-}
-
 if (errors.length > 0) {
-  console.error("nos-lib manifest verification failed:");
+  console.error("nlib manifest verification failed:");
   for (const error of errors) console.error(`- ${error}`);
   process.exit(1);
 }
 
 console.log(
-  `verify-noslib ok：${packages.length} 个包、${totalFiles} 个文件，共 ${packages.length} 份签名清单`,
+  `verify-nlib ok：${packages.length} 个包、${totalFiles} 个文件，共 ${packages.length} 份签名清单`,
 );

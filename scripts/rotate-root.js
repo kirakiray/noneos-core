@@ -123,7 +123,7 @@ const saveCert = async (certData, signerId, signerPair) => {
   console.log(`root-cert.json written (generation ${certBody.generation}, signer "${signerId}")`);
 };
 
-const clientUtilPath = join(repoRoot, "nos-lib/_install/util.js");
+const clientUtilPath = join(repoRoot, "nlib/_install/util.js");
 
 // 将客户端内置 pin 重写为信任集中所有未退役密钥的指纹（单一事实来源）
 const updatePinnedHashes = async (cert) => {
@@ -141,7 +141,7 @@ const updatePinnedHashes = async (cert) => {
     pinBlock,
   );
   if (updated === content) {
-    throw new Error("PINNED_ROOT_KEY_HASHES block not found in nos-lib/_install/util.js");
+    throw new Error("PINNED_ROOT_KEY_HASHES block not found in nlib/_install/util.js");
   }
   writeFileSync(clientUtilPath, updated);
   console.log(`PINNED_ROOT_KEY_HASHES updated (${cert.keys.filter((k) => k.status !== "retired").length} key(s))`);
@@ -224,7 +224,7 @@ const commands = {
     await updatePinnedHashes(certData);
     rebuildManifest();
     console.log(
-      "Root key swapped. Deploy the updated nos/ and nos-lib/_install/util.js.\n" +
+      "Root key swapped. Deploy the updated nos/ and nlib/_install/util.js.\n" +
         'After the transition window, run `node scripts/rotate-root.js retire root-legacy` to fully retire the old key.',
     );
   },

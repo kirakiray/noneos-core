@@ -21,6 +21,6 @@
 | 3 | Rust signaling/relay/mailbox 服务端 | ✅ `cargo test` 15/15；Node 客户端经真实 WS 验证在线转发、离线补投、认证与公钥查询 |
 | 4 | RTC Link（leader 标签 + proxy） | ✅ 假 RTCPeerConnection：offer/answer、DataChannel 帧、hub 代理切换/回退 12/12 |
 | 5 | 身份/加密/服务发现/离线信箱接入 | ✅ 身份持久化、ECDSA 认证、E2EE、公钥查询、服务发现、可选持久化信箱；10+5+17 测试通过 |
-| 6 | 入口页、nos-lib 组件、Skill/README、CI、删除 legacy | ✅ 入口身份卡、Skill/README、Relay CI；全量测试与打包通过；`legacy/` 删除 |
+| 6 | 入口页、nlib 组件、Skill/README、CI、删除 legacy | ✅ 入口身份卡、Skill/README、Relay CI；全量测试与打包通过；`legacy/` 删除 |
 
 每个阶段必须先通过本阶段测试并回归上一阶段，再进入下一阶段。

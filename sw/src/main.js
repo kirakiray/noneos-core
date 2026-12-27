@@ -1,13 +1,13 @@
 import {
   handleGitHubRequest,
   handleNpmRequest,
-  handleNosLibRequest,
+  handleNlibRequest,
 } from "./modules/cache-handlers.js";
 import { handleFileRequest } from "./modules/file-handler.js";
 import { handleMountRequest } from "./modules/mount-handle.js";
 import { handleNosRequest } from "./modules/nos-handle.js";
 import { handleOfficialSourceRequest } from "./modules/official-handle.js";
-import { verifyNosLibFile } from "./modules/noslib-verify.js";
+import { verifyNlibFile } from "./modules/nlib-verify.js";
 
 // 当前系统的配置信息
 // let systemConfig = {"version":"4.0.0","mode":"online","nosMapPath":"nos-4.0.0"};
@@ -66,22 +66,22 @@ self.addEventListener("fetch", (event) => {
   }
 
   try {
-    // /nos-lib/_install/ 为安装引导（必须实时回源，不缓存）
-    if (/^\/nos-lib\/_install\//.test(pathname)) {
+    // /nlib/_install/ 为安装引导（必须实时回源，不缓存）
+    if (/^\/nlib\/_install\//.test(pathname)) {
       return event.respondWith(
         handleOfficialSourceRequest({
           path: pathname,
           request,
           systemConfig,
-          verify: verifyNosLibFile,
+          verify: verifyNlibFile,
         }),
       );
     }
 
-    // /nos-lib/ 官方在线库（SWR 缓存）
-    if (/^\/nos-lib\//.test(pathname)) {
+    // /nlib/ 官方在线库（SWR 缓存）
+    if (/^\/nlib\//.test(pathname)) {
       return event.respondWith(
-        handleNosLibRequest({
+        handleNlibRequest({
           path: pathname,
           request,
           systemConfig,

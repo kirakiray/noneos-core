@@ -66,7 +66,7 @@
 `sns1` 在现有 `PeerUser`、`PeerService` 与签名 Store 之上组合出 SNS 领域层，
 不新增传输协议或数据库。
 
-模块路径带版本号 `/nos-lib/sns1/index.js`；以后若出现不兼容升级，可以并列提供
+模块路径带版本号 `/nlib/sns1/index.js`；以后若出现不兼容升级，可以并列提供
 `sns2`、`sns3` 等模块，便于按版本迁移。
 
 ```text
@@ -98,7 +98,7 @@ PeerUser
 
 ```js
 import { PeerUser } from "/nos/peer/index.js";
-import { Sns } from "/nos-lib/sns1/index.js";
+import { Sns } from "/nlib/sns1/index.js";
 
 const user = await PeerUser.ensure("my-account");
 await user.connect("ws://localhost:8081");
@@ -357,7 +357,7 @@ import {
   SNS_APP_ID,
   SNS_SCHEMA_VERSION,
   SNS_COLLECTIONS,
-} from "/nos-lib/sns1/index.js";
+} from "/nlib/sns1/index.js";
 
 console.log(SNS_APP_ID);          // SNS 默认 appId（"noneos-sns"）
 console.log(SNS_SCHEMA_VERSION); // SNS 当前 schema 版本（1）
@@ -386,7 +386,7 @@ console.log(SNS_COLLECTIONS);    // SNS 四个集合名称的映射
 - 没有全局搜索、热搜，也没有跨所有用户的稳定广场分页；
 - 所有 `serve()` 的 Store 记录对被查询者可见，不要放私密内容；
 - 已公开的签名快照无法强制从别人手里撤回；
-- 这是 `nos-lib/sns1` 的试验性模块，不属于 `nos` 核心签名包，未来可能调整或移除。
+- 这是 `nlib/sns1` 的试验性模块，不属于 `nos` 核心签名包，未来可能调整或移除。
 
 返回顶部：[Sns API 总览](#overview) · [API 文档首页](/showcase/api/index.html)
             </st-markdown>

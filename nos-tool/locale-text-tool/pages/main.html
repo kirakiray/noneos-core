@@ -2,7 +2,7 @@
   <l-m src="/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
   <l-m src="/gh/ofajs/senti-ui@latest/packages/card/card.html"></l-m>
   <l-m src="/gh/ofajs/senti-ui@latest/packages/progress/progress.html"></l-m>
-  <l-m src="/nos-lib/n-icon/n-icon.html"></l-m>
+  <l-m src="/nlib/n-icon/n-icon.html"></l-m>
   <style>
     :host {
       display: block;
@@ -892,7 +892,7 @@
     export default async ({ load }) => {
       const { open } = await load("/nos/fs/main.js");
       const { getHash } = await load("/nos/util/hash/get-hash.js");
-      const { getLocaleText } = await load("/nos-lib/locale-text/get-locale-text.js");
+      const { getLocaleText } = await load("/nlib/locale-text/get-locale-text.js");
       const { default: confirm } = await load("/gh/ofajs/senti-ui@latest/packages/dialog/confirm.js");
 
       return {

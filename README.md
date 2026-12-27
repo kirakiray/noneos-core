@@ -26,7 +26,7 @@ Browser
 │    ├─ PeerCore    account-level SharedWorker: sessions, routing, RTC, store responder
 │    ├─ RTC         leader tab owns RTCPeerConnection (RtcCoordinator + RtcLeader)
 │    └─ WS Relay    RelayPool owns persistent relay connections with backoff
-└─ sw/          resource virtualization (/nos, /nos-lib, /gh, /npm, /$, /$mount-*)
+└─ sw/          resource virtualization (/nos, /nlib, /gh, /npm, /$, /$mount-*)
 
 Relay: server/relay (Rust WebSocket relay + offline mailbox).
 ```
@@ -39,7 +39,7 @@ Although NoneOS Core *presents itself* as a virtual operating system, its techni
 |--------|---------------|----------------|
 | **Micro-frontend hosting** | Apps are content-addressed, independently publishable, and loaded on demand — no build-time coupling between the host and its apps. A signed manifest lets any peer distribute or serve an app. | `nos/peer` |
 | **Container isolation** | Each app runs inside a sandboxed runtime: an OPFS-backed virtual filesystem for isolation and persistence, plus a decentralized identity & messaging system that acts as the app's I/O surface to the outside world. | [`nos/fs/`](nos/fs/), `nos/peer` |
-| **Resource virtualization** | The containerization is built on a Service Worker layer that intercepts every fetch and maps a set of *virtual URL prefixes* (`/nos/`, `/nos-lib/`, `/nos-tool/`, `/gh/`, `/npm/`, `/$/`, `/$mount-.../`) to different backends — local OPFS, CDN, the official source, or remote users. The browser sees one origin, but the app perceives many. | [`sw/`](sw/) |
+| **Resource virtualization** | The containerization is built on a Service Worker layer that intercepts every fetch and maps a set of *virtual URL prefixes* (`/nos/`, `/nlib/`, `/nos-tool/`, `/gh/`, `/npm/`, `/$/`, `/$mount-.../`) to different backends — local OPFS, CDN, the official source, or remote users. The browser sees one origin, but the app perceives many. | [`sw/`](sw/) |
 
 In short: **micro-frontend hosting** keeps apps independent, the **container** gives each app a private, persistent, connected runtime, and **resource virtualization** is the Service Worker foundation that makes the container work — all running purely in the browser.
 
@@ -53,7 +53,7 @@ nos/                  # Core runtime modules (browser-side)
   crypto/             #   ECDSA, RSA, AES encryption
   storage/            #   Async key-value storage (IndexedDB, localStorage-like)
   util/               #   Hash, zip, async pool utilities
-nos-lib/              # Official online library (CDN-served, outside the signed pack)
+nlib/                 # Official online library (CDN-served, outside the signed pack)
   nos-version/        #   <nos-version> install/upgrade entry component
   _install/           #   SW registration & system installer bootstrap
   locale-text/        #   Lightweight i18n (<locale-text> + getLocaleText)
@@ -127,17 +127,17 @@ Older granular Store demos remain in `showcase/cases/` as references, but are no
 - **Preferred over native `localStorage`** for all persistence in this project
 
 ### Service Worker Layer (`sw/`)
-- Virtual URL prefixes: `/nos/`, `/nos-lib/`, `/nos-tool/`, `/gh/`, `/npm/`, `/$/`, `/$mount-.../`
+- Virtual URL prefixes: `/nos/`, `/nlib/`, `/nos-tool/`, `/gh/`, `/npm/`, `/$/`, `/$mount-.../`
 - SWR + in-memory TTL caching for CDN-style prefixes; OPFS-first for local system files
 - Special route: `/__config`
-- `nos-lib/` files are verified against their own package's signed `nos-lib/<pkg>/nos-pkg.json` before being written to the OPFS cache
+- `nlib/` files are verified against their own package's signed `nlib/<pkg>/nos-pkg.json` before being written to the OPFS cache
 
-### Shared UI (`nos-lib/`)
-- `nos-lib/` — official online library: `<nos-version>`, `<locale-text>`, `<n-icon>`, referenced via `/nos-lib/{name}/{name}.html`
-- `nos-lib/nos-version/` — `<nos-version>` install/upgrade entry component; `nos-lib/_install/` is its bootstrap (SW registration, version check, full install, root-cert trust verification), also used by the System Info tool — see [`nos-lib/README.md`](nos-lib/README.md)
-- `nos-lib/locale-text/` — lightweight i18n: the `<locale-text>` component plus `getLocaleText()` for scripts
-- `nos-lib/n-icon/` — icon component used across the built-in tools
-- `nos-lib/<pkg>/nos-pkg.json` — per-package signed file manifest verified by the service worker before caching that package's files |
+### Shared UI (`nlib/`)
+- `nlib/` — official online library: `<nos-version>`, `<locale-text>`, `<n-icon>`, referenced via `/nlib/{name}/{name}.html`
+- `nlib/nos-version/` — `<nos-version>` install/upgrade entry component; `nlib/_install/` is its bootstrap (SW registration, version check, full install, root-cert trust verification), also used by the System Info tool — see [`nlib/README.md`](nlib/README.md)
+- `nlib/locale-text/` — lightweight i18n: the `<locale-text>` component plus `getLocaleText()` for scripts
+- `nlib/n-icon/` — icon component used across the built-in tools
+- `nlib/<pkg>/nos-pkg.json` — per-package signed file manifest verified by the service worker before caching that package's files |
 
 ### Built-in Tools (`nos-tool/`)
 
@@ -149,7 +149,7 @@ Every system built on NoneOS Core can use the tools under `nos-tool/` **as-is**.
 | **System Info** | [`/nos-tool/system-info/`](nos-tool/system-info/) | Inspect local / online / Service Worker versions and update state, view registered Service Workers and the active controller, then check for updates, (re)register or uninstall the SW, and run a full system update (SW → `nos.tgz` → hash verification → OPFS) with progress feedback. |
 | **Locale Text Tool** | [`/nos-tool/locale-text-tool/`](nos-tool/locale-text-tool/) | Scan HTML files for `<locale-text>` blocks and generate a `locale-text.json` translation index. |
 | **RTC Tool** | [`/nos-tool/rtc-tool/`](nos-tool/rtc-tool/) | Manage the WebRTC STUN/TURN server list: test reachability and latency, reorder, and enable/disable entries. |
-| **SNS Lab** | [`/nos-tool/sns/`](nos-tool/sns/) | Uses the experimental `nos-lib/sns1`: profile, blog posts, public square, user pages, follows, and explicit likes with signed post snapshots. |
+| **SNS Lab** | [`/nos-tool/sns/`](nos-tool/sns/) | Uses the experimental `nlib/sns1`: profile, blog posts, public square, user pages, follows, and explicit likes with signed post snapshots. |
 | **SNS Multi-window Lab** | [`/nos-tool/sns-multi/`](nos-tool/sns-multi/) | Four iframes on separate localhost origins (3011–3014) in one 2×2 screen, each with its own Service Worker, storage and SNS account, sharing one Relay; supports account changes, per-window reload and zoom. |
 
 ---
@@ -193,7 +193,7 @@ Install the system from your entry HTML, then use the runtime modules:
 
 ```html
 <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
-<l-m src="https://core.noneos.com/nos-lib/nos-version/nos-version.html"></l-m>
+<l-m src="https://core.noneos.com/nlib/nos-version/nos-version.html"></l-m>
 <nos-version auto-install></nos-version>
 
 <script type="module">
@@ -205,7 +205,7 @@ Install the system from your entry HTML, then use the runtime modules:
 </script>
 ```
 
-Once installed, the virtual prefixes are live: `/nos/...` for core modules, `/nos-lib/...` for shared components and the installer, `/nos-tool/...` for the built-in tools, and `/gh/...` / `/npm/...` as cached shortcuts for jsDelivr.
+Once installed, the virtual prefixes are live: `/nos/...` for core modules, `/nlib/...` for shared components and the installer, `/nos-tool/...` for the built-in tools, and `/gh/...` / `/npm/...` as cached shortcuts for jsDelivr.
 
 ---
 
@@ -216,8 +216,8 @@ Full documentation is available at **[https://core.noneos.com](https://core.none
 Key references:
 - [Virtual Filesystem API](nos/fs/README.md) — file operations, mounting, observation
 - [Key-Value Storage](nos/storage/README.md) — async localStorage-like storage
-- [Official Online Library](nos-lib/README.md) — `<nos-version>`, `<locale-text>`, `<n-icon>`, `_install/`
-- [i18n Module](nos-lib/locale-text/README.md) — `<locale-text>`, `getLocaleText()`
+- [Official Online Library](nlib/README.md) — `<nos-version>`, `<locale-text>`, `<n-icon>`, `_install/`
+- [i18n Module](nlib/locale-text/README.md) — `<locale-text>`, `getLocaleText()`
 - [AI Agent Skill](.agents/skills/noneos-core-docs/SKILL.md) — condensed docs for AI agents
 
 ---
@@ -232,7 +232,7 @@ Key references:
 | `npm run watch:sw` | Rebuild the service worker on `sw/src/**` changes |
 | `npm run build` | Build all: hashes → nos.tgz → service worker → skill package |
 | `npm run build:sw` | Build the service worker via Rollup (`sw/dist.js` + `sw/dist.min.js`) |
-| `npm run build:hashes` | Compute and sign hashes of `nos/` sources (consumed by `nos.json`) and `nos-lib/` sources (consumed by each package's `nos-lib/<pkg>/nos-pkg.json`) |
+| `npm run build:hashes` | Compute and sign hashes of `nos/` sources (consumed by `nos.json`) and `nlib/` sources (consumed by each package's `nlib/<pkg>/nos-pkg.json`) |
 | `npm run build:skill` | Build the `.agents/skills/noneos-core-docs` knowledge base (`noneos-core-docs.zip`) |
 | `npm run bump` | Increment version across all files, then reinstall & rebuild |
 | `npm run relay` | Start the new Rust relay server (default port 8081) |

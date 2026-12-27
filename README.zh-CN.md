@@ -26,7 +26,7 @@ Browser
 │    ├─ PeerCore    账号级 SharedWorker：会话编排、选路、RTC、Store 应答
 │    ├─ RTC         leader 标签页持有 RTCPeerConnection（RtcCoordinator + RtcLeader）
 │    └─ WS Relay    RelayPool 持有多条带退避重连的中继连接
-└─ sw/          资源虚拟化（/nos、/nos-lib、/gh、/npm、/$、/$mount-*）
+└─ sw/          资源虚拟化（/nos、/nlib、/gh、/npm、/$、/$mount-*）
 
 中继：server/relay（Rust WebSocket 中继 + 离线信箱）。
 ```
@@ -39,7 +39,7 @@ Browser
 |------|------|----------|
 | **微前端托管** | 应用基于内容寻址、可独立发布、按需加载——宿主与应用之间无构建期耦合。签名清单允许任意对端分发或提供应用服务。 | `nos/peer` |
 | **容器隔离** | 每个应用运行在沙箱化运行时中:OPFS 支撑的虚拟文件系统负责隔离与持久化,去中心化身份与消息系统作为应用与外部世界交互的 I/O 接口。 | [`nos/fs/`](nos/fs/)、`nos/peer` |
-| **资源虚拟化** | 容器化建立在 Service Worker 层之上,拦截每一次 fetch,将一组*虚拟 URL 前缀*(`/nos/`、`/nos-lib/`、`/nos-tool/`、`/gh/`、`/npm/`、`/$/`、`/$mount-.../`)映射到不同后端——本地 OPFS、CDN、官方源或远端用户。浏览器只看到一个源,应用却感知到多个。 | [`sw/`](sw/) |
+| **资源虚拟化** | 容器化建立在 Service Worker 层之上,拦截每一次 fetch,将一组*虚拟 URL 前缀*(`/nos/`、`/nlib/`、`/nos-tool/`、`/gh/`、`/npm/`、`/$/`、`/$mount-.../`)映射到不同后端——本地 OPFS、CDN、官方源或远端用户。浏览器只看到一个源,应用却感知到多个。 | [`sw/`](sw/) |
 
 简而言之:**微前端托管**让应用彼此独立,**容器**为每个应用提供私有、持久、可互联的运行时,**资源虚拟化**则是让容器得以运作的 Service Worker 基石——这一切全部纯粹运行在浏览器中。
 
@@ -53,7 +53,7 @@ nos/                  # 核心运行时模块(浏览器端)
   crypto/             #   ECDSA、E2EE、RSA、AES 加密
   storage/            #   异步键值存储(IndexedDB,类 localStorage 接口)
   util/               #   哈希、zip、异步池等工具
-nos-lib/              # nos 官方在线库(CDN 分发,不进签名包)
+nlib/                 # nos 官方在线库(CDN 分发,不进签名包)
   nos-version/        #   <nos-version> 安装/升级入口组件
   _install/           #   SW 注册与系统安装器引导
   locale-text/        #   轻量国际化(<locale-text> + getLocaleText)
@@ -127,17 +127,17 @@ API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.
 - 本项目中的数据持久化**一律优先使用本模块**,而非原生 `localStorage`
 
 ### Service Worker 层(`sw/`)
-- 虚拟 URL 前缀:`/nos/`、`/nos-lib/`、`/nos-tool/`、`/gh/`、`/npm/`、`/$/`、`/$mount-.../`
+- 虚拟 URL 前缀:`/nos/`、`/nlib/`、`/nos-tool/`、`/gh/`、`/npm/`、`/$/`、`/$mount-.../`
 - CDN 类前缀采用 SWR + 内存 TTL 缓存;本地系统文件优先读取 OPFS
 - 特殊路由:`/__config`
-- `nos-lib/` 文件写入 OPFS 缓存前,会按所属包签名的 `nos-lib/<pkg>/nos-pkg.json` 校验
+- `nlib/` 文件写入 OPFS 缓存前,会按所属包签名的 `nlib/<pkg>/nos-pkg.json` 校验
 
-### 公共 UI(`nos-lib/`)
-- `nos-lib/`——nos 官方在线库:`<nos-version>`、`<locale-text>`、`<n-icon>`,通过 `/nos-lib/{name}/{name}.html` 引用
-- `nos-lib/nos-version/`——`<nos-version>` 安装/升级入口组件;`nos-lib/_install/` 是其引导(SW 注册、版本检查、完整安装、根证书信任链校验),系统信息工具同样调用——见 [`nos-lib/README.md`](nos-lib/README.md)
-- `nos-lib/locale-text/`——轻量国际化:`<locale-text>` 组件与脚本用的 `getLocaleText()`
-- `nos-lib/n-icon/`——内置工具通用的图标组件
-- `nos-lib/<pkg>/nos-pkg.json`——按包签发的文件清单,SW 在缓存该包文件前校验 |
+### 公共 UI(`nlib/`)
+- `nlib/`——nos 官方在线库:`<nos-version>`、`<locale-text>`、`<n-icon>`,通过 `/nlib/{name}/{name}.html` 引用
+- `nlib/nos-version/`——`<nos-version>` 安装/升级入口组件;`nlib/_install/` 是其引导(SW 注册、版本检查、完整安装、根证书信任链校验),系统信息工具同样调用——见 [`nlib/README.md`](nlib/README.md)
+- `nlib/locale-text/`——轻量国际化:`<locale-text>` 组件与脚本用的 `getLocaleText()`
+- `nlib/n-icon/`——内置工具通用的图标组件
+- `nlib/<pkg>/nos-pkg.json`——按包签发的文件清单,SW 在缓存该包文件前校验 |
 
 ### 内置便捷工具(`nos-tool/`)
 
@@ -149,7 +149,7 @@ API 结构图与各 API 文档：[`showcase/api/index.html`](showcase/api/index.
 | **系统信息** | [`/nos-tool/system-info/`](nos-tool/system-info/) | 查看本地版本 / 线上版本 / SW 版本与更新状态,查看已注册的 Service Worker 及当前控制器;可检查更新、注册或卸载 SW、仅更新 SW,以及执行带进度反馈的完整系统更新(SW → `nos.tgz` → 哈希校验 → 写入 OPFS)。 |
 | **Locale Text 工具** | [`/nos-tool/locale-text-tool/`](nos-tool/locale-text-tool/) | 扫描 HTML 中的 `<locale-text>` 文案,生成 `locale-text.json` 翻译索引。 |
 | **RTC 工具** | [`/nos-tool/rtc-tool/`](nos-tool/rtc-tool/) | 管理 WebRTC 的 STUN/TURN 服务器列表:测试连通性与延迟、调整顺序、临时启停。 |
-| **SNS 试验场** | [`/nos-tool/sns/`](nos-tool/sns/) | 使用试验性的 `nos-lib/sns1`：个人资料、博客、广场、用户主页、关注，以及主动点赞并保存签名帖子快照。 |
+| **SNS 试验场** | [`/nos-tool/sns/`](nos-tool/sns/) | 使用试验性的 `nlib/sns1`：个人资料、博客、广场、用户主页、关注，以及主动点赞并保存签名帖子快照。 |
 | **SNS 多窗口测试台** | [`/nos-tool/sns-multi/`](nos-tool/sns-multi/) | 同一屏 2×2 排布 4 个独立 localhost origin（3011–3014）的 iframe，各自拥有 Service Worker、存储和 SNS 账号，共用一个 Relay；支持改账号、单独刷新和放大。 |
 
 ---
@@ -193,7 +193,7 @@ importScripts("https://core.noneos.com/sw/dist.js");
 
 ```html
 <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
-<l-m src="https://core.noneos.com/nos-lib/nos-version/nos-version.html"></l-m>
+<l-m src="https://core.noneos.com/nlib/nos-version/nos-version.html"></l-m>
 <nos-version auto-install></nos-version>
 
 <script type="module">
@@ -205,7 +205,7 @@ importScripts("https://core.noneos.com/sw/dist.js");
 </script>
 ```
 
-安装完成后,各虚拟前缀即刻生效:`/nos/...` 访问核心模块,`/nos-lib/...` 访问公共组件与安装器,`/nos-tool/...` 访问内置工具,`/gh/...` 与 `/npm/...` 则是带缓存的 jsDelivr 简写。
+安装完成后,各虚拟前缀即刻生效:`/nos/...` 访问核心模块,`/nlib/...` 访问公共组件与安装器,`/nos-tool/...` 访问内置工具,`/gh/...` 与 `/npm/...` 则是带缓存的 jsDelivr 简写。
 
 ---
 
@@ -216,8 +216,8 @@ importScripts("https://core.noneos.com/sw/dist.js");
 核心参考:
 - [虚拟文件系统 API](nos/fs/README.md)——文件操作、挂载、监听
 - [键值存储](nos/storage/README.md)——异步的类 localStorage 存储
-- [官方在线库](nos-lib/README.md)——`<nos-version>`、`<locale-text>`、`<n-icon>`、`_install/`
-- [多语言模块](nos-lib/locale-text/README.md)——`<locale-text>`、`getLocaleText()`
+- [官方在线库](nlib/README.md)——`<nos-version>`、`<locale-text>`、`<n-icon>`、`_install/`
+- [多语言模块](nlib/locale-text/README.md)——`<locale-text>`、`getLocaleText()`
 - [AI 代理知识库](.agents/skills/noneos-core-docs/SKILL.md)——面向 AI 的精简文档
 
 ---
@@ -232,7 +232,7 @@ importScripts("https://core.noneos.com/sw/dist.js");
 | `npm run watch:sw` | 监听 `sw/src/**` 变更并自动重建 Service Worker |
 | `npm run build` | 完整构建:哈希 → nos.tgz → Service Worker → Skill 知识库 |
 | `npm run build:sw` | 通过 Rollup 构建 Service Worker(产出 `sw/dist.js` + `sw/dist.min.js`) |
-| `npm run build:hashes` | 计算并签名 `nos/` 源码哈希(供 `nos.json` 消费),同时按包签发 `nos-lib/` 的清单(供各包 `nos-lib/<pkg>/nos-pkg.json` 消费) |
+| `npm run build:hashes` | 计算并签名 `nos/` 源码哈希(供 `nos.json` 消费),同时按包签发 `nlib/` 的清单(供各包 `nlib/<pkg>/nos-pkg.json` 消费) |
 | `npm run build:skill` | 构建 `.agents/skills/noneos-core-docs` 知识库(生成 `noneos-core-docs.zip`) |
 | `npm run bump` | 跨所有文件升级版本号,并重新安装依赖与构建 |
 | `npm run ws` | 启动两个 Rust 中继服务器(测试模式,端口 8081 & 8082) |

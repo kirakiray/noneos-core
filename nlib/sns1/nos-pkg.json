@@ -1,7 +1,7 @@
 {
-  "version": 1798375396398,
+  "version": 1798379560739,
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1798375396398,
+  "signTime": 1798379560739,
   "hashes": [
     {
       "path": "index.js",
@@ -9,5 +9,5 @@
       "size": 26009
     }
   ],
-  "signature": "ORqmggISw0u+c+wOM8G50LK94aIQ8tt78KOJNsldwsK+9NyHtO2NnCQa3H6IuFeOKoZcRWmx1kdBKy8aeit2iQ=="
+  "signature": "lLn/+akt7irV1nT4vjqaLgioLWm0xnqEEz39gPaU4BJINyuQC/M48cuhrpqgwne4YRO5IPQZcSKb1CjnZ/tSiA=="
 }

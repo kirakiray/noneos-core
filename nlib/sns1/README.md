@@ -19,7 +19,7 @@
 
 ```js
 import { PeerUser } from "/nos/peer/index.js";
-import { Sns } from "/nos-lib/sns1/index.js";
+import { Sns } from "/nlib/sns1/index.js";
 
 const user = await PeerUser.ensure("my-account");
 await user.connect("ws://localhost:8081");

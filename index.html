@@ -550,7 +550,7 @@
 
       <section class="lib-section">
         <div class="lib-head">
-          <h2>官方在线库 nos-lib</h2>
+          <h2>官方在线库 nlib</h2>
           <p>不需要打包进应用，按需加载。按能力分组使用，不要把所有组件堆在同一个入口里。</p>
         </div>
         <div class="lib-groups">
@@ -680,7 +680,7 @@
     <script type="module">
       const load = lm(import.meta);
 
-      await load("./nos-lib/nos-version/nos-version.html");
+      await load("./nlib/nos-version/nos-version.html");
 
       document.querySelectorAll(".lib-card code").forEach((node) => {
         const text = node.textContent || "";
