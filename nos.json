@@ -1,7 +1,7 @@
 {
   "version": "5.0.0",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwqKk1tx1Pr7XcTCSnCaLOtbSnAPgO6LYLlK2Z1gOPAUCs+e6kzXDtScowZhso0yEp+J/Z5X6saYx8iveBvxKjg==",
-  "signTime": 1798381019277,
+  "signTime": 1798446589264,
   "hashes": [
     {
       "path": "crypto/crypto-aes.js",
@@ -94,19 +94,29 @@
       "size": 946
     },
     {
+      "path": "peer/app/app-frame.js",
+      "hash": "06ca557d69f79efd517f28f0d3a1918fcb5ef0328cc387542fb2da14d79abf7d",
+      "size": 8700
+    },
+    {
+      "path": "peer/app/app-realtime.js",
+      "hash": "2bce3a3ad8b89c169e44e7322cd9cea6e9c1d1ff56eebc48de09f170d549b05a",
+      "size": 12676
+    },
+    {
       "path": "peer/auth.js",
       "hash": "4be56fefe310b79fb4f28cb88a498ad89224786ec96736875911d749adbfd115",
       "size": 2704
     },
     {
       "path": "peer/client.js",
-      "hash": "9abd8235c65056ffc86710d78669766d7d6193bf864b21da76e28fc47a4ede67",
-      "size": 13372
+      "hash": "01c233a1d72f73e1b3a05d4344ff742eec63adfe74023e0373a869c41380d5ba",
+      "size": 14933
     },
     {
       "path": "peer/core.js",
-      "hash": "d23b5b3c7ef08c605dccf16bf6753153bf01b681f8a0364481cccc4e98e02d17",
-      "size": 27515
+      "hash": "918216d4b93902128606b50388fa4691050aca95ac6d27538b8a99326b811354",
+      "size": 30516
     },
     {
       "path": "peer/emitter.js",
@@ -220,13 +230,13 @@
     },
     {
       "path": "peer/store/store-wire.js",
-      "hash": "d97fe133ef88d36be17254973b439365966ed79b3977aaa8fed30da168d622b0",
-      "size": 17817
+      "hash": "db17a467ad760af0c55e391970dccea2f6291818120a24c999e2d25615cd010e",
+      "size": 19102
     },
     {
       "path": "peer/user.js",
-      "hash": "ff74bc8afd7b95faf1dd78d7b77c493b72a21536904e108692199a5ef26d2137",
-      "size": 10549
+      "hash": "ebcb4ce8f3da5946cebd4c392c774d98fb5af472bdc75d88eddefe88db6dac00",
+      "size": 10949
     },
     {
       "path": "peer/worker.js",
@@ -284,5 +294,5 @@
       "size": 6211
     }
   ],
-  "signature": "RNOOVnzzujD0fQ3BtqNmH/J9fa71cDG27LCh69MhrfQfJy6uQbPXRNmkvJrUV2YI7F06QMrH/5LyZpbXMAoy4Q=="
+  "signature": "DGx4inwp2HKlJaQUQ1/Jj4ny4lfCCO1ls2dZFutWD+6DAeyBVuVt4FJsOfpRsl+O4Vpz7AxmSK5/uamTe8a+/w=="
 }

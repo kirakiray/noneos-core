@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Peer openApp 实时消息</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/gh/ofajs/sibyl-test/components/sb-test.mjs"
+    ></script>
+  </head>
+  <body>
+    <h1>Peer openApp 实时消息</h1>
+
+    <sb-test name="应用帧编解码与 16 KiB 上限">
+      <template>
+        <script type="module">
+          {
+            const {
+              APP_LIMITS,
+              decodeAppFrame,
+              encodeAppFrame,
+            } = await import("/nos/peer/app/app-frame.js");
+            const payload = new Uint8Array([1, 2, 3]);
+            const frame = encodeAppFrame({
+              appId: "game",
+              channel: "state",
+              payload,
+              meta: { region: "north" },
+              reliable: false,
+            });
+            const decoded = decodeAppFrame(frame);
+            let tooLarge = false;
+            try {
+              encodeAppFrame({
+                appId: "game",
+                payload: new Uint8Array(APP_LIMITS.maxMessageBytes + 1),
+              });
+            } catch (err) {
+              tooLarge = err.code === "message-too-large";
+            }
+            return {
+              assert:
+                decoded.appId === "game"
+                && decoded.channel === "state"
+                && decoded.meta.region === "north"
+                && decoded.data.length === 3
+                && decoded.reliable === false
+                && APP_LIMITS.maxMessageBytes === 16 * 1024
+                && tooLarge,
+              content: { channel: decoded.channel, tooLarge },
+            };
+          }
+        </script>
+      </template>
+    </sb-test>
+
+    <sb-test name="本机标签页 broadcast 与 claim 交接">
+      <template>
+        <script type="module">
+          {
+            const { PeerService } = await import("/nos/peer/store/store-wire.js");
+            const makeStorage = () => {
+              const map = new Map();
+              return {
+                async getItem(key) {
+                  return map.get(key) ?? null;
+                },
+                async setItem(key, value) {
+                  map.set(key, value);
+                },
+                async removeItem(key) {
+                  map.delete(key);
+                },
+                async *keys() {
+                  for (const key of map.keys()) yield key;
+                },
+              };
+            };
+            const makeNode = (id) => ({
+              id,
+              on: () => () => {},
+              peer: () => {
+                throw new Error("not used");
+              },
+              _subscribeApp: () => Promise.resolve(false),
+              _unsubscribeApp: () => Promise.resolve(false),
+            });
+            const appId = `game-browser-${Math.random().toString(36).slice(2)}`;
+            const a = new PeerService(makeNode("browser-user"), appId, {
+              storage: makeStorage(),
+            });
+            const b = new PeerService(makeNode("browser-user"), appId, {
+              storage: makeStorage(),
+            });
+            try {
+              const tabs = [];
+              b.on("tab", (msg) => tabs.push(msg));
+              await new Promise((resolve) => setTimeout(resolve, 30));
+              a.broadcast(new Uint8Array([7, 8]), { meta: { ok: true } });
+              await new Promise((resolve) => setTimeout(resolve, 50));
+
+              const first = await a.claim();
+              const second = await b.claim();
+              const waiting = b.claim({ wait: true });
+              const released = a.release();
+              const handoff = await waiting;
+
+              return {
+                assert:
+                  tabs.length === 1
+                  && tabs[0].data[0] === 7
+                  && tabs[0].data[1] === 8
+                  && tabs[0].meta.ok === true
+                  && first.owner === true
+                  && second.owner === false
+                  && released === true
+                  && handoff.owner === true
+                  && b.owner === true
+                  && a.owner === false,
+                content: {
+                  tabs: tabs.length,
+                  first: first.owner,
+                  second: second.owner,
+                  handoff: handoff.owner,
+                },
+              };
+            } finally {
+              a.close();
+              b.close();
+            }
+          }
+        </script>
+      </template>
+    </sb-test>
+
+    <sb-test name="claim 后只有 owner 收到远端消息，释放后恢复全标签页">
+      <template>
+        <script type="module">
+          {
+            const { AppRealtime } = await import("/nos/peer/app/app-realtime.js");
+            const appId = `game-owner-${Math.random().toString(36).slice(2)}`;
+            const node = {
+              id: "browser-user",
+              on: () => () => {},
+              peer: () => {
+                throw new Error("not used");
+              },
+            };
+            const a = new AppRealtime(node, appId);
+            const b = new AppRealtime(node, appId);
+            try {
+              const receivedA = [];
+              const receivedB = [];
+              a.on("message", (msg) => receivedA.push(msg));
+              b.on("message", (msg) => receivedB.push(msg));
+              const claim = await a.claim();
+              await new Promise((resolve) => setTimeout(resolve, 100));
+              const event = {
+                appId,
+                peerId: "remote-user",
+                channel: "state",
+                data: new Uint8Array([1]),
+                meta: null,
+                reliable: true,
+                via: "relay",
+                receivedAt: Date.now(),
+              };
+              a._receive(event);
+              b._receive(event);
+              a.release();
+              await new Promise((resolve) => setTimeout(resolve, 100));
+              b._receive(event);
+              return {
+                assert:
+                  claim.owner === true
+                  && receivedA.length === 1
+                  && receivedB.length === 1
+                  && receivedB[0].from === "remote-user",
+                content: {
+                  receivedA: receivedA.length,
+                  receivedB: receivedB.length,
+                },
+              };
+            } finally {
+              a.close();
+              b.close();
+            }
+          }
+        </script>
+      </template>
+    </sb-test>
+  </body>
+</html>

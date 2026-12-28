@@ -19,7 +19,7 @@ import { RtcLeader, DEFAULT_RTC_CONFIG } from "./rtc/rtc.js";
 
 const REQUEST_TIMEOUT = 15000;
 const RESURRECT_TIMEOUT = 2500;
-const EVENTS = new Set(["message", "peer", "card", "state", "close"]);
+const EVENTS = new Set(["message", "app-message", "peer", "card", "state", "close"]);
 
 /** 无 SharedWorker 时使用的内存回环端口对。 */
 const createLoopbackPair = () => {
@@ -60,6 +60,7 @@ export class PeerClient {
   #identity = null;
   #leader = null;
   #leaderPending = false;
+  #apps = new Set();
   #closed = false;
   #emitter = new Emitter();
 
@@ -165,6 +166,13 @@ export class PeerClient {
         this.#relays.set(this.#normalizeUrl(item.url), item.state);
       }
     }
+    if (this.#apps.size > 0) {
+      await Promise.all(
+        [...this.#apps].map((appId) =>
+          this.request("app-subscribe", { appId }).catch(() => false),
+        ),
+      );
+    }
     this.#maybeCreateLeader();
     return this;
   }
@@ -209,6 +217,32 @@ export class PeerClient {
 
   registerServices(appIds) {
     return this.request("services-register", { appIds });
+  }
+
+  /**
+   * 订阅某个 appId 的应用级实时消息。连接建立前调用会记下来，
+   * 等 connect 完成后自动补订阅（Core 重建后同样会重订）。
+   */
+  subscribeApp(appId) {
+    if (typeof appId !== "string" || !appId) {
+      return Promise.reject(new TypeError("appId must be a non-empty string"));
+    }
+    this.#apps.add(appId);
+    if (!this.#identity) return Promise.resolve(false);
+    return this.request("app-subscribe", { appId })
+      .then(() => true)
+      .catch(() => false);
+  }
+
+  unsubscribeApp(appId) {
+    if (typeof appId !== "string" || !appId) {
+      return Promise.reject(new TypeError("appId must be a non-empty string"));
+    }
+    this.#apps.delete(appId);
+    if (!this.#identity) return Promise.resolve(false);
+    return this.request("app-unsubscribe", { appId })
+      .then(() => true)
+      .catch(() => false);
   }
 
   async lookupService(appId, { limit = 10 } = {}) {
@@ -443,6 +477,20 @@ export class PeerClient {
         peerId: message.peerId,
         seq: message.seq,
         via: message.via,
+      });
+      return;
+    }
+    if (message.type === "app-message") {
+      this.#emitter.emit("app-message", {
+        appId: message.appId,
+        peerId: message.peerId,
+        channel: message.channel,
+        data: toBytes(message.data ?? new Uint8Array(0)),
+        meta: message.meta ?? null,
+        reliable: message.reliable !== false,
+        via: message.via,
+        seq: message.seq ?? null,
+        receivedAt: message.receivedAt,
       });
       return;
     }

@@ -30,6 +30,7 @@ import {
   recordMatches,
   verifyRecord,
 } from "./store-local.js";
+import { AppRealtime } from "../app/app-realtime.js";
 
 export const PROTOCOL = "__noneosStore";
 
@@ -532,11 +533,13 @@ export class ServiceStore {
  *   serve()  向所有已连接的 Relay 声明本 appId（Core 负责累积与断线重注册）
  *   find()   服务发现，返回在线提供者 Peer 列表
  *   store    ServiceStore（读写本地 + 拉取远端）
+ *   on/send/claim/broadcast  应用级实时消息（见 ../app/app-realtime.js）
  */
 export class PeerService {
   #node;
   #appId;
   #store;
+  #app;
 
   constructor(node, appId, options = {}) {
     if (!node || typeof node.on !== "function") {
@@ -548,6 +551,8 @@ export class PeerService {
     this.#node = node;
     this.#appId = appId;
     this.#store = new ServiceStore(node, appId, options);
+    this.#app = new AppRealtime(node, appId, options);
+    this.#node._subscribeApp?.(appId);
   }
 
   get node() {
@@ -562,6 +567,47 @@ export class PeerService {
     return this.#store;
   }
 
+  get limits() {
+    return this.#app.limits;
+  }
+
+  get owner() {
+    return this.#app.owner;
+  }
+
+  get tabId() {
+    return this.#app.tabId;
+  }
+
+  /** 监听应用级事件：message / tab / owner / error。 */
+  on(type, handler) {
+    return this.#app.on(type, handler);
+  }
+
+  /** 向远端用户发送应用级实时消息（payload + meta 一起，上限 16 KiB）。 */
+  send(peerId, payload, options = {}) {
+    return this.#app.send(peerId, payload, options);
+  }
+
+  /** 广播给本机同一 app 的其他标签页（不走网络）。 */
+  broadcast(payload, options = {}) {
+    return this.#app.broadcast(payload, options);
+  }
+
+  /** 争夺当前 app 的唯一 owner（跨标签页互斥）。 */
+  claim(options = {}) {
+    return this.#app.claim(options);
+  }
+
+  release() {
+    return this.#app.release();
+  }
+
+  /** @internal PeerUser 收到 Core 定向投递的 app-message 时调用 */
+  _receiveAppMessage(event) {
+    this.#app._receive(event);
+  }
+
   find(options = {}) {
     return this.#node.services.find(this.#appId, options);
   }
@@ -571,7 +617,9 @@ export class PeerService {
   }
 
   close() {
+    this.#app.close();
     this.#store.close();
+    this.#node._unsubscribeApp?.(this.#appId);
     this.#node.services?._remove?.(this.#appId);
   }
 }

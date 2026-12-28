@@ -83,6 +83,10 @@ export class PeerUser {
         peer._receive(message);
         this.#emitter.emit("message", message);
       }),
+      this.#client.on("app-message", (event) => {
+        const service = this.#services.get(event.appId);
+        service?._receiveAppMessage?.(event);
+      }),
       this.#client.on("card", ({ peerId, card }) => {
         const peer = this.peer(peerId);
         peer._setCard(card);
@@ -241,6 +245,15 @@ export class PeerUser {
       .filter((id) => typeof id === "string" && id && id !== this.id)
       .slice(0, size)
       .map((id) => this.peer(id));
+  }
+
+  /** @internal PeerService 打开/关闭应用时订阅/退订应用帧。 */
+  _subscribeApp(appId) {
+    return this.#client.subscribeApp?.(appId);
+  }
+
+  _unsubscribeApp(appId) {
+    return this.#client.unsubscribeApp?.(appId);
   }
 
   _openService(appId, options = {}) {

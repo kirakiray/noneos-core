@@ -117,6 +117,52 @@ const peers = await user.services.find("noneos-blog", { limit: 20 });
 - `user.close()` 关闭所有连接
 - 页面 pagehide 注销端口；pageshow 探活失败自动重建 Worker 并重连
 
+## 应用级实时消息（openApp）
+
+`openApp(appId)` 在 Store 之外提供应用级实时通道；复用同一个 `PeerSession`，
+Core 按 `appId` 订阅定向投递（不进入裸 `user.peer()` 的 message）。
+
+```js
+const game = user.openApp("my-game");
+
+game.on("message", (msg) => {
+  // msg: { from, to, appId, channel, data(Uint8Array), meta, reliable, via, seq, receivedAt }
+});
+
+await game.send(bobId, bytes, {
+  channel: "state",          // 默认 "default"
+  reliable: true,            // 默认 true；false 时不等 ACK 立即返回（底层仍可靠有序）
+  meta: { region: "north" }, // 普通 JSON 对象，与 data 同帧；没有则 null
+});
+
+const { owner, release } = await game.claim(); // 跨标签页互斥（Web Locks）
+const waiting = await game.claim({ wait: true });
+game.on("owner", ({ owner }) => {});
+game.release();
+
+game.broadcast(payload, { meta }); // 本机同 app 其他标签页
+game.on("tab", (msg) => {
+  // msg: { fromTab, data, meta, receivedAt }
+});
+
+const solo = user.openApp("my-game", { tabs: "single" }); // 打开即排队 claim
+game.limits.maxMessageBytes; // 16384（data + meta）
+game.close();                // 清理监听、退订 appId、释放 owner，不关 user 会话
+```
+
+- 没有 `game.peer()` / `sendJson` / `sendLarge` / `stream`；需要大块数据第一版由应用
+  自己切多次 `send`。
+- `payload` 支持 `Uint8Array` / `ArrayBuffer` / `ArrayBufferView` / `string` /
+  普通对象（JSON 编码）；接收端始终是 `Uint8Array`。
+- 上限 16 KiB（data + meta 合计），超出抛 `code: "message-too-large"`，不拆分不截断。
+- 多标签页：默认所有打开该 app 的标签页各收一份；`claim()` 后只有 owner 标签页收远端
+  `message`，其他标签页通过 `on("tab")` 收 `broadcast`。owner 关闭/释放后由排队 claimant
+  接管，没有排队者恢复全标签页接收。
+- `tabs: "single"` 内部自动 `claim({ wait: true })`；Web Locks 不可用时退化为单上下文。
+- 帧格式：二进制 NAPP 信封（appId/channel/meta/data，`__noneosApp` 与 Store 协议隔离）；
+  实现见 `nos/peer/app/app-frame.js` / `app-realtime.js`。
+- 真实不可靠传输、RTC 分片与 `sendLarge` 留待后续；`reliable:false` 仍走现有可靠有序会话。
+
 ## Store（存量数据 MVP）
 
 ```js

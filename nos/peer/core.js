@@ -27,6 +27,7 @@ import { ensureIdentity, identityFromKeys } from "./identity/identity.js";
 import { normalizeAccount } from "./accounts.js";
 import { getStorage } from "../storage/main.js";
 import { StoreResponder } from "./store/store-wire.js";
+import { AppError, decodeAppFrame, isAppFrame } from "./app/app-frame.js";
 
 const APP = 0;
 const CONTROL = 1;
@@ -47,6 +48,7 @@ export class PeerCore {
   #rtc;
   #sessions = new Map();
   #serving = new Set();
+  #appSubscriptions = new Map();
   #pins;
   #helloHistory = new Map();
   #responder = null;
@@ -156,6 +158,10 @@ export class PeerCore {
   removePort(port) {
     if (!this.#ports.has(port)) return;
     this.#ports.delete(port);
+    for (const [appId, ports] of this.#appSubscriptions) {
+      ports.delete(port);
+      if (ports.size === 0) this.#appSubscriptions.delete(appId);
+    }
     port.onmessage = null;
     if (this.#leaderPort === port) {
       // 旧 leader 的 PC 已不可信：它关闭 RtcLeader 后发出的 rtc-state
@@ -250,6 +256,10 @@ export class PeerCore {
         return this.registerServices(message.appIds);
       case "services-lookup":
         return this.lookupService(message.appId, { limit: message.limit });
+      case "app-subscribe":
+        return this.appSubscribe(port, message.appId);
+      case "app-unsubscribe":
+        return this.appUnsubscribe(port, message.appId);
       case "request-rtc":
         return this.requestRtc(message.peerId);
       case "relay-disconnect":
@@ -536,11 +546,25 @@ export class PeerCore {
     }
 
     const payload = this.#wrapApp(data, entry.rtcProxy && via !== "relay");
-    const result = await entry.session.send(payload, {
+    if (entry.session.state !== "open") {
+      throw new Error(`cannot send in state "${entry.session.state}"`);
+    }
+    const pending = entry.session.send(payload, {
       via: via === "relay"
         ? (frame) => entry.secure.sendThrough(this.#relayLinkFor(entry), frame)
         : null,
     });
+
+    // 第一版 reliable:false 仍走可靠有序会话，只是不等 ACK、立即返回。
+    if (reliable === false) {
+      pending.catch((err) => {
+        if (!this.#closed) console.warn("[PeerCore] best-effort send failed:", err);
+      });
+      if (via !== "relay" && this.#rtcAuto) this.#rtc.request(peerId, { auto: true });
+      return { seq: null, acked: false, attempts: 0 };
+    }
+
+    const result = await pending;
 
     // 成功发送后为该 peer 申请一次 RTC 升级（由 leader 标签页实际建连）。
     if (via !== "relay" && this.#rtcAuto) this.#rtc.request(peerId, { auto: true });
@@ -611,6 +635,24 @@ export class PeerCore {
     }
 
     const business = payload.subarray(2);
+    if (isAppFrame(business)) {
+      let frame;
+      try {
+        frame = decodeAppFrame(business);
+      } catch (err) {
+        if (!(err instanceof AppError)) {
+          console.warn("[PeerCore] invalid app frame:", err);
+        } else {
+          console.warn(`[PeerCore] rejected app frame (${err.code}): ${err.message}`);
+        }
+        return;
+      }
+      this.#deliverAppMessage(entry.peerId, frame, {
+        seq: meta.seq ?? null,
+        via: payload[1] === VIA_RTC ? "rtc" : "relay",
+      });
+      return;
+    }
     // Store 协议的查询/读取由账号内唯一的 Responder 应答；其余广播给所有标签页。
     let storeData = null;
     try {
@@ -640,6 +682,57 @@ export class PeerCore {
         port.postMessage(message);
       } catch (err) {
         console.error("[PeerCore] postMessage failed:", err);
+      }
+    }
+  }
+
+  /* --------------------------- 应用级实时消息 --------------------------- */
+
+  async appSubscribe(port, appId) {
+    if (this.#closed) throw new Error("PeerCore is closed");
+    if (typeof appId !== "string" || !appId) {
+      throw new TypeError("appId must be a non-empty string");
+    }
+    let ports = this.#appSubscriptions.get(appId);
+    if (!ports) {
+      ports = new Set();
+      this.#appSubscriptions.set(appId, ports);
+    }
+    ports.add(port);
+    return true;
+  }
+
+  async appUnsubscribe(port, appId) {
+    if (typeof appId !== "string" || !appId) {
+      throw new TypeError("appId must be a non-empty string");
+    }
+    const ports = this.#appSubscriptions.get(appId);
+    if (!ports) return false;
+    const removed = ports.delete(port);
+    if (ports.size === 0) this.#appSubscriptions.delete(appId);
+    return removed;
+  }
+
+  #deliverAppMessage(peerId, frame, meta) {
+    const ports = this.#appSubscriptions.get(frame.appId);
+    if (!ports || ports.size === 0) return;
+    const message = {
+      type: "app-message",
+      appId: frame.appId,
+      peerId,
+      seq: meta.seq ?? null,
+      via: meta.via,
+      channel: frame.channel,
+      data: frame.data,
+      meta: frame.meta,
+      reliable: frame.reliable,
+      receivedAt: Date.now(),
+    };
+    for (const port of [...ports]) {
+      try {
+        port.postMessage(message);
+      } catch (err) {
+        console.error("[PeerCore] app postMessage failed:", err);
       }
     }
   }

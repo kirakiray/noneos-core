@@ -21,7 +21,8 @@ nos/peer/
 │                                transport / framing / reorder-buffer /
 │                                outbox / bytes
 ├─ rtc/                          rtc（RtcLeader）/ rtc-coordinator / rtc-proxy-link
-└─ store/                        store-local / store-wire
+├─ store/                        store-local / store-wire
+└─ app/                          app-frame / app-realtime
 ```
 
 | 文件 | 作用 |
@@ -46,6 +47,8 @@ nos/peer/
 | `auth.js` / `public-keys.js` / `services.js` | 认证 / 公钥查询 / 服务发现控制帧 |
 | `store/store-local.js` | 作者侧签名记录、排序/游标全序与 tombstone |
 | `store/store-wire.js` | Store 线协议、页面侧 `ServiceStore`、Worker 内 `StoreResponder` |
+| `app/app-frame.js` | 应用级实时消息 NAPP 二进制信封、16 KiB 上限、payload/meta 归一化 |
+| `app/app-realtime.js` | `openApp` 实时 API：send / message / claim / broadcast / tab |
 | `emitter.js` / `accounts.js` | 事件发射器 / 账号名规范 |
 
 ## 分层
@@ -117,6 +120,57 @@ const feed = await blog.store.queryPage({
 ```
 
 `limit` 端到端生效：Core 向每条 Relay 按 limit 查询并合并去重后截断。
+
+### 应用级实时消息（openApp）
+
+`openApp(appId)` 除 `store` 外还提供应用级实时通道：帧走同一个
+`PeerSession`，Core 按 `appId` 订阅定向投递，不泄漏到裸 `user.peer()` 消息。
+多标签页下默认所有打开该 app 的标签页各收一份；`claim()` 后只有 owner 标签页
+收远端消息，owner 可用 `broadcast()` 同步给本机其他标签页。
+
+```js
+const game = user.openApp("my-game");
+
+game.on("message", (msg) => {
+  // msg: { from, to, appId, channel, data(Uint8Array), meta, reliable, via, seq, receivedAt }
+});
+
+await game.send(bobId, bytes, {
+  channel: "state",          // 默认 "default"
+  reliable: true,            // 默认 true；false 时不等 ACK 立即返回，底层仍可靠有序
+  meta: { region: "north" }, // 普通对象，与 data 同帧；没有则 null
+});
+
+const { owner, release } = await game.claim(); // 跨标签页互斥（Web Locks）
+const waiting = await game.claim({ wait: true });
+game.on("owner", ({ owner }) => {});
+game.release();
+
+game.broadcast(payload, { meta }); // 本机同 app 其他标签页
+game.on("tab", (msg) => {
+  // msg: { fromTab, data, meta, receivedAt }
+});
+
+const solo = user.openApp("my-game", { tabs: "single" }); // 打开即排队 claim
+
+game.limits.maxMessageBytes; // 16384（data + meta）
+game.close();                // 清理监听、退订 appId、释放 owner，不关 user 会话
+```
+
+- `payload` 接受 `Uint8Array` / `ArrayBuffer` / `ArrayBufferView` / `string` /
+  普通对象（JSON 编码）；接收端始终拿到 `Uint8Array`。
+- `meta` 是普通 JSON 对象，和 data 一起原子发送，不 base64。
+- 上限 16 KiB（data + meta 合计）；超出抛 `code: "message-too-large"`，
+  不拆分、不截断。应用级帧格式见 `app/app-frame.js` 头注释。
+- `reliable: false` 第一版不等 ACK 即返回，但底层仍走现有可靠有序会话
+  （不会丢包，也不消除队头阻塞）；真正不可靠帧留待协议层改造。
+- 多标签页：默认所有 `openApp(appId)` 的标签页各收一份；`claim()` 后
+  只有 owner 收远端 `message`，其他标签页通过 `on("tab")` 收 `broadcast`。
+  owner 关闭/释放后由排队的 claimant 接管，没有排队者则恢复全标签页接收。
+- `openApp(appId, { tabs: "single" })` 内部自动 `claim({ wait: true })`；
+  Web Locks 不可用时退回当前上下文单活（无跨标签页互斥）。
+- `game.close()` 只清理本应用；`user.close()` 会关闭全部应用服务。
+- 第一版不包含 `sendLarge` / 流式分片 / 真正不可靠传输。
 
 ### Store 语义（与 5.0 一致的部分）
 

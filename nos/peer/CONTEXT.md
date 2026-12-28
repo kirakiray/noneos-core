@@ -65,6 +65,7 @@ Peer ─────┤→ PeerClient ──RPC──→ PeerCore               
 | 认证 | challenge → 签名 `AUTH_DOMAIN\|challenge` | 服务端同步验签 |
 | 服务发现 | service-register / service-lookup（文本控制帧，带 limit） | limit 端到端生效 |
 | Store | JSON `{ __noneosStore: 1, appId, type, requestId, ... }` | 应答方在 Worker |
+| App 实时消息 | 二进制 `NAPP` 信封：version/flags/appId/channel/meta/data（data+meta ≤ 16 KiB） | Core 按 appId 订阅定向投递 |
 
 ## 四、本地存储布局
 
@@ -95,6 +96,7 @@ nos/peer/
 ├─ rtc/                                       rtc（RtcLeader）/ rtc-coordinator /
 │                                             rtc-proxy-link
 ├─ store/                                     store-local / store-wire
+├─ app/                                       app-frame / app-realtime
 └─ auth.js / public-keys.js / services.js /
    emitter.js / accounts.js                   控制帧与基础设施
 ```
@@ -112,6 +114,7 @@ nos/peer/
 | `identity/` | 密钥 / userId / 持久化 / 卡片对象 / 凭证；`PeerIdentity` 不持有 card |
 | `profile.js` | `PeerProfile`：card 更新/签名/持久化、旧 identity 数据迁移 |
 | `store/` | Store 本地数据层（store-local）与线协议（store-wire） |
+| `app/` | 应用级实时消息：`app-frame.js`（NAPP 信封 + 16 KiB 上限）、`app-realtime.js`（`PeerService` 的 send/message/claim/broadcast） |
 | `auth.js` / `public-keys.js` / `services.js` | 认证 / 公钥 / 服务发现控制帧 |
 | `emitter.js` / `accounts.js` | 基础设施 |
 
@@ -123,3 +126,6 @@ nos/peer/
 - Rust：`npm run test:relay`（auth 域分离有专门回归测试）。
 - 浏览器：showcase `cases/peer-connect`、`cases/peer-user` 等案例 +
   Playwright MCP 验收（双标签、卡片交换、Store 流程、断线重连）。
+- 应用级实时消息：`tests/peer/app-frame.node.test.mjs`、
+  `tests/peer/app-service.node.test.mjs`（Node 端到端 send/订阅隔离/上限/claim/broadcast）
+  与 `tests/peer/app-service.sb.html`（浏览器 Web Locks + BroadcastChannel 多标签页）。
