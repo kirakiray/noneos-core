@@ -126,7 +126,7 @@ Core 按 `appId` 订阅定向投递（不进入裸 `user.peer()` 的 message）�
 const game = user.openApp("my-game");
 
 game.on("message", (msg) => {
-  // msg: { from, to, appId, channel, data(Uint8Array), meta, reliable, via, seq, receivedAt }
+  // msg: { from, to, appId, channel, data(Uint8Array), meta, reliable, large, via, seq, receivedAt }
 });
 
 await game.send(bobId, bytes, {
@@ -134,6 +134,16 @@ await game.send(bobId, bytes, {
   reliable: true,            // 默认 true；false 时不等 ACK 立即返回（底层仍可靠有序）
   meta: { region: "north" }, // 普通 JSON 对象，与 data 同帧；没有则 null
 });
+
+// 大消息：≤1 MiB，自动 64 KiB 分片 + Core 重组 + 端到端 ACK
+const receipt = await game.sendLarge(bobId, bigBytes, {
+  channel: "map",
+  meta: { name: "map.bin" },
+  timeout: 30000,
+  signal: controller.signal,
+  onProgress: ({ sent, total, percent, chunksSent, chunksTotal, bytesPerSecond }) => {},
+});
+// receipt = { id, bytes, chunks, acked: true }
 
 const { owner, release } = await game.claim(); // 跨标签页互斥（Web Locks）
 const waiting = await game.claim({ wait: true });
@@ -146,22 +156,30 @@ game.on("tab", (msg) => {
 });
 
 const solo = user.openApp("my-game", { tabs: "single" }); // 打开即排队 claim
-game.limits.maxMessageBytes; // 16384（data + meta）
+game.limits.maxMessageBytes;      // 16384（data + meta）
+game.limits.maxLargeMessageBytes; // 1048576（data + meta）
 game.close();                // 清理监听、退订 appId、释放 owner，不关 user 会话
 ```
 
-- 没有 `game.peer()` / `sendJson` / `sendLarge` / `stream`；需要大块数据第一版由应用
-  自己切多次 `send`。
+- 没有 `game.peer()` / `sendJson` / `stream`。
 - `payload` 支持 `Uint8Array` / `ArrayBuffer` / `ArrayBufferView` / `string` /
   普通对象（JSON 编码）；接收端始终是 `Uint8Array`。
-- 上限 16 KiB（data + meta 合计），超出抛 `code: "message-too-large"`，不拆分不截断。
+- `send()` 上限 16 KiB（data + meta 合计），超出抛 `code: "message-too-large"`，不拆分不截断。
+- `sendLarge()` 上限 1 MiB（data + meta 合计），内部按 64 KiB 分片（NAPL 帧）；
+  接收端 Core 重组后只触发一次 `message`（`msg.large === true`）并回 ACK，
+  `sendLarge()` 在收到该 ACK 后 resolve。`meta` 同样支持（UTF-8 最多 16 KiB），
+  只随 begin 帧发送一次。进度事件在 `onProgress` 回调中按已 ACK 字节推进；
+  `signal` 取消或 `timeout`（默认 30s）超时分别抛 `transfer-aborted` /
+  `transfer-timeout`；分片级丢包由 `PeerSession` 自动重传，整包失败默认由调用方重试。
+- RTC `RtcLeader` 会在帧超过协商的 `SCTP maxMessageSize` 时做链路层分片/重组
+  （fallback 16 KiB），保证 64 KiB 应用分片跨浏览器安全。
 - 多标签页：默认所有打开该 app 的标签页各收一份；`claim()` 后只有 owner 标签页收远端
   `message`，其他标签页通过 `on("tab")` 收 `broadcast`。owner 关闭/释放后由排队 claimant
   接管，没有排队者恢复全标签页接收。
 - `tabs: "single"` 内部自动 `claim({ wait: true })`；Web Locks 不可用时退化为单上下文。
 - 帧格式：二进制 NAPP 信封（appId/channel/meta/data，`__noneosApp` 与 Store 协议隔离）；
   实现见 `nos/peer/app/app-frame.js` / `app-realtime.js`。
-- 真实不可靠传输、RTC 分片与 `sendLarge` 留待后续；`reliable:false` 仍走现有可靠有序会话。
+- 真实不可靠传输、流式 `stream` 留待后续；`reliable:false` 仍走现有可靠有序会话。
 
 ## Store（存量数据 MVP）
 

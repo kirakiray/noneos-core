@@ -10,18 +10,26 @@
  */
 import { Emitter } from "../emitter.js";
 import {
+  APP_LARGE_CHUNK_BYTES,
   APP_DEFAULT_CHANNEL,
   APP_LIMITS,
+  APP_MAX_LARGE_MESSAGE_BYTES,
+  APP_TRANSFER_KIND,
   AppError,
   encodeAppFrame,
+  encodeAppTransferFrame,
   normalizeAppContent,
   normalizeAppId,
+  normalizeChannel,
+  normalizeLargeAppContent,
 } from "./app-frame.js";
 
 const TAB_PROTOCOL = "__noneosAppTab";
 const TAB_PROTOCOL_VERSION = 1;
 const ALLOWED_EVENTS = new Set(["message", "tab", "owner", "error"]);
 const DEFAULT_CLAIM_RECONCILE_MS = 1000;
+const DEFAULT_TRANSFER_TIMEOUT_MS = 30000;
+const TRANSFER_WINDOW = 4;
 
 const randomId = () => {
   try {
@@ -51,6 +59,7 @@ export class AppRealtime {
   #reconcileTimer = null;
   #onPageHide = null;
   #onPageShow = null;
+  #largeTransfers = new Map();
 
   constructor(node, appId, { tabs = "all" } = {}) {
     if (!node || typeof node.on !== "function" || typeof node.peer !== "function") {
@@ -152,6 +161,198 @@ export class AppRealtime {
     return this.#node.peer(peerId).send(frame, { reliable: normalizedReliable });
   }
 
+  /**
+   * 发送 1 MiB 以内的大消息：应用层按 64 KiB 分片，接收端 Core 重组后
+   * 只触发一次 message；返回在接收端重组确认（ACK）后 resolve。
+   */
+  async sendLarge(peerId, payload, {
+    channel = APP_DEFAULT_CHANNEL,
+    meta = null,
+    timeout = DEFAULT_TRANSFER_TIMEOUT_MS,
+    signal = null,
+    onProgress = null,
+  } = {}) {
+    this.#assertOpen();
+    if (typeof peerId !== "string" || !peerId) {
+      throw new AppError("invalid-peer", "peerId must be a non-empty string");
+    }
+    if (peerId === this.#node.id) {
+      throw new AppError("invalid-peer", "cannot send to the local identity");
+    }
+    if (typeof timeout !== "number" || !Number.isFinite(timeout) || timeout <= 0) {
+      throw new AppError("invalid-option", "timeout must be a positive number");
+    }
+    if (onProgress != null && typeof onProgress !== "function") {
+      throw new AppError("invalid-option", "onProgress must be a function");
+    }
+    if (
+      signal != null
+      && (typeof signal !== "object" || typeof signal.addEventListener !== "function")
+    ) {
+      throw new AppError("invalid-option", "signal must be an AbortSignal");
+    }
+    if (signal?.aborted) {
+      throw new AppError("transfer-aborted", "transfer aborted");
+    }
+
+    const normalizedChannel = normalizeChannel(channel);
+    const { data, meta: normalizedMeta } = normalizeLargeAppContent({ payload, meta });
+    const totalBytes = data.byteLength;
+    const chunkCount = totalBytes === 0 ? 0 : Math.ceil(totalBytes / APP_LARGE_CHUNK_BYTES);
+    const transferId = randomId();
+    const key = `${peerId}:${transferId}`;
+    const peer = this.#node.peer(peerId);
+    let resolveOuter;
+    let rejectOuter;
+    const promise = new Promise((resolve, reject) => {
+      resolveOuter = resolve;
+      rejectOuter = reject;
+    });
+    // 超时/取消可能在调用方 await 之前 settle；挂一个 noop handler 防止
+    // Node 测试里出现 unhandled rejection，原 promise 仍会向调用方 reject。
+    promise.catch(() => {});
+
+    let finalized = false;
+    let timer = null;
+    let abortHandler = null;
+    const sendAbort = () => {
+      try {
+        const abortFrame = encodeAppTransferFrame({
+          kind: APP_TRANSFER_KIND.ABORT,
+          appId: this.#appId,
+          channel: normalizedChannel,
+          transferId,
+        });
+        peer.send(abortFrame, { reliable: true }).catch(() => {});
+      } catch {
+        // ignore best-effort abort
+      }
+    };
+    const finalize = (err, receipt) => {
+      if (finalized) return;
+      finalized = true;
+      if (timer) clearTimeout(timer);
+      if (signal && abortHandler) signal.removeEventListener("abort", abortHandler);
+      this.#largeTransfers.delete(key);
+      if (err) {
+        sendAbort();
+        rejectOuter(err);
+      } else {
+        resolveOuter(receipt);
+      }
+    };
+    const pending = {
+      onAck: () => finalize(null, {
+        id: transferId,
+        bytes: totalBytes,
+        chunks: chunkCount,
+        acked: true,
+      }),
+      cancel: (err) => finalize(err),
+    };
+    this.#largeTransfers.set(key, pending);
+    timer = setTimeout(() => {
+      finalize(new AppError(
+        "transfer-timeout",
+        `transfer timed out after ${timeout} ms`,
+      ));
+    }, timeout);
+    timer.unref?.();
+    if (signal) {
+      abortHandler = () => finalize(new AppError("transfer-aborted", "transfer aborted"));
+      signal.addEventListener("abort", abortHandler, { once: true });
+    }
+
+    let sent = 0;
+    let chunksSent = 0;
+    let startedAt = 0;
+    let nextIndex = 0;
+    const emitProgress = () => {
+      if (typeof onProgress !== "function") return;
+      const elapsed = Math.max(1, Date.now() - startedAt);
+      const info = {
+        sent,
+        total: totalBytes,
+        percent: totalBytes === 0 ? 100 : Math.min(100, Math.round((sent / totalBytes) * 100)),
+        chunksSent,
+        chunksTotal: chunkCount,
+        bytesPerSecond: sent > 0 ? Math.round(sent / (elapsed / 1000)) : 0,
+      };
+      try {
+        onProgress(info);
+      } catch {
+        // 进度回调异常不影响传输
+      }
+    };
+
+    try {
+      const beginFrame = encodeAppTransferFrame({
+        kind: APP_TRANSFER_KIND.BEGIN,
+        appId: this.#appId,
+        channel: normalizedChannel,
+        transferId,
+        totalBytes,
+        chunkCount,
+        meta: normalizedMeta,
+      });
+      await peer.send(beginFrame, { reliable: true });
+    } catch (err) {
+      finalize(err);
+      return promise;
+    }
+    if (finalized) return promise;
+
+    if (chunkCount === 0) {
+      emitProgress();
+      return promise;
+    }
+
+    const runWorker = async () => {
+      while (!finalized) {
+        const index = nextIndex++;
+        if (index >= chunkCount) return;
+        const start = index * APP_LARGE_CHUNK_BYTES;
+        const chunk = data.subarray(
+          start,
+          Math.min(start + APP_LARGE_CHUNK_BYTES, totalBytes),
+        );
+        let frame;
+        try {
+          frame = encodeAppTransferFrame({
+            kind: APP_TRANSFER_KIND.CHUNK,
+            appId: this.#appId,
+            channel: normalizedChannel,
+            transferId,
+            totalBytes,
+            chunkCount,
+            chunkIndex: index,
+            data: chunk,
+          });
+        } catch (err) {
+          finalize(err);
+          return;
+        }
+        try {
+          await peer.send(frame, { reliable: true });
+        } catch (err) {
+          finalize(err);
+          return;
+        }
+        if (finalized) return;
+        if (!startedAt) startedAt = Date.now();
+        sent += chunk.byteLength;
+        chunksSent += 1;
+        emitProgress();
+      }
+    };
+
+    const workerCount = Math.min(TRANSFER_WINDOW, chunkCount);
+    for (let i = 0; i < workerCount; i++) {
+      runWorker().catch((err) => finalize(err));
+    }
+    return promise;
+  }
+
   /** @internal 由 PeerService / PeerUser 在 Core 定向投递后调用 */
   _receive(event) {
     if (this.#closed) return;
@@ -161,7 +362,10 @@ export class AppRealtime {
       : new Uint8Array(event.data ?? 0);
     const meta = event.meta ?? null;
     const metaBytes = meta ? new TextEncoder().encode(JSON.stringify(meta)).byteLength : 0;
-    if (data.byteLength + metaBytes > APP_LIMITS.maxMessageBytes) return;
+    const limit = event.large === true
+      ? APP_MAX_LARGE_MESSAGE_BYTES
+      : APP_LIMITS.maxMessageBytes;
+    if (data.byteLength + metaBytes > limit) return;
     if (!this.#shouldDeliverRemote()) return;
     this.#emitter.emit("message", {
       from: event.peerId,
@@ -171,10 +375,19 @@ export class AppRealtime {
       data,
       meta,
       reliable: event.reliable !== false,
+      large: event.large === true,
       via: event.via === "rtc" ? "rtc" : "relay",
       seq: event.seq ?? null,
       receivedAt: event.receivedAt ?? Date.now(),
     });
+  }
+
+  /** @internal PeerService / PeerUser 收到 Core 转发的传输确认时调用 */
+  _receiveTransfer(event) {
+    if (this.#closed) return;
+    if (!event || event.appId !== this.#appId) return;
+    const pending = this.#largeTransfers.get(`${event.peerId}:${event.transferId}`);
+    pending?.onAck?.();
   }
 
   #shouldDeliverRemote() {
@@ -397,6 +610,13 @@ export class AppRealtime {
   close() {
     if (this.#closed) return;
     this.#closed = true;
+    for (const pending of [...this.#largeTransfers.values()]) {
+      try {
+        pending.cancel?.(new AppError("app-closed", "app service is closed"));
+      } catch {
+        // ignore
+      }
+    }
     if (this.#owner) {
       const releaseLock = this.#releaseLockFn;
       this.#releaseLockFn = null;

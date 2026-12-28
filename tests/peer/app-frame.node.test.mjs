@@ -3,10 +3,15 @@ import assert from "node:assert/strict";
 
 import {
   APP_DEFAULT_CHANNEL,
+  APP_LARGE_CHUNK_BYTES,
   APP_LIMITS,
+  APP_TRANSFER_KIND,
   decodeAppFrame,
+  decodeAppTransferFrame,
   encodeAppFrame,
+  encodeAppTransferFrame,
   isAppFrame,
+  isAppTransferFrame,
 } from "../../nos/peer/app/app-frame.js";
 
 test("app frame round-trips binary payload, meta, channel and reliable flag", () => {
@@ -107,5 +112,118 @@ test("app frame rejects invalid content and malformed frames", () => {
     (err) => err.code === "invalid-app-frame"
       || err.code === "invalid-meta"
       || err.code === "message-too-large",
+  );
+});
+
+test("large app transfer frames round-trip begin/chunk/ack/abort", () => {
+  assert.equal(APP_LIMITS.maxLargeMessageBytes, 1024 * 1024);
+  assert.equal(APP_LARGE_CHUNK_BYTES, 64 * 1024);
+  const totalBytes = APP_LARGE_CHUNK_BYTES + 5;
+  const chunkCount = Math.ceil(totalBytes / APP_LARGE_CHUNK_BYTES);
+  const begin = encodeAppTransferFrame({
+    kind: APP_TRANSFER_KIND.BEGIN,
+    appId: "game",
+    channel: "map",
+    transferId: "transfer-1",
+    totalBytes,
+    chunkCount,
+    meta: { name: "map.bin" },
+  });
+  assert.equal(isAppTransferFrame(begin), true);
+  assert.equal(isAppFrame(begin), false);
+  const beginDecoded = decodeAppTransferFrame(begin);
+  assert.equal(beginDecoded.kind, APP_TRANSFER_KIND.BEGIN);
+  assert.equal(beginDecoded.appId, "game");
+  assert.equal(beginDecoded.channel, "map");
+  assert.equal(beginDecoded.transferId, "transfer-1");
+  assert.equal(beginDecoded.totalBytes, totalBytes);
+  assert.equal(beginDecoded.chunkCount, chunkCount);
+  assert.deepEqual(beginDecoded.meta, { name: "map.bin" });
+  assert.equal(beginDecoded.data.byteLength, 0);
+
+  const chunkData = new Uint8Array(APP_LARGE_CHUNK_BYTES).fill(7);
+  const chunk = encodeAppTransferFrame({
+    kind: APP_TRANSFER_KIND.CHUNK,
+    appId: "game",
+    channel: "map",
+    transferId: "transfer-1",
+    totalBytes,
+    chunkCount,
+    chunkIndex: 0,
+    data: chunkData,
+  });
+  const chunkDecoded = decodeAppTransferFrame(chunk);
+  assert.equal(chunkDecoded.kind, APP_TRANSFER_KIND.CHUNK);
+  assert.equal(chunkDecoded.chunkIndex, 0);
+  assert.equal(chunkDecoded.data.byteLength, APP_LARGE_CHUNK_BYTES);
+  assert.equal(chunkDecoded.data[0], 7);
+
+  for (const kind of [APP_TRANSFER_KIND.ACK, APP_TRANSFER_KIND.ABORT]) {
+    const control = encodeAppTransferFrame({
+      kind,
+      appId: "game",
+      channel: "map",
+      transferId: "transfer-1",
+    });
+    const decoded = decodeAppTransferFrame(control);
+    assert.equal(decoded.kind, kind);
+    assert.equal(decoded.transferId, "transfer-1");
+    assert.equal(decoded.data.byteLength, 0);
+  }
+});
+
+test("large app transfer enforces 1 MiB total, chunk size and structure", () => {
+  assert.doesNotThrow(() => encodeAppTransferFrame({
+    kind: APP_TRANSFER_KIND.BEGIN,
+    appId: "game",
+    transferId: "max",
+    totalBytes: 1024 * 1024,
+    chunkCount: 16,
+  }));
+  assert.throws(
+    () => encodeAppTransferFrame({
+      kind: APP_TRANSFER_KIND.BEGIN,
+      appId: "game",
+      transferId: "too-large",
+      totalBytes: 1024 * 1024,
+      chunkCount: 16,
+      meta: { a: 1 },
+    }),
+    (err) => err.code === "message-too-large",
+  );
+  assert.throws(
+    () => encodeAppTransferFrame({
+      kind: APP_TRANSFER_KIND.CHUNK,
+      appId: "game",
+      transferId: "bad-chunk",
+      totalBytes: 100,
+      chunkCount: 1,
+      chunkIndex: 0,
+      data: new Uint8Array(50),
+    }),
+    (err) => err.code === "invalid-app-frame",
+  );
+  assert.throws(
+    () => encodeAppTransferFrame({
+      kind: APP_TRANSFER_KIND.CHUNK,
+      appId: "game",
+      transferId: "bad-meta",
+      totalBytes: 100,
+      chunkCount: 1,
+      chunkIndex: 0,
+      meta: { a: 1 },
+      data: new Uint8Array(100),
+    }),
+    (err) => err.code === "invalid-app-frame",
+  );
+  const bad = encodeAppTransferFrame({
+    kind: APP_TRANSFER_KIND.ACK,
+    appId: "game",
+    transferId: "bad",
+  });
+  bad[4] = 99;
+  assert.throws(
+    () => decodeAppTransferFrame(bad),
+    (err) => err.code === "invalid-app-frame",
   );
 });

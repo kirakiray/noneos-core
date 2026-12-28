@@ -169,3 +169,62 @@ test("RtcLeader close() releases every peer connection", async () => {
     assert.equal(pc.connectionState, "closed");
   }
 });
+
+test("RtcLeader fragments oversized frames when SCTP limit is small and reassembles", async () => {
+  FakePeerConnection.reset();
+  const outA = [];
+  const outB = [];
+  const leaderA = new RtcLeader({
+    localId: "alice",
+    RTCPeerConnectionImpl: FakePeerConnection,
+    send: (m) => {
+      outA.push(m);
+      if (m.type === "rtc-signal") leaderB.handleSignal("alice", m.signal);
+    },
+  });
+  const leaderB = new RtcLeader({
+    localId: "bob",
+    RTCPeerConnectionImpl: FakePeerConnection,
+    send: (m) => {
+      outB.push(m);
+      if (m.type === "rtc-signal") leaderA.handleSignal("bob", m.signal);
+    },
+  });
+  leaderA.open("bob");
+  leaderB.open("alice");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const pcA = FakePeerConnection.instances[0];
+  const pcB = FakePeerConnection.instances[1];
+  const channelA = pcA.channels[0];
+  const channelB = new FakeChannel();
+  pcB.ondatachannel({ channel: channelB });
+  channelA._open();
+  channelB._open();
+  channelA.sent = [];
+
+  const big = new Uint8Array(40 * 1024);
+  for (let i = 0; i < big.length; i++) big[i] = i % 251;
+  leaderA.sendFrame("bob", big);
+
+  // FakePeerConnection 没有协商 sctp.maxMessageSize，按保守 16 KiB 分片。
+  assert.ok(channelA.sent.length > 1, "frame should be fragmented");
+  for (const fragment of channelA.sent) {
+    assert.equal(fragment[0], 0xf1);
+    assert.equal(fragment[1], 1);
+    assert.ok(fragment.byteLength <= 16 * 1024);
+  }
+  assert.equal(outB.filter((m) => m.type === "rtc-frame").length, 0);
+  for (const fragment of channelA.sent) channelB._message(fragment);
+  const received = outB.filter((m) => m.type === "rtc-frame");
+  assert.equal(received.length, 1);
+  assert.equal(received[0].frame.byteLength, big.byteLength);
+  assert.deepEqual([...received[0].frame], [...big]);
+
+  // 协商到较大 maxMessageSize 后，同尺寸帧不再分片。
+  pcA.sctp = { maxMessageSize: 128 * 1024 };
+  channelA.sent = [];
+  leaderA.sendFrame("bob", big.subarray(0, 40 * 1024));
+  assert.equal(channelA.sent.length, 1);
+  leaderA.close();
+  leaderB.close();
+});

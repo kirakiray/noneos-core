@@ -87,6 +87,10 @@ export class PeerUser {
         const service = this.#services.get(event.appId);
         service?._receiveAppMessage?.(event);
       }),
+      this.#client.on("app-transfer", (event) => {
+        const service = this.#services.get(event.appId);
+        service?._receiveAppTransfer?.(event);
+      }),
       this.#client.on("card", ({ peerId, card }) => {
         const peer = this.peer(peerId);
         peer._setCard(card);

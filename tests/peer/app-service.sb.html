@@ -54,6 +54,57 @@
       </template>
     </sb-test>
 
+    <sb-test name="大消息传输帧编解码与 1 MiB 上限">
+      <template>
+        <script type="module">
+          {
+            const {
+              APP_LARGE_CHUNK_BYTES,
+              APP_LIMITS,
+              APP_TRANSFER_KIND,
+              decodeAppTransferFrame,
+              encodeAppTransferFrame,
+            } = await import("/nos/peer/app/app-frame.js");
+            const totalBytes = APP_LARGE_CHUNK_BYTES + 9;
+            const chunkCount = Math.ceil(totalBytes / APP_LARGE_CHUNK_BYTES);
+            const begin = encodeAppTransferFrame({
+              kind: APP_TRANSFER_KIND.BEGIN,
+              appId: "game",
+              channel: "map",
+              transferId: "t-browser",
+              totalBytes,
+              chunkCount,
+              meta: { name: "map.bin" },
+            });
+            const decoded = decodeAppTransferFrame(begin);
+            let tooLarge = false;
+            try {
+              encodeAppTransferFrame({
+                kind: APP_TRANSFER_KIND.BEGIN,
+                appId: "game",
+                transferId: "too-large",
+                totalBytes: APP_LIMITS.maxLargeMessageBytes,
+                chunkCount: 16,
+                meta: { a: 1 },
+              });
+            } catch (err) {
+              tooLarge = err.code === "message-too-large";
+            }
+            return {
+              assert:
+                decoded.kind === APP_TRANSFER_KIND.BEGIN
+                && decoded.transferId === "t-browser"
+                && decoded.meta.name === "map.bin"
+                && APP_LIMITS.maxLargeMessageBytes === 1024 * 1024
+                && APP_LARGE_CHUNK_BYTES === 64 * 1024
+                && tooLarge,
+              content: { transferId: decoded.transferId, tooLarge },
+            };
+          }
+        </script>
+      </template>
+    </sb-test>
+
     <sb-test name="本机标签页 broadcast 与 claim 交接">
       <template>
         <script type="module">

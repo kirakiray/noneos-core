@@ -589,6 +589,11 @@ export class PeerService {
     return this.#app.send(peerId, payload, options);
   }
 
+  /** 发送 1 MiB 以内的大消息：64 KiB 分片、Core 重组、端到端确认。 */
+  sendLarge(peerId, payload, options = {}) {
+    return this.#app.sendLarge(peerId, payload, options);
+  }
+
   /** 广播给本机同一 app 的其他标签页（不走网络）。 */
   broadcast(payload, options = {}) {
     return this.#app.broadcast(payload, options);
@@ -606,6 +611,11 @@ export class PeerService {
   /** @internal PeerUser 收到 Core 定向投递的 app-message 时调用 */
   _receiveAppMessage(event) {
     this.#app._receive(event);
+  }
+
+  /** @internal PeerUser 收到 Core 转发的大消息确认时调用 */
+  _receiveAppTransfer(event) {
+    this.#app._receiveTransfer(event);
   }
 
   find(options = {}) {

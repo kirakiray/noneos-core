@@ -27,7 +27,16 @@ import { ensureIdentity, identityFromKeys } from "./identity/identity.js";
 import { normalizeAccount } from "./accounts.js";
 import { getStorage } from "../storage/main.js";
 import { StoreResponder } from "./store/store-wire.js";
-import { AppError, decodeAppFrame, isAppFrame } from "./app/app-frame.js";
+import {
+  APP_MAX_LARGE_MESSAGE_BYTES,
+  APP_TRANSFER_KIND,
+  AppError,
+  decodeAppFrame,
+  decodeAppTransferFrame,
+  encodeAppTransferFrame,
+  isAppFrame,
+  isAppTransferFrame,
+} from "./app/app-frame.js";
 
 const APP = 0;
 const CONTROL = 1;
@@ -36,6 +45,9 @@ const VIA_RTC = 1;
 
 const EMPTY_GRACE_MS = 500;
 const MAX_HELLO_HISTORY = 8;
+const APP_TRANSFER_IDLE_MS = 30000;
+const APP_TRANSFER_MAX_PER_PEER = 8;
+const APP_TRANSFER_MAX_TOTAL = 64;
 
 export class PeerCore {
   #account;
@@ -49,6 +61,7 @@ export class PeerCore {
   #sessions = new Map();
   #serving = new Set();
   #appSubscriptions = new Map();
+  #appTransfers = new Map();
   #pins;
   #helloHistory = new Map();
   #responder = null;
@@ -162,6 +175,7 @@ export class PeerCore {
       ports.delete(port);
       if (ports.size === 0) this.#appSubscriptions.delete(appId);
     }
+    this.#dropOrphanedAppTransfers();
     port.onmessage = null;
     if (this.#leaderPort === port) {
       // 旧 leader 的 PC 已不可信：它关闭 RtcLeader 后发出的 rtc-state
@@ -653,6 +667,23 @@ export class PeerCore {
       });
       return;
     }
+    if (isAppTransferFrame(business)) {
+      let frame;
+      try {
+        frame = decodeAppTransferFrame(business);
+      } catch (err) {
+        if (!(err instanceof AppError)) {
+          console.warn("[PeerCore] invalid app transfer frame:", err);
+        } else {
+          console.warn(`[PeerCore] rejected app transfer frame (${err.code}): ${err.message}`);
+        }
+        return;
+      }
+      this.#handleAppTransferFrame(entry.peerId, frame, {
+        via: payload[1] === VIA_RTC ? "rtc" : "relay",
+      });
+      return;
+    }
     // Store 协议的查询/读取由账号内唯一的 Responder 应答；其余广播给所有标签页。
     let storeData = null;
     try {
@@ -710,6 +741,7 @@ export class PeerCore {
     if (!ports) return false;
     const removed = ports.delete(port);
     if (ports.size === 0) this.#appSubscriptions.delete(appId);
+    if (ports.size === 0) this.#dropOrphanedAppTransfers();
     return removed;
   }
 
@@ -726,6 +758,7 @@ export class PeerCore {
       data: frame.data,
       meta: frame.meta,
       reliable: frame.reliable,
+      large: frame.large === true,
       receivedAt: Date.now(),
     };
     for (const port of [...ports]) {
@@ -733,6 +766,138 @@ export class PeerCore {
         port.postMessage(message);
       } catch (err) {
         console.error("[PeerCore] app postMessage failed:", err);
+      }
+    }
+  }
+
+  #appTransferKey(peerId, appId, transferId) {
+    return `${peerId}\u0000${appId}\u0000${transferId}`;
+  }
+
+  #handleAppTransferFrame(peerId, frame, meta) {
+    if (frame.kind === APP_TRANSFER_KIND.ACK) {
+      this.#deliverAppTransferAck(peerId, frame);
+      return;
+    }
+    const ports = this.#appSubscriptions.get(frame.appId);
+    if (!ports || ports.size === 0) return;
+    const key = this.#appTransferKey(peerId, frame.appId, frame.transferId);
+    if (frame.kind === APP_TRANSFER_KIND.ABORT) {
+      this.#dropAppTransfer(key);
+      return;
+    }
+    if (frame.kind === APP_TRANSFER_KIND.BEGIN) {
+      if (this.#appTransfers.size >= APP_TRANSFER_MAX_TOTAL) return;
+      let peerTransfers = 0;
+      for (const item of this.#appTransfers.values()) {
+        if (item.peerId === peerId) peerTransfers += 1;
+      }
+      if (peerTransfers >= APP_TRANSFER_MAX_PER_PEER) return;
+      if (this.#appTransfers.has(key)) this.#dropAppTransfer(key);
+      const metaBytes = frame.meta
+        ? new TextEncoder().encode(JSON.stringify(frame.meta)).byteLength
+        : 0;
+      if (frame.totalBytes + metaBytes > APP_MAX_LARGE_MESSAGE_BYTES) return;
+      const timer = setTimeout(() => this.#dropAppTransfer(key), APP_TRANSFER_IDLE_MS);
+      timer.unref?.();
+      const transfer = {
+        key,
+        peerId,
+        appId: frame.appId,
+        channel: frame.channel,
+        transferId: frame.transferId,
+        totalBytes: frame.totalBytes,
+        chunkCount: frame.chunkCount,
+        chunks: new Array(frame.chunkCount),
+        received: 0,
+        bytesReceived: 0,
+        meta: frame.meta,
+        via: meta.via,
+        timer,
+      };
+      this.#appTransfers.set(key, transfer);
+      if (frame.chunkCount === 0) this.#finishAppTransfer(transfer);
+      return;
+    }
+    if (frame.kind === APP_TRANSFER_KIND.CHUNK) {
+      const transfer = this.#appTransfers.get(key);
+      if (!transfer) return;
+      if (frame.chunkIndex >= transfer.chunkCount) return;
+      if (transfer.chunks[frame.chunkIndex]) return;
+      transfer.chunks[frame.chunkIndex] = frame.data;
+      transfer.received += 1;
+      transfer.bytesReceived += frame.data.byteLength;
+      transfer.via = meta.via ?? transfer.via;
+      if (transfer.received === transfer.chunkCount) {
+        this.#finishAppTransfer(transfer);
+      }
+    }
+  }
+
+  #finishAppTransfer(transfer) {
+    this.#dropAppTransfer(transfer.key);
+    if (
+      transfer.received !== transfer.chunkCount
+      || transfer.bytesReceived !== transfer.totalBytes
+    ) return;
+    const data = new Uint8Array(transfer.totalBytes);
+    let offset = 0;
+    for (const chunk of transfer.chunks) {
+      if (!chunk) return;
+      data.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const ack = encodeAppTransferFrame({
+      kind: APP_TRANSFER_KIND.ACK,
+      appId: transfer.appId,
+      channel: transfer.channel,
+      transferId: transfer.transferId,
+    });
+    this.send(transfer.peerId, ack).catch((err) => {
+      if (!this.#closed) console.warn("[PeerCore] send app transfer ack failed:", err);
+    });
+    this.#deliverAppMessage(transfer.peerId, {
+      appId: transfer.appId,
+      channel: transfer.channel,
+      meta: transfer.meta,
+      data,
+      reliable: true,
+      large: true,
+    }, { seq: null, via: transfer.via });
+  }
+
+  #dropAppTransfer(key) {
+    const transfer = this.#appTransfers.get(key);
+    if (!transfer) return;
+    if (transfer.timer) clearTimeout(transfer.timer);
+    this.#appTransfers.delete(key);
+  }
+
+  #dropOrphanedAppTransfers() {
+    for (const [key, transfer] of [...this.#appTransfers]) {
+      const ports = this.#appSubscriptions.get(transfer.appId);
+      if (!ports || ports.size === 0) this.#dropAppTransfer(key);
+    }
+  }
+
+  #clearAppTransfers() {
+    for (const key of [...this.#appTransfers.keys()]) this.#dropAppTransfer(key);
+  }
+
+  #deliverAppTransferAck(peerId, frame) {
+    const ports = this.#appSubscriptions.get(frame.appId);
+    if (!ports || ports.size === 0) return;
+    const message = {
+      type: "app-transfer",
+      appId: frame.appId,
+      peerId,
+      transferId: frame.transferId,
+    };
+    for (const port of [...ports]) {
+      try {
+        port.postMessage(message);
+      } catch (err) {
+        console.error("[PeerCore] app transfer postMessage failed:", err);
       }
     }
   }
@@ -878,6 +1043,7 @@ export class PeerCore {
   #shutdown(reason = "closed") {
     if (this.#closed) return;
     this.#closed = true;
+    this.#clearAppTransfers();
     if (this.#emptyTimer) {
       clearTimeout(this.#emptyTimer);
       this.#emptyTimer = null;

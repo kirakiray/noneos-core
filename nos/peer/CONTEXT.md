@@ -66,6 +66,7 @@ Peer ─────┤→ PeerClient ──RPC──→ PeerCore               
 | 服务发现 | service-register / service-lookup（文本控制帧，带 limit） | limit 端到端生效 |
 | Store | JSON `{ __noneosStore: 1, appId, type, requestId, ... }` | 应答方在 Worker |
 | App 实时消息 | 二进制 `NAPP` 信封：version/flags/appId/channel/meta/data（data+meta ≤ 16 KiB） | Core 按 appId 订阅定向投递 |
+| App 大消息 | 二进制 `NAPL` 帧：begin/chunk/ack/abort + transferId + totalBytes/chunkCount/chunkIndex（64 KiB 分片，总上限 1 MiB） | Core 每账号重组、回 ACK、再按 appId 投递；RTC 链路另有超限帧分片 |
 
 ## 四、本地存储布局
 
@@ -114,7 +115,7 @@ nos/peer/
 | `identity/` | 密钥 / userId / 持久化 / 卡片对象 / 凭证；`PeerIdentity` 不持有 card |
 | `profile.js` | `PeerProfile`：card 更新/签名/持久化、旧 identity 数据迁移 |
 | `store/` | Store 本地数据层（store-local）与线协议（store-wire） |
-| `app/` | 应用级实时消息：`app-frame.js`（NAPP 信封 + 16 KiB 上限）、`app-realtime.js`（`PeerService` 的 send/message/claim/broadcast） |
+| `app/` | 应用级实时消息：`app-frame.js`（NAPP 信封 + NAPL 大消息帧、16 KiB / 1 MiB 上限）、`app-realtime.js`（`PeerService` 的 send/sendLarge/message/claim/broadcast） |
 | `auth.js` / `public-keys.js` / `services.js` | 认证 / 公钥 / 服务发现控制帧 |
 | `emitter.js` / `accounts.js` | 基础设施 |
 
@@ -127,5 +128,5 @@ nos/peer/
 - 浏览器：showcase `cases/peer-connect`、`cases/peer-user` 等案例 +
   Playwright MCP 验收（双标签、卡片交换、Store 流程、断线重连）。
 - 应用级实时消息：`tests/peer/app-frame.node.test.mjs`、
-  `tests/peer/app-service.node.test.mjs`（Node 端到端 send/订阅隔离/上限/claim/broadcast）
+  `tests/peer/app-service.node.test.mjs`（Node 端到端 send/sendLarge/订阅隔离/上限/claim/broadcast）
   与 `tests/peer/app-service.sb.html`（浏览器 Web Locks + BroadcastChannel 多标签页）。

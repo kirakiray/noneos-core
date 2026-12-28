@@ -41,14 +41,14 @@ nos/peer/
 | `protocol/mux.js` | `RelayMux`：一条 WS 按 from/to 复用多个 peer |
 | `protocol/transport.js` | `WebSocketTransport`：二进制 WS 传输（可注入实现） |
 | `protocol/framing.js` / `reorder-buffer.js` / `outbox.js` / `bytes.js` | 帧编解码 / 重排 / 发送队列 / 字节工具 |
-| `rtc/rtc.js` | `RtcLeader`：leader 标签页内的 RTCPeerConnection 托管 |
+| `rtc/rtc.js` | `RtcLeader`：leader 标签页内的 RTCPeerConnection 托管；DataChannel 单条消息超限时的链路分片/重组 |
 | `rtc/rtc-coordinator.js` / `rtc-proxy-link.js` | Core 内 RTC 状态机与代理链路 |
 | `worker.js` | SharedWorker 入口 |
 | `auth.js` / `public-keys.js` / `services.js` | 认证 / 公钥查询 / 服务发现控制帧 |
 | `store/store-local.js` | 作者侧签名记录、排序/游标全序与 tombstone |
 | `store/store-wire.js` | Store 线协议、页面侧 `ServiceStore`、Worker 内 `StoreResponder` |
-| `app/app-frame.js` | 应用级实时消息 NAPP 二进制信封、16 KiB 上限、payload/meta 归一化 |
-| `app/app-realtime.js` | `openApp` 实时 API：send / message / claim / broadcast / tab |
+| `app/app-frame.js` | 应用级实时消息 NAPP 二进制信封、NAPL 大消息传输帧、16 KiB / 1 MiB 上限、payload/meta 归一化 |
+| `app/app-realtime.js` | `openApp` 实时 API：send / sendLarge / message / claim / broadcast / tab |
 | `emitter.js` / `accounts.js` | 事件发射器 / 账号名规范 |
 
 ## 分层
@@ -132,7 +132,7 @@ const feed = await blog.store.queryPage({
 const game = user.openApp("my-game");
 
 game.on("message", (msg) => {
-  // msg: { from, to, appId, channel, data(Uint8Array), meta, reliable, via, seq, receivedAt }
+  // msg: { from, to, appId, channel, data(Uint8Array), meta, reliable, large, via, seq, receivedAt }
 });
 
 await game.send(bobId, bytes, {
@@ -140,6 +140,16 @@ await game.send(bobId, bytes, {
   reliable: true,            // 默认 true；false 时不等 ACK 立即返回，底层仍可靠有序
   meta: { region: "north" }, // 普通对象，与 data 同帧；没有则 null
 });
+
+// 大消息：≤1 MiB，自动按 64 KiB 分片 + 接收端重组 + 端到端 ACK
+const receipt = await game.sendLarge(bobId, bigBytes, {
+  channel: "map",
+  meta: { name: "map.bin" },
+  timeout: 30000,            // 总超时，默认 30s
+  signal: controller.signal, // 可选 AbortSignal
+  onProgress: ({ sent, total, percent, chunksSent, chunksTotal, bytesPerSecond }) => {},
+});
+// receipt = { id, bytes, chunks, acked: true }
 
 const { owner, release } = await game.claim(); // 跨标签页互斥（Web Locks）
 const waiting = await game.claim({ wait: true });
@@ -153,15 +163,23 @@ game.on("tab", (msg) => {
 
 const solo = user.openApp("my-game", { tabs: "single" }); // 打开即排队 claim
 
-game.limits.maxMessageBytes; // 16384（data + meta）
+game.limits.maxMessageBytes;      // 16384（data + meta）
+game.limits.maxLargeMessageBytes; // 1048576（data + meta）
 game.close();                // 清理监听、退订 appId、释放 owner，不关 user 会话
 ```
 
 - `payload` 接受 `Uint8Array` / `ArrayBuffer` / `ArrayBufferView` / `string` /
   普通对象（JSON 编码）；接收端始终拿到 `Uint8Array`。
-- `meta` 是普通 JSON 对象，和 data 一起原子发送，不 base64。
+- `meta` 是普通 JSON 对象（UTF-8 最多 16 KiB），和 data 一起原子发送，不 base64。
 - 上限 16 KiB（data + meta 合计）；超出抛 `code: "message-too-large"`，
   不拆分、不截断。应用级帧格式见 `app/app-frame.js` 头注释。
+- `sendLarge()` 上限 1 MiB（data + meta），应用层按 64 KiB 分片（NAPL 帧），
+  接收端 Core 重组完成后只触发一次 `message`（`msg.large === true`），并向发送端回
+  ACK；`sendLarge()` 在该 ACK 后 resolve。`onProgress` 按已 ACK 的分片推进，
+  失败/取消/超时抛 `transfer-timeout` / `transfer-aborted`。
+  分片丢包由 `PeerSession` 自动重传；整包失败默认由调用方决定是否重试。
+- RTC 链路层会把超过当前 `SCTP maxMessageSize` 的帧再切成 DataChannel 安全大小的
+  分片并在对端重组（`RtcLeader`），因此上层 64 KiB 分片在现代浏览器上可安全传输。
 - `reliable: false` 第一版不等 ACK 即返回，但底层仍走现有可靠有序会话
   （不会丢包，也不消除队头阻塞）；真正不可靠帧留待协议层改造。
 - 多标签页：默认所有 `openApp(appId)` 的标签页各收一份；`claim()` 后
@@ -170,7 +188,7 @@ game.close();                // 清理监听、退订 appId、释放 owner，不
 - `openApp(appId, { tabs: "single" })` 内部自动 `claim({ wait: true })`；
   Web Locks 不可用时退回当前上下文单活（无跨标签页互斥）。
 - `game.close()` 只清理本应用；`user.close()` 会关闭全部应用服务。
-- 第一版不包含 `sendLarge` / 流式分片 / 真正不可靠传输。
+- 第一版不包含流式 `stream` / 真正不可靠传输；`sendLarge` 已支持 64 KiB 分片大消息。
 
 ### Store 语义（与 5.0 一致的部分）
 

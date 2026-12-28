@@ -19,7 +19,15 @@ import { RtcLeader, DEFAULT_RTC_CONFIG } from "./rtc/rtc.js";
 
 const REQUEST_TIMEOUT = 15000;
 const RESURRECT_TIMEOUT = 2500;
-const EVENTS = new Set(["message", "app-message", "peer", "card", "state", "close"]);
+const EVENTS = new Set([
+  "message",
+  "app-message",
+  "app-transfer",
+  "peer",
+  "card",
+  "state",
+  "close",
+]);
 
 /** 无 SharedWorker 时使用的内存回环端口对。 */
 const createLoopbackPair = () => {
@@ -488,9 +496,18 @@ export class PeerClient {
         data: toBytes(message.data ?? new Uint8Array(0)),
         meta: message.meta ?? null,
         reliable: message.reliable !== false,
+        large: message.large === true,
         via: message.via,
         seq: message.seq ?? null,
         receivedAt: message.receivedAt,
+      });
+      return;
+    }
+    if (message.type === "app-transfer") {
+      this.#emitter.emit("app-transfer", {
+        appId: message.appId,
+        peerId: message.peerId,
+        transferId: message.transferId,
       });
       return;
     }

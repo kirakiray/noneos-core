@@ -15,6 +15,19 @@ export const DEFAULT_RTC_CONFIG = Object.freeze({
   iceServers: DEFAULT_ICE_SERVERS,
 });
 
+// RTC 链路层分片信封：DataChannel 单条消息上限由 SCTP 协商决定，
+// 当整帧超过上限时切成小消息，收到后再还原成同一个帧交给 SecureLink。
+// magic 0xF1 不会与 SecureLink 帧首字节（kind 0/1）冲突。
+const FRAGMENT_MAGIC = 0xf1;
+const FRAGMENT_VERSION = 1;
+const FRAGMENT_HEADER_BYTES = 14; // magic1 + version1 + id4 + index4 + total4
+const FALLBACK_MAX_MESSAGE_BYTES = 16 * 1024;
+const MAX_NEGOTIATED_MESSAGE_BYTES = 256 * 1024;
+const MAX_FRAGMENT_CHUNKS = 4096;
+const MAX_REASSEMBLY_BYTES = 2 * 1024 * 1024;
+const MAX_REASSEMBLY_TRANSFERS = 8;
+const REASSEMBLY_TTL_MS = 10000;
+
 export class RtcLeader {
   #localId;
   #send;
@@ -57,7 +70,7 @@ export class RtcLeader {
     if (!peer?.channel || peer.channel.readyState !== "open") {
       throw new Error(`RTC channel is not open for ${peerId}`);
     }
-    peer.channel.send(frame);
+    this.#sendChannelFrame(peer, frame);
   }
 
   closePeer(peerId) {
@@ -89,6 +102,8 @@ export class RtcLeader {
       channel: null,
       initiator: this.#localId < peerId,
       pendingCandidates: [],
+      frameSeq: 0,
+      reassembly: new Map(),
       remoteSet: false,
       connectedSent: false,
     };
@@ -139,11 +154,118 @@ export class RtcLeader {
     channel.onmessage = (event) => {
       const data = event.data;
       if (data instanceof ArrayBuffer) {
-        this.#send({ type: "rtc-frame", peerId, frame: new Uint8Array(data) });
+        this.#handleChannelMessage(peerId, peer, new Uint8Array(data));
       } else if (data instanceof Uint8Array) {
-        this.#send({ type: "rtc-frame", peerId, frame: data });
+        this.#handleChannelMessage(peerId, peer, data);
       }
     };
+  }
+
+  #maxMessageBytes(peer) {
+    const negotiated = Number(peer.pc?.sctp?.maxMessageSize);
+    if (
+      Number.isFinite(negotiated)
+      && negotiated > FRAGMENT_HEADER_BYTES + 256
+    ) {
+      return Math.min(Math.floor(negotiated), MAX_NEGOTIATED_MESSAGE_BYTES);
+    }
+    return FALLBACK_MAX_MESSAGE_BYTES;
+  }
+
+  #sendChannelFrame(peer, frame) {
+    const bytes = frame instanceof Uint8Array ? frame : new Uint8Array(frame);
+    const limit = this.#maxMessageBytes(peer);
+    if (bytes.byteLength <= limit) {
+      peer.channel.send(bytes);
+      return;
+    }
+    if (bytes.byteLength > MAX_REASSEMBLY_BYTES) {
+      throw new Error(`RTC frame exceeds ${MAX_REASSEMBLY_BYTES} bytes`);
+    }
+    const payloadSize = Math.max(1, limit - FRAGMENT_HEADER_BYTES);
+    const total = Math.ceil(bytes.byteLength / payloadSize);
+    if (total > MAX_FRAGMENT_CHUNKS) {
+      throw new Error("RTC frame requires too many fragments");
+    }
+    peer.frameSeq = (peer.frameSeq + 1) >>> 0;
+    if (peer.frameSeq === 0) peer.frameSeq = 1;
+    const transferId = peer.frameSeq;
+    for (let index = 0; index < total; index++) {
+      const start = index * payloadSize;
+      const end = Math.min(bytes.byteLength, start + payloadSize);
+      const out = new Uint8Array(FRAGMENT_HEADER_BYTES + (end - start));
+      const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+      out[0] = FRAGMENT_MAGIC;
+      out[1] = FRAGMENT_VERSION;
+      view.setUint32(2, transferId);
+      view.setUint32(6, index);
+      view.setUint32(10, total);
+      out.set(bytes.subarray(start, end), FRAGMENT_HEADER_BYTES);
+      peer.channel.send(out);
+    }
+  }
+
+  #handleChannelMessage(peerId, peer, raw) {
+    if (raw.byteLength >= FRAGMENT_HEADER_BYTES && raw[0] === FRAGMENT_MAGIC) {
+      this.#handleFragment(peerId, peer, raw);
+      return;
+    }
+    this.#send({ type: "rtc-frame", peerId, frame: raw.slice() });
+  }
+
+  #handleFragment(peerId, peer, raw) {
+    if (raw[1] !== FRAGMENT_VERSION) return;
+    const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    const id = view.getUint32(2);
+    const index = view.getUint32(6);
+    const total = view.getUint32(10);
+    if (total === 0 || total > MAX_FRAGMENT_CHUNKS || index >= total) return;
+    const payload = raw.slice(FRAGMENT_HEADER_BYTES);
+    if (payload.byteLength === 0) return;
+    const now = Date.now();
+    const reassembly = peer.reassembly;
+    for (const [key, item] of reassembly) {
+      if (now - item.updatedAt > REASSEMBLY_TTL_MS) reassembly.delete(key);
+    }
+    let fragment = reassembly.get(id);
+    if (!fragment) {
+      if (reassembly.size >= MAX_REASSEMBLY_TRANSFERS) return;
+      fragment = {
+        total,
+        chunks: new Array(total),
+        received: 0,
+        bytes: 0,
+        updatedAt: now,
+      };
+      reassembly.set(id, fragment);
+    }
+    if (fragment.total !== total) {
+      reassembly.delete(id);
+      return;
+    }
+    if (fragment.chunks[index]) return;
+    fragment.chunks[index] = payload;
+    fragment.received += 1;
+    fragment.bytes += payload.byteLength;
+    fragment.updatedAt = now;
+    if (fragment.bytes > MAX_REASSEMBLY_BYTES) {
+      reassembly.delete(id);
+      return;
+    }
+    if (fragment.received !== fragment.total) return;
+    const out = new Uint8Array(fragment.bytes);
+    let offset = 0;
+    for (let i = 0; i < total; i++) {
+      const chunk = fragment.chunks[i];
+      if (!chunk) {
+        reassembly.delete(id);
+        return;
+      }
+      out.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    reassembly.delete(id);
+    this.#send({ type: "rtc-frame", peerId, frame: out });
   }
 
   async #createOffer(peerId, peer) {

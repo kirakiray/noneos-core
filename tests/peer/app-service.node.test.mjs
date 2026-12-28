@@ -291,3 +291,121 @@ test("AppRealtime only delivers remote messages to owner once claimed", async ()
     tabB.close();
   }
 });
+
+test("sendLarge chunks/reassembles, emits progress and waits for receiver ACK", async () => {
+  const { alice, bob } = await setup();
+  try {
+    const sender = alice.user.openApp("large", { storage: new MemoryStorage() });
+    const receiver = bob.user.openApp("large", { storage: new MemoryStorage() });
+    const messages = [];
+    receiver.on("message", (msg) => messages.push(msg));
+    await delay();
+
+    const total = 200 * 1024 + 7; // 4 x 64 KiB chunks
+    const payload = new Uint8Array(total);
+    for (let i = 0; i < total; i++) payload[i] = i % 251;
+    const progress = [];
+    const receipt = await sender.sendLarge(bob.user.id, payload, {
+      channel: "map",
+      meta: { name: "map.bin", region: "north" },
+      onProgress: (info) => progress.push(info),
+    });
+
+    assert.equal(receipt.acked, true);
+    assert.equal(receipt.bytes, total);
+    assert.equal(receipt.chunks, Math.ceil(total / (64 * 1024)));
+    assert.equal(typeof receipt.id, "string");
+    assert.ok(receipt.id.length > 0);
+    await waitFor(() => progress.length === receipt.chunks);
+    assert.equal(progress.length, receipt.chunks);
+    assert.equal(progress.at(-1).sent, total);
+    assert.equal(progress.at(-1).total, total);
+    assert.equal(progress.at(-1).percent, 100);
+    assert.equal(progress.at(-1).chunksSent, receipt.chunks);
+    assert.equal(progress.at(-1).chunksTotal, receipt.chunks);
+    assert.equal(typeof progress.at(-1).bytesPerSecond, "number");
+    for (let i = 1; i < progress.length; i++) {
+      assert.ok(progress[i].sent >= progress[i - 1].sent);
+    }
+
+    await waitFor(() => messages.length === 1);
+    const msg = messages[0];
+    assert.equal(msg.from, alice.user.id);
+    assert.equal(msg.appId, "large");
+    assert.equal(msg.channel, "map");
+    assert.equal(msg.large, true);
+    assert.equal(msg.reliable, true);
+    assert.equal(msg.data.byteLength, total);
+    assert.deepEqual([...msg.data.subarray(0, 64)], [...payload.subarray(0, 64)]);
+    assert.deepEqual([...msg.data.subarray(total - 64)], [...payload.subarray(total - 64)]);
+    assert.deepEqual(msg.meta, { name: "map.bin", region: "north" });
+  } finally {
+    alice.user.close();
+    bob.user.close();
+  }
+});
+
+test("sendLarge enforces limits, timeout and abort", async () => {
+  const { alice, bob } = await setup();
+  try {
+    const sender = alice.user.openApp("large-limits", { storage: new MemoryStorage() });
+    const receiver = bob.user.openApp("large-limits", { storage: new MemoryStorage() });
+    const emptyMessages = [];
+    receiver.on("message", (msg) => emptyMessages.push(msg));
+    await delay();
+
+    await assert.rejects(
+      () => sender.sendLarge(bob.user.id, new Uint8Array(1024 * 1024 + 1)),
+      (err) => err.code === "message-too-large",
+    );
+    await assert.rejects(
+      () => sender.sendLarge(bob.user.id, new Uint8Array(1024 * 1024 - 1), {
+        meta: { a: 1 },
+      }),
+      (err) => err.code === "message-too-large",
+    );
+    await assert.rejects(
+      () => sender.sendLarge(bob.user.id, new Uint8Array(10), {
+        meta: { huge: "x".repeat(16 * 1024) },
+      }),
+      (err) => err.code === "invalid-meta",
+    );
+
+    // 空 payload 也应完成一次 ACK / 消息。
+    const emptyReceipt = await sender.sendLarge(bob.user.id, new Uint8Array(0));
+    assert.equal(emptyReceipt.bytes, 0);
+    assert.equal(emptyReceipt.chunks, 0);
+    await waitFor(() => emptyMessages.length === 1);
+    assert.equal(emptyMessages[0].data.byteLength, 0);
+    assert.equal(emptyMessages[0].large, true);
+
+    const aborted = new AbortController();
+    aborted.abort();
+    await assert.rejects(
+      () => sender.sendLarge(bob.user.id, new Uint8Array(10), {
+        signal: aborted.signal,
+      }),
+      (err) => err.code === "transfer-aborted",
+    );
+
+    const abortInFlight = new AbortController();
+    const inFlight = sender.sendLarge(bob.user.id, new Uint8Array(1024 * 1024), {
+      signal: abortInFlight.signal,
+      timeout: 5000,
+    });
+    abortInFlight.abort();
+    await assert.rejects(inFlight, (err) => err.code === "transfer-aborted");
+
+    // Bob 没有打开这个 appId：begin 会被 Core 丢弃，发送端等待 ACK 超时。
+    const orphan = alice.user.openApp("large-no-receiver", {
+      storage: new MemoryStorage(),
+    });
+    await assert.rejects(
+      () => orphan.sendLarge(bob.user.id, new Uint8Array(100), { timeout: 120 }),
+      (err) => err.code === "transfer-timeout",
+    );
+  } finally {
+    alice.user.close();
+    bob.user.close();
+  }
+});
