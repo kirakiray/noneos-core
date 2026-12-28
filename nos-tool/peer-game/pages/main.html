@@ -1,0 +1,496 @@
+<template page>
+  <l-m src="/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+  <l-m src="/nlib/n-icon/n-icon.html"></l-m>
+  <style>
+    :host {
+      display: block;
+      height: 100%;
+      overflow-y: auto;
+      background: var(--md-sys-color-surface);
+      color: var(--md-sys-color-on-surface);
+    }
+    * { box-sizing: border-box; }
+    .page { max-width: 980px; margin: 0 auto; padding: 28px 20px 64px; }
+    h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 1.4rem; }
+    .sub { margin: 0 0 18px; color: var(--md-sys-color-on-surface-variant); font-size: .78rem; line-height: 1.7; }
+    .tag { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); font-size: .63rem; }
+    .card { padding: 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-lowest); }
+    .top { display: grid; gap: 10px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .spacer { flex: 1; }
+    .hint { color: var(--md-sys-color-on-surface-variant); font-size: .68rem; line-height: 1.6; }
+    .latency { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--md-sys-color-surface-container); }
+    .latency strong { font-size: 1.15rem; color: var(--md-sys-color-primary); }
+    .error { color: var(--md-sys-color-error); font-size: .72rem; }
+    .arena { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, .7fr) minmax(0, 1fr); gap: 12px; margin-top: 14px; align-items: stretch; }
+    .player { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 18px 14px; }
+    .player-head { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; }
+    .player-name { font-size: .85rem; font-weight: 750; }
+    .state { display: inline-flex; align-items: center; gap: 4px; color: var(--md-sys-color-on-surface-variant); font-size: .6rem; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--md-sys-color-outline); }
+    .dot.on { background: var(--md-sys-color-primary); }
+    .score { font-size: 2.6rem; line-height: 1; font-weight: 800; color: var(--md-sys-color-primary); }
+    .score-label { margin-top: -6px; color: var(--md-sys-color-on-surface-variant); font-size: .62rem; }
+    .reaction { color: var(--md-sys-color-on-surface-variant); font-size: .66rem; }
+    .center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 8px; }
+    .round { color: var(--md-sys-color-on-surface-variant); font-size: .66rem; font-weight: 650; }
+    .phase { min-height: 1.8em; font-size: .9rem; font-weight: 750; }
+    .result { min-height: 1.5em; color: var(--md-sys-color-primary); font-size: .78rem; font-weight: 700; }
+    .hint-box { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--md-sys-color-surface-container); }
+    .hint-box p { margin: 0; }
+    @media (max-width: 760px) {
+      .arena { grid-template-columns: 1fr; }
+      .center { order: 3; }
+      .page { padding: 18px 12px 48px; }
+    }
+  </style>
+
+  <div class="page">
+    <h1><n-icon icon="mdi:gamepad-variant-outline"></n-icon> 应用实时抢点</h1>
+    <p class="sub">
+      两个 PeerUser 各自 openApp 同一个 appId，通过应用级实时消息抢点对战。
+      每回合交替发令：亮灯后先点击的一方得分；顶部持续显示应用通道的 RTT。
+    </p>
+
+    <div class="card top">
+      <div class="row">
+        <span class="tag">{{ relay }}</span>
+        <span class="hint">{{ statusText }}</span>
+        <span class="spacer"></span>
+        <st-button id="ping-btn" variant="outlined" style="font-size: 12px;" on:click="pingOnce" attr:disabled="!canPing">测一次延迟</st-button>
+      </div>
+      <div class="latency">
+        <span class="hint">应用通道 RTT</span>
+        <strong>{{ latencyLastText }}</strong>
+        <span class="hint">最低 {{ latencyMinText }} · 平均 {{ latencyAvgText }} · 链路 {{ latencyVia }}</span>
+      </div>
+      <div class="error" o-if :value="errorText">{{ errorText }}</div>
+    </div>
+
+    <div class="arena">
+      <section class="card player">
+        <div class="player-head">
+          <span class="player-name">玩家 A</span>
+          <span class="state"><i class="dot" class:on="onlineA"></i>{{ stateA }}</span>
+        </div>
+        <div class="score">{{ scoreA }}</div>
+        <div class="score-label">得分</div>
+        <st-button id="click-a" variant="filled" style="font-size: 22px; padding: 0 34px;" on:click="clickA" attr:disabled="!canClickA">抢点！</st-button>
+        <div class="reaction">反应 {{ reactionA }}</div>
+      </section>
+
+      <div class="center">
+        <div class="round">第 {{ round }} 回合</div>
+        <div class="phase">{{ phaseText }}</div>
+        <div class="result">{{ resultText }}</div>
+        <st-button id="start-btn" variant="filled" on:click="startRound" attr:disabled="!canStart">{{ startLabel }}</st-button>
+        <div class="hint">{{ starterLabel }}</div>
+      </div>
+
+      <section class="card player">
+        <div class="player-head">
+          <span class="player-name">玩家 B</span>
+          <span class="state"><i class="dot" class:on="onlineB"></i>{{ stateB }}</span>
+        </div>
+        <div class="score">{{ scoreB }}</div>
+        <div class="score-label">得分</div>
+        <st-button id="click-b" variant="filled" style="font-size: 22px; padding: 0 34px;" on:click="clickB" attr:disabled="!canClickB">抢点！</st-button>
+        <div class="reaction">反应 {{ reactionB }}</div>
+      </section>
+    </div>
+
+    <div class="hint-box">
+      <p class="hint">
+        玩法：点击「开始回合」→ 随机等待 0.6–1.8 秒后亮灯 → 双方点击「抢点！」。
+        发令方在本地亮灯的同时通过 <code>game.send()</code> 发出 go 消息，对方收到后亮灯，
+        因此发令方有约一个单程延迟的先手优势，所以每回合交替发令。
+        顶部 RTT 来自独立的 ping / pong 应用消息，经过同一条 openApp 应用通道。
+      </p>
+    </div>
+  </div>
+
+  <script>
+    export default async ({ load }) => {
+      const { PeerUser } = await load("/nos/peer/index.js");
+
+      const RELAY = "ws://localhost:8081";
+      const APP_ID = "noneos-tool-peer-game";
+      const GAME_CHANNEL = "game";
+      const LATENCY_CHANNEL = "latency";
+      const SLEEP = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const decoder = new TextDecoder();
+
+      let ctx = null;
+      let disposed = false;
+      let ready = false;
+      let userA;
+      let userB;
+      let gameA;
+      let gameB;
+      let round = 0;
+      let phase = "idle";
+      let starter = null;
+      let clickedA = false;
+      let clickedB = false;
+      let litA = false;
+      let litB = false;
+      let lightAtA = 0;
+      let lightAtB = 0;
+      let reactionA = null;
+      let reactionB = null;
+      let scoreA = 0;
+      let scoreB = 0;
+      let winner = null;
+      let roundTimer = null;
+      let latencyTimer = null;
+      let pingSeq = 0;
+      const pendingPings = new Map();
+      const latencySamples = [];
+      let latencyVia = "-";
+
+      const decode = (msg) => {
+        try {
+          return JSON.parse(decoder.decode(msg.data));
+        } catch {
+          return null;
+        }
+      };
+
+      const errorText = (err) => err?.message || String(err || "");
+
+      function setError(err) {
+        if (!ctx) return;
+        ctx.errorText = errorText(err);
+      }
+
+      function sync() {
+        if (!ctx) return;
+        ctx.round = round;
+        ctx.scoreA = scoreA;
+        ctx.scoreB = scoreB;
+        ctx.onlineA = Boolean(userA && userA.state === "open");
+        ctx.onlineB = Boolean(userB && userB.state === "open");
+        ctx.stateA = ctx.onlineA ? "在线" : (userA ? userA.state : "等待");
+        ctx.stateB = ctx.onlineB ? "在线" : (userB ? userB.state : "等待");
+        ctx.canStart = ready && (phase === "idle" || phase === "result");
+        ctx.canClickA = ready && phase === "go" && litA && !clickedA;
+        ctx.canClickB = ready && phase === "go" && litB && !clickedB;
+        ctx.canPing = ready;
+        ctx.startLabel = phase === "waiting" || phase === "go"
+          ? "进行中…"
+          : phase === "result" || round === 0
+            ? "开始回合"
+            : "下一回合";
+        ctx.starterLabel = !round ? "每回合交替发令" : `${starter === "A" ? "玩家 A" : "玩家 B"} 本回合发令`;
+        ctx.phaseText = phase === "idle"
+          ? "准备开始"
+          : phase === "waiting"
+            ? "等待亮灯…"
+            : phase === "go"
+              ? "亮灯！先点先得"
+              : "本回合结束";
+        ctx.resultText = phase === "result" && winner
+          ? `${winner === "A" ? "玩家 A" : "玩家 B"} 抢点成功`
+          : "";
+        ctx.reactionA = reactionA == null ? "—" : `${reactionA} ms`;
+        ctx.reactionB = reactionB == null ? "—" : `${reactionB} ms`;
+        if (latencySamples.length) {
+          const min = Math.min(...latencySamples);
+          const avg = latencySamples.reduce((sum, value) => sum + value, 0) / latencySamples.length;
+          ctx.latencyLastText = `${latencySamples.at(-1).toFixed(1)} ms`;
+          ctx.latencyMinText = `${min.toFixed(1)} ms`;
+          ctx.latencyAvgText = `${avg.toFixed(1)} ms`;
+          ctx.latencyVia = latencyVia;
+        } else {
+          ctx.latencyLastText = "—";
+          ctx.latencyMinText = "—";
+          ctx.latencyAvgText = "—";
+          ctx.latencyVia = "-";
+        }
+      }
+
+      const otherSide = (side) => (side === "A" ? "B" : "A");
+      const sideUserId = (side) => (side === "A" ? userA?.id : userB?.id);
+      const sideName = (side) => (side === "A" ? "玩家 A" : "玩家 B");
+      const decodeUserId = (side) => sideUserId(side);
+
+      function sideGame(side) {
+        return side === "A" ? gameA : gameB;
+      }
+
+      function sendFrom(side, payload, { channel = GAME_CHANNEL, meta } = {}) {
+        const game = sideGame(side);
+        const target = decodeUserId(otherSide(side));
+        if (!game || !target) return Promise.reject(new Error("应用通道尚未就绪"));
+        return game.send(target, payload, {
+          channel,
+          reliable: true,
+          meta: meta ?? null,
+        });
+      }
+
+      function beginRound() {
+        if (!ready || phase === "waiting" || phase === "go") return;
+        if (roundTimer) clearTimeout(roundTimer);
+        round += 1;
+        starter = round % 2 === 1 ? "A" : "B";
+        phase = "waiting";
+        clickedA = false;
+        clickedB = false;
+        litA = false;
+        litB = false;
+        reactionA = null;
+        reactionB = null;
+        winner = null;
+        lightAtA = 0;
+        lightAtB = 0;
+        if (ctx) ctx.errorText = "";
+        sync();
+        const delay = 600 + Math.random() * 1200;
+        roundTimer = setTimeout(() => {
+          roundTimer = null;
+          startLight();
+        }, delay);
+      }
+
+      function startLight() {
+        if (disposed || !ready || phase !== "waiting") return;
+        phase = "go";
+        if (starter === "A") {
+          lightAtA = performance.now();
+          litA = true;
+        } else {
+          lightAtB = performance.now();
+          litB = true;
+        }
+        sync();
+        sendFrom(starter, { t: "go", round }, { meta: { round } }).catch(setError);
+      }
+
+      function finishRound(winnerSide) {
+        if (phase !== "go") return;
+        phase = "result";
+        winner = winnerSide;
+        if (winner === "A") scoreA += 1;
+        else scoreB += 1;
+        sync();
+        sendFrom(starter, {
+          t: "result",
+          round,
+          winner,
+          scoreA,
+          scoreB,
+          reactionA,
+          reactionB,
+        }, { meta: { round } }).catch(setError);
+      }
+
+      function applyResult(data) {
+        if (data.round !== round) return;
+        phase = "result";
+        winner = data.winner === "A" ? "A" : "B";
+        if (Number.isFinite(data.scoreA)) scoreA = data.scoreA;
+        if (Number.isFinite(data.scoreB)) scoreB = data.scoreB;
+        if (Number.isFinite(data.reactionA)) reactionA = data.reactionA;
+        if (Number.isFinite(data.reactionB)) reactionB = data.reactionB;
+        clickedA = true;
+        clickedB = true;
+        sync();
+      }
+
+      function clickSide(side) {
+        if (!ready || phase !== "go") return;
+        const lit = side === "A" ? litA : litB;
+        if (!lit) return;
+        const clicked = side === "A" ? clickedA : clickedB;
+        if (clicked) return;
+        const lightAt = side === "A" ? lightAtA : lightAtB;
+        const reaction = Math.max(0, Math.round(performance.now() - lightAt));
+        if (side === "A") {
+          clickedA = true;
+          reactionA = reaction;
+        } else {
+          clickedB = true;
+          reactionB = reaction;
+        }
+        sync();
+        if (side === starter) {
+          finishRound(side);
+        } else {
+          sendFrom(side, { t: "hit", round, reaction }, { meta: { round } }).catch(setError);
+        }
+      }
+
+      function handleLatency(side, msg, data) {
+        if (side === "B" && data.t === "ping") {
+          gameB.send(msg.from, { t: "pong", id: data.id }, {
+            channel: LATENCY_CHANNEL,
+            meta: { id: data.id },
+          }).catch(setError);
+          return;
+        }
+        if (side === "A" && data.t === "pong") {
+          const sentAt = pendingPings.get(data.id);
+          if (sentAt == null) return;
+          pendingPings.delete(data.id);
+          const rtt = performance.now() - sentAt;
+          latencySamples.push(rtt);
+          if (latencySamples.length > 30) latencySamples.shift();
+          latencyVia = msg.via === "rtc" ? "RTC" : "Relay";
+          sync();
+        }
+      }
+
+      function handleGame(side, data) {
+        if (!data || typeof data.t !== "string") return;
+        if (data.t === "go") {
+          if (side === starter) return;
+          if (data.round !== round) return;
+          if (phase === "waiting") phase = "go";
+          if (phase !== "go") return;
+          if (side === "A") {
+            if (litA) return;
+            lightAtA = performance.now();
+            litA = true;
+          } else {
+            if (litB) return;
+            lightAtB = performance.now();
+            litB = true;
+          }
+          sync();
+          return;
+        }
+        if (data.t === "hit") {
+          if (side !== starter) return;
+          if (data.round !== round || phase !== "go") return;
+          if (side === "A" ? clickedA : clickedB) return;
+          if (Number.isFinite(data.reaction)) {
+            if (side === "A") reactionB = data.reaction;
+            else reactionA = data.reaction;
+          }
+          finishRound(otherSide(side));
+          return;
+        }
+        if (data.t === "result") applyResult(data);
+      }
+
+      function handleMessage(side, msg) {
+        if (disposed) return;
+        const data = decode(msg);
+        if (!data) return;
+        if (msg.channel === LATENCY_CHANNEL) {
+          handleLatency(side, msg, data);
+          return;
+        }
+        if (msg.channel === GAME_CHANNEL) handleGame(side, data);
+      }
+
+      function measureLatency() {
+        if (!ready || disposed || !gameA || !userB) return;
+        for (const [id, sentAt] of pendingPings) {
+          if (performance.now() - sentAt > 5000) pendingPings.delete(id);
+        }
+        const id = `p${++pingSeq}`;
+        pendingPings.set(id, performance.now());
+        gameA.send(userB.id, { t: "ping", id }, {
+          channel: LATENCY_CHANNEL,
+          meta: { id },
+        }).catch((err) => {
+          pendingPings.delete(id);
+          setError(err);
+        });
+      }
+
+      async function init(context) {
+        ctx = context;
+        sync();
+        try {
+          userA = await PeerUser.ensure("peer-game-a");
+          userB = await PeerUser.ensure("peer-game-b");
+          await Promise.all([userA.connect(RELAY), userB.connect(RELAY)]);
+          if (disposed) return;
+          gameA = userA.openApp(APP_ID);
+          gameB = userB.openApp(APP_ID);
+          gameA.on("message", (msg) => handleMessage("A", msg));
+          gameB.on("message", (msg) => handleMessage("B", msg));
+          await SLEEP(100);
+          ready = true;
+          ctx.statusText = "两个用户已连接 · 应用通道就绪";
+          ctx.errorText = "";
+          sync();
+          latencyTimer = setInterval(() => measureLatency(), 1500);
+          measureLatency();
+        } catch (err) {
+          ctx.statusText = "初始化失败，请确认本机 Relay 在线";
+          setError(err);
+          sync();
+        }
+      }
+
+      function dispose() {
+        if (disposed) return;
+        disposed = true;
+        if (roundTimer) clearTimeout(roundTimer);
+        if (latencyTimer) clearInterval(latencyTimer);
+        pendingPings.clear();
+        try { gameA?.close(); } catch {}
+        try { gameB?.close(); } catch {}
+        try { userA?.close(); } catch {}
+        try { userB?.close(); } catch {}
+      }
+
+      return {
+        data: {
+          relay: RELAY,
+          statusText: "正在创建两个用户并连接 Relay…",
+          errorText: "",
+          round: 0,
+          starterLabel: "每回合交替发令",
+          phaseText: "准备开始",
+          resultText: "",
+          scoreA: 0,
+          scoreB: 0,
+          stateA: "等待",
+          stateB: "等待",
+          onlineA: false,
+          onlineB: false,
+          canStart: false,
+          canClickA: false,
+          canClickB: false,
+          canPing: false,
+          startLabel: "开始回合",
+          reactionA: "—",
+          reactionB: "—",
+          latencyLastText: "—",
+          latencyMinText: "—",
+          latencyAvgText: "—",
+          latencyVia: "-",
+        },
+        proto: {
+          startRound() {
+            beginRound();
+          },
+          clickA() {
+            clickSide("A");
+          },
+          clickB() {
+            clickSide("B");
+          },
+          pingOnce() {
+            measureLatency();
+          },
+        },
+        attached() {
+          init(this).catch((err) => {
+            setError(err);
+            ctx.statusText = "初始化失败，请确认本机 Relay 在线";
+            sync();
+          });
+        },
+        detached() {
+          dispose();
+        },
+      };
+    };
+  </script>
+</template>
