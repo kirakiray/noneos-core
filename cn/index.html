@@ -117,8 +117,8 @@
           <span class="case-num">08</span>
           <div>
             <h2>应用内实时消息</h2>
-            <p>openApp 上直接 send 二进制 + meta，按 appId 收发；多标签页用 claim / broadcast 协作。</p>
-            <div class="case-tags"><span>openApp</span><span>send</span><span>claim / broadcast</span></div>
+            <p>openApp 上直接 send 二进制 + meta；sendLarge 分片发送大消息；多标签页用 claim / broadcast 协作。</p>
+            <div class="case-tags"><span>openApp</span><span>send / sendLarge</span><span>claim / broadcast</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>
@@ -208,6 +208,14 @@
             </div>
             <p>两个 PeerUser 通过 openApp 应用级实时消息抢点对战，展示双方反应时间与应用通道 RTT，用来观察 Relay / RTC 延迟。</p>
             <div class="lib-tags"><span>peer-game</span><span>openApp</span><span>延迟测试</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/peer-large/">
+            <div class="lib-card-head">
+              <h3>大消息传输</h3>
+              <span>↗</span>
+            </div>
+            <p>两个 PeerUser 通过 sendLarge 发送 64 KiB / 256 KiB / 1 MiB 数据，展示分片进度、耗时、吞吐与接收端校验。</p>
+            <div class="lib-tags"><span>peer-large</span><span>sendLarge</span><span>进度 / 吞吐</span></div>
           </a>
           <a class="lib-card" href="/nos-tool/sns/">
             <div class="lib-card-head">

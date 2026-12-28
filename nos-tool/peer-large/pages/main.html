@@ -1,0 +1,309 @@
+<template page>
+  <l-m src="/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+  <l-m src="/gh/ofajs/senti-ui@latest/packages/progress/progress.html"></l-m>
+  <l-m src="/nlib/n-icon/n-icon.html"></l-m>
+  <style>
+    :host {
+      display: block;
+      height: 100%;
+      overflow-y: auto;
+      background: var(--md-sys-color-surface);
+      color: var(--md-sys-color-on-surface);
+    }
+    * { box-sizing: border-box; }
+    .page { max-width: 860px; margin: 0 auto; padding: 28px 20px 64px; }
+    h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 1.4rem; }
+    .sub { margin: 0 0 18px; color: var(--md-sys-color-on-surface-variant); font-size: .78rem; line-height: 1.7; }
+    .tag { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); font-size: .63rem; }
+    .card { padding: 16px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-lowest); margin-bottom: 12px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .spacer { flex: 1; }
+    .hint { color: var(--md-sys-color-on-surface-variant); font-size: .68rem; line-height: 1.6; }
+    .error { color: var(--md-sys-color-error); font-size: .72rem; margin-top: 8px; }
+    .progress-wrap { display: grid; gap: 8px; }
+    .progress-text { color: var(--md-sys-color-on-surface-variant); font-size: .68rem; }
+    .result { margin: 0; white-space: pre-wrap; font: .72rem/1.7 ui-monospace, "SF Mono", Menlo, monospace; color: var(--md-sys-color-on-surface-variant); }
+    .section-title { margin: 0 0 10px; font-size: .78rem; font-weight: 750; }
+    .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  </style>
+
+  <div class="page">
+    <h1><n-icon icon="mdi:package-variant-closed-plus"></n-icon> 大消息传输实验</h1>
+    <p class="sub">
+      两个 PeerUser 各自 openApp 同一个 appId，通过 sendLarge() 发送大消息：
+      自动按 64 KiB 分片、接收端 Core 重组、端到端 ACK；这里展示进度、耗时、吞吐和接收校验。
+    </p>
+
+    <div class="card">
+      <div class="row">
+        <span class="tag">{{ relay }}</span>
+        <span class="hint">{{ statusText }}</span>
+        <span class="spacer"></span>
+        <span class="hint">{{ limitsText }}</span>
+      </div>
+      <div class="error" o-if :value="errorText">{{ errorText }}</div>
+    </div>
+
+    <div class="card">
+      <div class="buttons">
+        <st-button id="send-64" variant="outlined" on:click="send64" attr:disabled="!canSend">发送 64 KiB</st-button>
+        <st-button id="send-256" variant="outlined" on:click="send256" attr:disabled="!canSend">发送 256 KiB</st-button>
+        <st-button id="send-1m" variant="filled" on:click="send1m" attr:disabled="!canSend">发送 1 MiB</st-button>
+        <span class="spacer"></span>
+        <st-button id="cancel-btn" variant="text" on:click="cancel" attr:disabled="!canCancel">取消传输</st-button>
+      </div>
+      <p class="hint" style="margin: 10px 0 0;">
+        按钮大小按 data + meta 合计；1 MiB 是 sendLarge 的上限。进度按已确认字节推进，取消会向对端发送 abort 并释放重组缓存。
+      </p>
+    </div>
+
+    <div class="card progress-wrap">
+      <div class="section-title">发送进度</div>
+      <st-progress attr:value="progress"></st-progress>
+      <div class="progress-text">{{ progressText }}</div>
+      <div class="progress-text">{{ speedText }}</div>
+      <div class="progress-text">{{ receiveText }}</div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">最近一次传输</div>
+      <pre class="result">{{ resultText }}</pre>
+    </div>
+  </div>
+
+  <script>
+    export default async ({ load }) => {
+      const { PeerUser } = await load("/nos/peer/index.js");
+
+      const RELAY = "ws://localhost:8081";
+      const APP_ID = "noneos-tool-peer-large";
+      const CHANNEL = "bulk";
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      let ctx = null;
+      let disposed = false;
+      let ready = false;
+      let busy = false;
+      let userA;
+      let userB;
+      let gameA;
+      let gameB;
+      let abortController = null;
+      let statusMessage = "";
+      let errorMessage = "";
+      let receivedSeq = 0;
+      let lastReceived = null;
+
+      function sync() {
+        if (!ctx) return;
+        ctx.ready = ready;
+        ctx.busy = busy;
+        ctx.canSend = ready && !busy;
+        ctx.canCancel = ready && busy;
+        ctx.statusText = statusMessage || (
+          ready ? "两个用户已连接 · 应用通道就绪" : "正在创建两个用户并连接 Relay…"
+        );
+        ctx.errorText = errorMessage;
+      }
+
+      function onMessage(msg) {
+        if (disposed || msg.channel !== CHANNEL) return;
+        const data = msg.data;
+        let sum = 0;
+        for (let i = 0; i < data.byteLength; i++) sum = (sum + data[i]) >>> 0;
+        lastReceived = {
+          seq: ++receivedSeq,
+          size: data.byteLength,
+          meta: msg.meta,
+          large: msg.large === true,
+          via: msg.via === "rtc" ? "RTC" : "Relay",
+          sum,
+          first: data[0] ?? -1,
+          last: data[data.byteLength - 1] ?? -1,
+        };
+        if (ctx) {
+          ctx.receiveText = `接收端 · ${lastReceived.size} bytes · checksum ${lastReceived.sum} · large ${lastReceived.large} · via ${lastReceived.via}`;
+        }
+      }
+
+      async function sendPreset(totalBytes) {
+        if (!ready || disposed || busy || !gameA || !userB) return;
+        busy = true;
+        abortController = new AbortController();
+        errorMessage = "";
+        statusMessage = "正在发送…";
+        sync();
+        if (ctx) {
+          ctx.progress = 0;
+          ctx.progressText = "准备数据…";
+          ctx.speedText = "—";
+          ctx.resultText = "发送中…";
+          ctx.receiveText = "等待接收端…";
+        }
+        const meta = {
+          name: `demo-${totalBytes}.bin`,
+          kind: "sendLarge-test",
+        };
+        const metaBytes = new TextEncoder().encode(JSON.stringify(meta)).byteLength;
+        const dataBytes = totalBytes - metaBytes;
+        const bytes = new Uint8Array(dataBytes);
+        let expectedSum = 0;
+        for (let i = 0; i < dataBytes; i++) {
+          const value = i % 251;
+          bytes[i] = value;
+          expectedSum = (expectedSum + value) >>> 0;
+        }
+        const receivedBefore = receivedSeq;
+        const progressLog = [];
+        const startedAt = performance.now();
+        try {
+          const receipt = await gameA.sendLarge(userB.id, bytes, {
+            channel: CHANNEL,
+            meta,
+            timeout: 30000,
+            signal: abortController.signal,
+            onProgress: (p) => {
+              progressLog.push(p);
+              if (!ctx) return;
+              ctx.progress = p.percent;
+              ctx.progressText = `已确认 ${p.sent} / ${p.total} bytes · ${p.chunksSent} / ${p.chunksTotal} 片 · ${p.percent}%`;
+              ctx.speedText = `当前速度 ${(p.bytesPerSecond / 1024 / 1024).toFixed(2)} MiB/s · 链路 ${lastReceived?.via ?? "—"}`;
+            },
+          });
+          const elapsedMs = Math.max(0, performance.now() - startedAt);
+          const deadline = Date.now() + 3000;
+          while (
+            !(
+              lastReceived
+              && lastReceived.seq > receivedBefore
+              && lastReceived.size === dataBytes
+              && lastReceived.meta?.name === meta.name
+            )
+            && Date.now() < deadline
+          ) {
+            await sleep(20);
+          }
+          const recv = lastReceived;
+          const verified = Boolean(
+            recv
+            && recv.size === dataBytes
+            && recv.sum === expectedSum
+            && recv.first === 0
+            && recv.last === bytes[dataBytes - 1]
+            && recv.meta?.name === meta.name
+            && recv.large === true,
+          );
+          const throughput = dataBytes / 1024 / 1024 / (elapsedMs / 1000 || 1);
+          if (ctx) {
+            ctx.progress = 100;
+            ctx.progressText = `已确认 ${dataBytes} / ${dataBytes} bytes · ${receipt.chunks} / ${receipt.chunks} 片 · 100%`;
+            ctx.speedText = `平均吞吐 ${throughput.toFixed(2)} MiB/s · 耗时 ${Math.round(elapsedMs)} ms`;
+            ctx.receiveText = recv
+              ? `接收端 · ${recv.size} bytes · checksum ${recv.sum} · large ${recv.large} · via ${recv.via}`
+              : "接收端未收到消息";
+            ctx.resultText = [
+              `逻辑大小（data + meta） · ${totalBytes} bytes`,
+              `data · ${dataBytes} bytes · meta · ${metaBytes} bytes · chunks · ${receipt.chunks}`,
+              `耗时 · ${Math.round(elapsedMs)} ms · 平均吞吐 ${throughput.toFixed(2)} MiB/s`,
+              `进度事件 · ${progressLog.length} 次`,
+              `receipt · id ${receipt.id} · acked ${receipt.acked} · bytes ${receipt.bytes}`,
+              `meta · ${JSON.stringify(meta)}`,
+              `接收校验 · ${verified ? "✓ checksum / length / meta 一致" : "✗ 不一致"}`,
+              `链路 · ${recv?.via ?? "—"} · msg.large · ${recv?.large ?? "—"}`,
+            ].join("\n");
+          }
+          statusMessage = verified ? "传输完成 · 接收端校验通过" : "传输完成但校验失败";
+        } catch (err) {
+          const code = err?.code || "error";
+          errorMessage = `${code}: ${err?.message || err}`;
+          statusMessage = "传输失败";
+          if (ctx) {
+            ctx.resultText = `发送失败 · ${code} · ${err?.message || err}`;
+          }
+        } finally {
+          busy = false;
+          abortController = null;
+          sync();
+        }
+      }
+
+      async function init(context) {
+        ctx = context;
+        sync();
+        try {
+          userA = await PeerUser.ensure("peer-large-a");
+          userB = await PeerUser.ensure("peer-large-b");
+          await Promise.all([userA.connect(RELAY), userB.connect(RELAY)]);
+          if (disposed) return;
+          gameA = userA.openApp(APP_ID);
+          gameB = userB.openApp(APP_ID);
+          gameB.on("message", onMessage);
+          await sleep(100);
+          ready = true;
+          statusMessage = "两个用户已连接 · 应用通道就绪";
+          if (ctx) {
+            ctx.limitsText = `send ≤ ${gameA.limits.maxMessageBytes} B · sendLarge ≤ ${gameA.limits.maxLargeMessageBytes} B`;
+          }
+          sync();
+        } catch (err) {
+          statusMessage = "初始化失败，请确认本机 Relay 在线";
+          errorMessage = err?.message || String(err);
+          sync();
+        }
+      }
+
+      function dispose() {
+        if (disposed) return;
+        disposed = true;
+        try { abortController?.abort(); } catch {}
+        abortController = null;
+        try { gameA?.close(); } catch {}
+        try { gameB?.close(); } catch {}
+        try { userA?.close(); } catch {}
+        try { userB?.close(); } catch {}
+      }
+
+      return {
+        data: {
+          relay: RELAY,
+          statusText: "正在创建两个用户并连接 Relay…",
+          errorText: "",
+          limitsText: "sendLarge ≤ 1 MiB",
+          ready: false,
+          busy: false,
+          canSend: false,
+          canCancel: false,
+          progress: 0,
+          progressText: "等待发送…",
+          speedText: "—",
+          receiveText: "等待接收端…",
+          resultText: "点击上方按钮开始发送。",
+        },
+        proto: {
+          send64() {
+            sendPreset(64 * 1024);
+          },
+          send256() {
+            sendPreset(256 * 1024);
+          },
+          send1m() {
+            sendPreset(1024 * 1024);
+          },
+          cancel() {
+            try { abortController?.abort(); } catch {}
+          },
+        },
+        attached() {
+          init(this).catch((err) => {
+            errorMessage = err?.message || String(err);
+            statusMessage = "初始化失败";
+            sync();
+          });
+        },
+        detached() {
+          dispose();
+        },
+      };
+    };
+  </script>
+</template>

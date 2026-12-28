@@ -117,8 +117,8 @@
           <span class="case-num">08</span>
           <div>
             <h2>Realtime messaging inside an app</h2>
-            <p>Send binary + meta directly on openApp, isolated by appId; coordinate multiple tabs with claim / broadcast.</p>
-            <div class="case-tags"><span>openApp</span><span>send</span><span>claim / broadcast</span></div>
+            <p>Send binary + meta on openApp, split large payloads with sendLarge, and coordinate tabs with claim / broadcast.</p>
+            <div class="case-tags"><span>openApp</span><span>send / sendLarge</span><span>claim / broadcast</span></div>
           </div>
           <span class="case-arrow">↗</span>
         </a>
@@ -208,6 +208,14 @@
             </div>
             <p>Two PeerUsers play a click duel over app-level realtime messages on openApp, showing reaction times and app-channel RTT to observe Relay / RTC latency.</p>
             <div class="lib-tags"><span>peer-game</span><span>openApp</span><span>Latency test</span></div>
+          </a>
+          <a class="lib-card" href="/nos-tool/peer-large/">
+            <div class="lib-card-head">
+              <h3>Large Message Transfer</h3>
+              <span>↗</span>
+            </div>
+            <p>Two PeerUsers send 64 KiB / 256 KiB / 1 MiB payloads with sendLarge, showing chunk progress, timing, throughput, and receiver verification.</p>
+            <div class="lib-tags"><span>peer-large</span><span>sendLarge</span><span>progress / throughput</span></div>
           </a>
           <a class="lib-card" href="/nos-tool/sns/">
             <div class="lib-card-head">

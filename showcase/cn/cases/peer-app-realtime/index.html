@@ -32,19 +32,20 @@
           <code>send()</code> 把二进制和 <code>meta</code> 作为同一条消息发给对端，
           <code>on("message")</code> 只收到这个应用的消息。多标签页默认全部收到，
           <code>claim()</code> 后只有 owner 收远端消息，再用 <code>broadcast()</code>
-          同步给本机其他标签页。
+          同步给本机其他标签页；更大的数据用 <code>sendLarge()</code> 自动分片发送。
         </p>
         <div class="case-tags">
           <span class="case-tag">PeerService</span>
           <span class="case-tag">openApp</span>
           <span class="case-tag">send + meta</span>
           <span class="case-tag">claim / broadcast</span>
+          <span class="case-tag">sendLarge / progress</span>
         </div>
       </section>
 
       <main class="case-layout">
         <aside class="case-rail">
-          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 3</span></div>
+          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 4</span></div>
           <div class="case-progress"><i id="case-progress"></i></div>
           <ol class="case-steps" id="case-rail"></ol>
         </aside>
@@ -121,6 +122,31 @@
             </div>
           </article>
 
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>发送大消息：sendLarge</h2>
+              <div class="case-copy">
+                <p>
+                  <code>gameA.sendLarge(userB.id, bigBytes, { channel, meta, onProgress, timeout, signal })</code>
+                  用来发送超过 16 KiB 的数据：上限 1 MiB（data + meta），内部按 64 KiB 自动分片，
+                  接收端 Core 重组后只触发一次 <code>message</code>（<code>msg.large === true</code>），
+                  <code>meta</code> 与普通 <code>send()</code> 一样可用。
+                </p>
+                <p>
+                  <code>onProgress({ sent, total, percent, chunksSent, chunksTotal, bytesPerSecond })</code>
+                  在分片被确认时持续推进；<code>signal</code> 可以取消，超时（默认 30s）会抛
+                  <code>transfer-timeout</code>。分片丢包由底层自动重传。
+                </p>
+                <div class="case-callout">
+                  发送端在接收端重组完成并回 ACK 后才 resolve；大消息会走同一条应用通道，
+                  适当占用带宽，实时小包仍用 <code>send()</code>。
+                </div>
+              </div>
+              <div class="case-actions"><st-button class="case-run">发送 512 KiB</st-button></div>
+            </div>
+          </article>
+
           <div class="case-actions" style="margin-top: 14px">
             <st-button id="case-prev" variant="text">上一步</st-button>
             <st-button id="case-next">下一步</st-button>
@@ -155,12 +181,26 @@
       let gameB;
       let listening = false;
       let messages = [];
+      let largeMessages = [];
       let tabMessages = [];
       let ownerEvents = [];
 
       function attachHandlers() {
         if (listening) return;
         gameB.on("message", (msg) => {
+          if (msg.large) {
+            largeMessages.push({
+              from: msg.from,
+              channel: msg.channel,
+              size: msg.data.byteLength,
+              meta: msg.meta,
+              large: msg.large,
+              via: msg.via,
+              first: msg.data[0],
+              last: msg.data[msg.data.byteLength - 1],
+            });
+            return;
+          }
           messages.push({
             from: msg.from,
             channel: msg.channel,
@@ -254,11 +294,51 @@
           </div>`);
       }
 
+      async function sendLargeDemo() {
+        await connect();
+        largeMessages = [];
+        const size = 512 * 1024;
+        const bytes = new Uint8Array(size);
+        for (let i = 0; i < size; i++) bytes[i] = i % 251;
+        const progress = [];
+        const startedAt = performance.now();
+        const receipt = await gameA.sendLarge(userB.id, bytes, {
+          channel: "map",
+          meta: { name: "map.bin", size },
+          timeout: 15000,
+          onProgress: (p) => progress.push({
+            percent: p.percent,
+            sent: p.sent,
+            chunksSent: p.chunksSent,
+            chunksTotal: p.chunksTotal,
+          }),
+        });
+        const elapsedMs = Math.max(0, Math.round(performance.now() - startedAt));
+        if (!(await waitFor(() => largeMessages.length > 0, 3000))) {
+          throw new Error("B 没有在 3 秒内收到大消息");
+        }
+        const msg = largeMessages.at(-1);
+        const verified = msg.size === size
+          && msg.first === 0
+          && msg.last === bytes[size - 1]
+          && msg.large === true;
+        resultSteps.set(3, "B 收到大消息", `
+          <div class="case-profile">
+            <div class="case-profile-name">${escapeHtml(msg.meta?.name ?? "large")}</div>
+            <div class="case-code-inline">data · ${escapeHtml(size)} bytes · ${verified ? "校验 ✓" : "校验 ✗"}</div>
+            <div class="case-code-inline">chunks · ${escapeHtml(receipt.chunks)} · progress ${escapeHtml(progress.length)} 次</div>
+            <div class="case-code-inline">耗时 · ${elapsedMs} ms · ${(size / 1024 / 1024 / (elapsedMs / 1000 || 1)).toFixed(2)} MiB/s</div>
+            <div class="case-code-inline">meta · ${escapeHtml(JSON.stringify(msg.meta))}</div>
+            <div class="case-code-inline">large · ${msg.large} · via ${escapeHtml(msg.via)} · acked ${receipt.acked}</div>
+          </div>`);
+      }
+
       const wizard = createCaseWizard({
         steps: [
           { title: "连接并打开应用", description: "openApp(appId)" },
           { title: "发送二进制 + meta", description: "send / on message" },
           { title: "多标签页协作", description: "claim + broadcast" },
+          { title: "发送大消息", description: "sendLarge + progress" },
         ],
         railElement: $("#case-rail"),
         stepElements: document.querySelectorAll(".case-step"),
@@ -319,6 +399,26 @@ gameA.on("tab", (msg) => {
   console.log(msg.data, msg.meta);
 });`);
               setStatus(status, "claim 完成", "ok");
+              return;
+            }
+            if (index === 3) {
+              await sendLargeDemo();
+              codeHistory.set(index, "发送大消息", `gameB.on("message", (msg) => {
+  if (msg.large) console.log("large:", msg.data.byteLength, msg.meta);
+});
+
+const receipt = await gameA.sendLarge(userB.id, new Uint8Array(512 * 1024), {
+  channel: "map",
+  meta: { name: "map.bin" },
+  timeout: 15000,
+  signal: controller.signal, // 可选取消
+  onProgress: ({ sent, total, percent, chunksSent, chunksTotal, bytesPerSecond }) => {
+    console.log(percent, chunksSent, "/", chunksTotal);
+  },
+});
+
+console.log(receipt); // { id, bytes, chunks, acked: true }`);
+              setStatus(status, "大消息已送达", "ok");
               return;
             }
           } catch (error) {

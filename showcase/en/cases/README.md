@@ -11,7 +11,7 @@ Progressive, user-facing demos. Each case has its own directory and page, and ev
 | `peer-user/` | One `PeerUser` connected to multiple Relays: RTT scoring, manual reconnect, and automatic reconnect after an unexpected disconnect |
 | `signature/` | ECDSA signatures, verifying original content, and verification failing on tampered content |
 | `credential/` | PeerCredential verifiable credentials, custom data, self-verification, and tamper detection |
-| `peer-app-realtime/` | App-level realtime messages on openApp: send binary + meta, on("message"), and multi-tab claim + broadcast collaboration |
+| `peer-app-realtime/` | App-level realtime messages on openApp: send binary + meta, sendLarge chunked transfers → standalone large-message lab at `/nos-tool/peer-large/` |
 
 More detailed Store pagination and deletion cases are kept for reference and are no longer recommended on the home page.
 
@@ -51,6 +51,6 @@ API structure diagram and API docs: [`/showcase/en/api/index.html`](/showcase/en
 - Case 05 demonstrates an identity-level `PeerUser` with dual Relays, manual disconnect/reconnect, and automatic reconnect after an unexpected disconnect; it requires starting both 8081 and 8082.
 - Case 06 demonstrates `identity.sign()` and `verifySignature()`, including verification failure after tampering.
 - Case 07 demonstrates `PeerCredential.issue()` / `verify()`: the object carries its own public key and can grant permissions or badges to a subject.
-- Case 08 demonstrates app-level realtime messages on `openApp`: `send()` with binary + `meta`, receiving by appId via `on("message")`, and multi-tab collaboration with `claim()` / `broadcast()`.
+- Case 08 demonstrates app-level realtime messages on `openApp`: `send()` with binary + `meta`, receiving by appId via `on("message")`, `sendLarge()` 1 MiB chunked transfers with progress, and multi-tab collaboration with `claim()` / `broadcast()`.
 - More detailed Store pagination, deletion, and similar cases are kept in the directory for reference.
 - The cases use modular SharedWorkers; Chrome / Edge is recommended.

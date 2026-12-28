@@ -32,19 +32,21 @@
           channel. <code>send()</code> delivers binary data and <code>meta</code> as one message,
           and <code>on("message")</code> only receives messages for this app. By default every tab
           that opened the app receives remote messages; after <code>claim()</code>, only the owner
-          tab does, and it can sync other local tabs with <code>broadcast()</code>.
+          tab does, and it can sync other local tabs with <code>broadcast()</code>; larger payloads
+          use <code>sendLarge()</code> with automatic chunking.
         </p>
         <div class="case-tags">
           <span class="case-tag">PeerService</span>
           <span class="case-tag">openApp</span>
           <span class="case-tag">send + meta</span>
           <span class="case-tag">claim / broadcast</span>
+          <span class="case-tag">sendLarge / progress</span>
         </div>
       </section>
 
       <main class="case-layout">
         <aside class="case-rail">
-          <div class="case-rail-head"><strong>Demo steps</strong><span id="case-counter">1 / 3</span></div>
+          <div class="case-rail-head"><strong>Demo steps</strong><span id="case-counter">1 / 4</span></div>
           <div class="case-progress"><i id="case-progress"></i></div>
           <ol class="case-steps" id="case-rail"></ol>
         </aside>
@@ -122,6 +124,34 @@
             </div>
           </article>
 
+          <article class="case-step" data-step="3">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 04</div>
+              <h2>Large messages: sendLarge</h2>
+              <div class="case-copy">
+                <p>
+                  <code>gameA.sendLarge(userB.id, bigBytes, { channel, meta, onProgress, timeout, signal })</code>
+                  sends data larger than 16 KiB: the limit is 1 MiB (data + meta), split internally
+                  into 64 KiB chunks. The receiver Core reassembles it and emits a single
+                  <code>message</code> (<code>msg.large === true</code>); <code>meta</code> works
+                  just like in <code>send()</code>.
+                </p>
+                <p>
+                  <code>onProgress({ sent, total, percent, chunksSent, chunksTotal, bytesPerSecond })</code>
+                  advances as chunks are acknowledged; <code>signal</code> cancels the transfer, and
+                  the default 30s timeout rejects with <code>transfer-timeout</code>. Lost chunks are
+                  retransmitted by the underlying session.
+                </p>
+                <div class="case-callout">
+                  The sender resolves only after the receiver reassembles and ACKs. Large transfers
+                  share the app channel and consume bandwidth; keep realtime packets on
+                  <code>send()</code>.
+                </div>
+              </div>
+              <div class="case-actions"><st-button class="case-run">Send 512 KiB</st-button></div>
+            </div>
+          </article>
+
           <div class="case-actions" style="margin-top: 14px">
             <st-button id="case-prev" variant="text">Previous</st-button>
             <st-button id="case-next">Next</st-button>
@@ -156,12 +186,26 @@
       let gameB;
       let listening = false;
       let messages = [];
+      let largeMessages = [];
       let tabMessages = [];
       let ownerEvents = [];
 
       function attachHandlers() {
         if (listening) return;
         gameB.on("message", (msg) => {
+          if (msg.large) {
+            largeMessages.push({
+              from: msg.from,
+              channel: msg.channel,
+              size: msg.data.byteLength,
+              meta: msg.meta,
+              large: msg.large,
+              via: msg.via,
+              first: msg.data[0],
+              last: msg.data[msg.data.byteLength - 1],
+            });
+            return;
+          }
           messages.push({
             from: msg.from,
             channel: msg.channel,
@@ -255,11 +299,51 @@
           </div>`);
       }
 
+      async function sendLargeDemo() {
+        await connect();
+        largeMessages = [];
+        const size = 512 * 1024;
+        const bytes = new Uint8Array(size);
+        for (let i = 0; i < size; i++) bytes[i] = i % 251;
+        const progress = [];
+        const startedAt = performance.now();
+        const receipt = await gameA.sendLarge(userB.id, bytes, {
+          channel: "map",
+          meta: { name: "map.bin", size },
+          timeout: 15000,
+          onProgress: (p) => progress.push({
+            percent: p.percent,
+            sent: p.sent,
+            chunksSent: p.chunksSent,
+            chunksTotal: p.chunksTotal,
+          }),
+        });
+        const elapsedMs = Math.max(0, Math.round(performance.now() - startedAt));
+        if (!(await waitFor(() => largeMessages.length > 0, 3000))) {
+          throw new Error("B did not receive the large message within 3s");
+        }
+        const msg = largeMessages.at(-1);
+        const verified = msg.size === size
+          && msg.first === 0
+          && msg.last === bytes[size - 1]
+          && msg.large === true;
+        resultSteps.set(3, "B received the large message", `
+          <div class="case-profile">
+            <div class="case-profile-name">${escapeHtml(msg.meta?.name ?? "large")}</div>
+            <div class="case-code-inline">data · ${escapeHtml(size)} bytes · ${verified ? "verified ✓" : "mismatch ✗"}</div>
+            <div class="case-code-inline">chunks · ${escapeHtml(receipt.chunks)} · progress events ${escapeHtml(progress.length)}</div>
+            <div class="case-code-inline">elapsed · ${elapsedMs} ms · ${(size / 1024 / 1024 / (elapsedMs / 1000 || 1)).toFixed(2)} MiB/s</div>
+            <div class="case-code-inline">meta · ${escapeHtml(JSON.stringify(msg.meta))}</div>
+            <div class="case-code-inline">large · ${msg.large} · via ${escapeHtml(msg.via)} · acked ${receipt.acked}</div>
+          </div>`);
+      }
+
       const wizard = createCaseWizard({
         steps: [
           { title: "Connect and open the app", description: "openApp(appId)" },
           { title: "Send binary + meta", description: "send / on message" },
           { title: "Multi-tab collaboration", description: "claim + broadcast" },
+          { title: "Send large messages", description: "sendLarge + progress" },
         ],
         railElement: $("#case-rail"),
         stepElements: document.querySelectorAll(".case-step"),
@@ -320,6 +404,26 @@ gameA.on("tab", (msg) => {
   console.log(msg.data, msg.meta);
 });`);
               setStatus(status, "Claim done", "ok");
+              return;
+            }
+            if (index === 3) {
+              await sendLargeDemo();
+              codeHistory.set(index, "Send a large message", `gameB.on("message", (msg) => {
+  if (msg.large) console.log("large:", msg.data.byteLength, msg.meta);
+});
+
+const receipt = await gameA.sendLarge(userB.id, new Uint8Array(512 * 1024), {
+  channel: "map",
+  meta: { name: "map.bin" },
+  timeout: 15000,
+  signal: controller.signal, // optional cancel
+  onProgress: ({ sent, total, percent, chunksSent, chunksTotal, bytesPerSecond }) => {
+    console.log(percent, chunksSent, "/", chunksTotal);
+  },
+});
+
+console.log(receipt); // { id, bytes, chunks, acked: true }`);
+              setStatus(status, "Large message delivered", "ok");
               return;
             }
           } catch (error) {
