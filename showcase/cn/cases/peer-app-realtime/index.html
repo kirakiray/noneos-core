@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案例 08 · 应用级实时消息 | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nlib/nos-version/nos-version.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/cn/">← 返回 NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 08 / 08</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        <div class="lang-switch" role="group" aria-label="语言"><a href="/showcase/cn/cases/peer-app-realtime/index.html" aria-current="true">中文</a><a href="/showcase/en/cases/peer-app-realtime/index.html">EN</a></div></div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Layer 03 · app realtime</div>
+        <h1>在应用内收发实时消息</h1>
+        <p>
+          <code>openApp(appId)</code> 不只是 Store：它还提供应用级实时通道。
+          <code>send()</code> 把二进制和 <code>meta</code> 作为同一条消息发给对端，
+          <code>on("message")</code> 只收到这个应用的消息。多标签页默认全部收到，
+          <code>claim()</code> 后只有 owner 收远端消息，再用 <code>broadcast()</code>
+          同步给本机其他标签页。
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerService</span>
+          <span class="case-tag">openApp</span>
+          <span class="case-tag">send + meta</span>
+          <span class="case-tag">claim / broadcast</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head"><strong>演示步骤</strong><span id="case-counter">1 / 3</span></div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">代码记录 <span>保留每一步</span></div>
+            <div class="case-code"><st-markdown id="case-code"></st-markdown></div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>连接并打开同一个 appId</h2>
+              <div class="case-copy">
+                <p>
+                  A、B 两个 <code>PeerUser</code> 连接 Relay，各自调用
+                  <code>openApp(APP_ID)</code> 得到应用服务句柄。打开应用不会额外建连接；
+                  <code>game.limits.maxMessageBytes</code> 是单条消息 <code>data + meta</code>
+                  的上限（16 KiB）。
+                </p>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">重新连接</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>发送二进制 + meta</h2>
+              <div class="case-copy">
+                <p>
+                  <code>gameA.send(userB.id, bytes, { channel: "state", meta })</code>
+                  把二进制数据和它所属的区域信息一起发给 B。B 通过
+                  <code>gameB.on("message")</code> 收到：<code>data</code> 是
+                  <code>Uint8Array</code>，<code>meta</code> 是普通对象；超过 16 KiB
+                  会抛出 <code>message-too-large</code>。
+                </p>
+                <p>
+                  payload 也支持字符串和普通对象：字符串按 UTF-8 编码，普通对象按 JSON
+                  编码；接收端 <code>msg.data</code> 始终是 <code>Uint8Array</code>，
+                  可用 <code>new TextDecoder().decode(msg.data)</code> 还原字符串，
+                  或用 <code>JSON.parse(new TextDecoder().decode(msg.data))</code>
+                  还原对象。
+                </p>
+                <pre class="case-response" style="margin-top: 10px">gameB.on("message", (msg) => {
+  console.log(msg.channel, msg.meta, msg.data);
+  // 字符串：new TextDecoder().decode(msg.data)
+  // 普通对象：JSON.parse(new TextDecoder().decode(msg.data))
+});</pre>
+              </div>
+              <div class="case-actions"><st-button class="case-run">发送一条消息</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>多标签页：claim + broadcast</h2>
+              <div class="case-copy">
+                <p>
+                  同一个应用打开多个标签页时，默认每个标签页都能收到远端消息。
+                  调用 <code>gameA.claim()</code> 后只有 owner 标签页收远端 <code>message</code>，
+                  owner 用 <code>gameA.broadcast()</code> 同步状态，其他标签页通过
+                  <code>gameA.on("tab")</code> 接收。再打开一个本案例标签页并走到这一步，
+                  可以观察 owner 抢占与广播。
+                </p>
+                <div class="case-callout">
+                  <code>claim()</code> 是跨标签页互斥（Web Locks）；关闭 owner 标签页后，
+                  排队中的 <code>claim({ wait: true })</code> 会接管。
+                </div>
+              </div>
+              <div class="case-actions"><st-button class="case-run">抢占 owner 并广播</st-button></div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">上一步</st-button>
+            <st-button id="case-next">下一步</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">应用通道 <span id="case-status" class="case-status">等待运行</span></div>
+            <div class="case-result" id="case-result"><div class="case-result-empty">连接后显示应用通道。</div></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerUser } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/cn/cases/wizard.js";
+
+      const RELAY = "ws://localhost:8081";
+      const APP_ID = "noneos-case-realtime";
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const resultSteps = createStepResults($("#case-result"), "连接后显示应用通道。");
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+      let userA;
+      let userB;
+      let gameA;
+      let gameB;
+      let listening = false;
+      let messages = [];
+      let tabMessages = [];
+      let ownerEvents = [];
+
+      function attachHandlers() {
+        if (listening) return;
+        gameB.on("message", (msg) => {
+          messages.push({
+            from: msg.from,
+            channel: msg.channel,
+            data: [...msg.data],
+            meta: msg.meta,
+            reliable: msg.reliable,
+            via: msg.via,
+          });
+        });
+        gameA.on("tab", (msg) => {
+          tabMessages.push({
+            fromTab: msg.fromTab,
+            data: [...msg.data],
+            meta: msg.meta,
+          });
+        });
+        gameA.on("owner", ({ owner }) => ownerEvents.push(owner));
+        listening = true;
+      }
+
+      async function connect() {
+        if (userA && userB && gameA && gameB) return;
+        userA = userA ?? await PeerUser.ensure("case-realtime-a");
+        userB = userB ?? await PeerUser.ensure("case-realtime-b");
+        await Promise.all([userA.connect(RELAY), userB.connect(RELAY)]);
+        gameA = gameA ?? userA.openApp(APP_ID);
+        gameB = gameB ?? userB.openApp(APP_ID);
+        attachHandlers();
+        await sleep(80);
+      }
+
+      async function waitFor(predicate, timeout = 2500) {
+        const started = Date.now();
+        while (!predicate()) {
+          if (Date.now() - started > timeout) return false;
+          await sleep(30);
+        }
+        return true;
+      }
+
+      async function showConnect() {
+        await connect();
+        resultSteps.set(0, "应用通道已打开", `
+          <div class="case-profile">
+            <div class="case-profile-name">${escapeHtml(APP_ID)}</div>
+            <div class="case-code-inline">A · ${escapeHtml(userA.id.slice(0, 18))}…</div>
+            <div class="case-code-inline">B · ${escapeHtml(userB.id.slice(0, 18))}…</div>
+            <div class="case-code-inline">maxMessageBytes · ${escapeHtml(gameA.limits.maxMessageBytes)}</div>
+            <div class="case-code-inline">A owner · ${gameA.owner ? "true" : "false"}</div>
+          </div>`);
+      }
+
+      async function send() {
+        await connect();
+        messages = [];
+        await gameA.send(userB.id, new Uint8Array([1, 2, 3, 4]), {
+          channel: "state",
+          reliable: true,
+          meta: { region: "north", tick: 1 },
+        });
+        if (!(await waitFor(() => messages.length > 0))) {
+          throw new Error("B 没有在 2.5 秒内收到应用消息");
+        }
+        const msg = messages.at(-1);
+        resultSteps.set(1, "B 收到应用消息", `
+          <div class="case-profile">
+            <div class="case-profile-name">message</div>
+            <div class="case-code-inline">from · ${escapeHtml(msg.from.slice(0, 18))}…</div>
+            <div class="case-code-inline">channel · ${escapeHtml(msg.channel)}</div>
+            <div class="case-code-inline">data · [${escapeHtml(msg.data.join(", "))}]</div>
+            <div class="case-code-inline">meta · ${escapeHtml(JSON.stringify(msg.meta))}</div>
+            <div class="case-code-inline">reliable · ${msg.reliable} · via ${escapeHtml(msg.via)}</div>
+          </div>`);
+      }
+
+      async function claimAndBroadcast() {
+        await connect();
+        tabMessages = [];
+        ownerEvents = [];
+        const claim = await gameA.claim();
+        gameA.broadcast(new Uint8Array([9, 9]), { meta: { sync: true } });
+        await sleep(150);
+        resultSteps.set(2, "owner 与本地广播", `
+          <div class="case-profile">
+            <div class="case-profile-name">claim()</div>
+            <div class="case-code-inline">owner · ${claim.owner ? "true" : "false"}（当前标签页）</div>
+            <div class="case-code-inline">gameA.owner · ${gameA.owner ? "true" : "false"}</div>
+            <div class="case-code-inline">owner 事件 · ${escapeHtml(ownerEvents.join(", ") || "—")}</div>
+            <div class="case-code-inline">本机 tab 广播收到的条数 · ${tabMessages.length}</div>
+            <div class="case-code-inline"><a href="/showcase/cn/cases/peer-app-realtime/index.html" target="_blank" rel="noopener">在新标签页打开本案例 ↗</a></div>
+          </div>`);
+      }
+
+      const wizard = createCaseWizard({
+        steps: [
+          { title: "连接并打开应用", description: "openApp(appId)" },
+          { title: "发送二进制 + meta", description: "send / on message" },
+          { title: "多标签页协作", description: "claim + broadcast" },
+        ],
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            setStatus(status, "运行中", "busy");
+            if (index === 0) {
+              await showConnect();
+              codeHistory.set(index, "打开应用通道", `const userA = await PeerUser.ensure("case-realtime-a");
+const userB = await PeerUser.ensure("case-realtime-b");
+await Promise.all([
+  userA.connect("ws://localhost:8081"),
+  userB.connect("ws://localhost:8081"),
+]);
+
+const gameA = userA.openApp("noneos-case-realtime");
+const gameB = userB.openApp("noneos-case-realtime");
+
+console.log(gameA.limits.maxMessageBytes); // 16384`);
+              setStatus(status, "应用通道已打开", "ok");
+              return;
+            }
+            if (index === 1) {
+              await send();
+              codeHistory.set(index, "发送二进制 + meta", `gameB.on("message", (msg) => {
+  // msg.data 始终是 Uint8Array，msg.meta 是普通对象
+  console.log(msg.channel, msg.meta, [...msg.data]);
+  // 文本消息：new TextDecoder().decode(msg.data)
+});
+
+// payload 支持 Uint8Array / ArrayBuffer / string / 普通对象（JSON 编码）
+const receipt = await gameA.send(userB.id, new Uint8Array([1, 2, 3, 4]), {
+  channel: "state",
+  reliable: true,
+  meta: { region: "north", tick: 1 },
+});
+
+console.log(receipt.acked);`);
+              setStatus(status, "消息已送达", "ok");
+              return;
+            }
+            if (index === 2) {
+              await claimAndBroadcast();
+              codeHistory.set(index, "claim + broadcast", `const { owner } = await gameA.claim();
+
+gameA.on("owner", ({ owner }) => {
+  console.log("this tab owner:", owner);
+});
+
+gameA.broadcast(new Uint8Array([9, 9]), { meta: { sync: true } });
+
+// 本机其他标签页
+gameA.on("tab", (msg) => {
+  console.log(msg.data, msg.meta);
+});`);
+              setStatus(status, "claim 完成", "ok");
+              return;
+            }
+          } catch (error) {
+            setStatus(status, error?.message || String(error), "err");
+            resultSteps.set(index, "运行失败", `<div class="case-result-empty">${escapeHtml(error?.message || error)}</div>`);
+          }
+        },
+      });
+
+      wizard.start();
+    </script>
+  </body>
+</html>

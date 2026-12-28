@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Case 08 · App-level realtime messaging | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <script type="module">
+      import $ from "https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.mjs";
+      globalThis.$ = $;
+    </script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/button/button.html"></l-m>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <l-m src="/nlib/nos-version/nos-version.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <div class="case-page">
+      <header class="case-topbar">
+        <a class="case-back" href="/en/">← Back to NoneOS Core</a>
+        <div class="case-topbar-meta">
+          <span>Case 08 / 08</span>
+          <nos-version auto-install class="case-install"></nos-version>
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/cn/cases/peer-app-realtime/index.html">中文</a><a href="/showcase/en/cases/peer-app-realtime/index.html" aria-current="true">EN</a></div></div>
+      </header>
+
+      <section class="case-hero">
+        <div class="case-eyebrow">Layer 03 · app realtime</div>
+        <h1>Send realtime messages inside an app</h1>
+        <p>
+          <code>openApp(appId)</code> is more than Store: it also exposes an app-level realtime
+          channel. <code>send()</code> delivers binary data and <code>meta</code> as one message,
+          and <code>on("message")</code> only receives messages for this app. By default every tab
+          that opened the app receives remote messages; after <code>claim()</code>, only the owner
+          tab does, and it can sync other local tabs with <code>broadcast()</code>.
+        </p>
+        <div class="case-tags">
+          <span class="case-tag">PeerService</span>
+          <span class="case-tag">openApp</span>
+          <span class="case-tag">send + meta</span>
+          <span class="case-tag">claim / broadcast</span>
+        </div>
+      </section>
+
+      <main class="case-layout">
+        <aside class="case-rail">
+          <div class="case-rail-head"><strong>Demo steps</strong><span id="case-counter">1 / 3</span></div>
+          <div class="case-progress"><i id="case-progress"></i></div>
+          <ol class="case-steps" id="case-rail"></ol>
+        </aside>
+
+        <section class="case-main">
+          <section class="case-code-panel">
+            <div class="case-side-head">Code history <span>Kept per step</span></div>
+            <div class="case-code"><st-markdown id="case-code"></st-markdown></div>
+          </section>
+
+          <article class="case-step is-active" data-step="0">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 01</div>
+              <h2>Connect and open the same appId</h2>
+              <div class="case-copy">
+                <p>
+                  Two <code>PeerUser</code> identities connect to the Relay, and each calls
+                  <code>openApp(APP_ID)</code>. Opening an app creates no extra connection;
+                  <code>game.limits.maxMessageBytes</code> is the per-message limit for
+                  <code>data + meta</code> (16 KiB).
+                </p>
+              </div>
+              <div class="case-actions"><st-button variant="outlined" class="case-run">Reconnect</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="1">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 02</div>
+              <h2>Send binary + meta</h2>
+              <div class="case-copy">
+                <p>
+                  <code>gameA.send(userB.id, bytes, { channel: "state", meta })</code> sends
+                  binary data together with its region info as one message. B receives it via
+                  <code>gameB.on("message")</code>: <code>data</code> is a
+                  <code>Uint8Array</code> and <code>meta</code> is a plain object. Exceeding
+                  16 KiB throws <code>message-too-large</code>.
+                </p>
+                <p>
+                  The payload can also be a string or a plain object: strings are encoded as
+                  UTF-8 and plain objects as JSON. On the receiver, <code>msg.data</code> is
+                  always a <code>Uint8Array</code>; decode a string with
+                  <code>new TextDecoder().decode(msg.data)</code>, or restore an object with
+                  <code>JSON.parse(new TextDecoder().decode(msg.data))</code>.
+                </p>
+                <pre class="case-response" style="margin-top: 10px">gameB.on("message", (msg) => {
+  console.log(msg.channel, msg.meta, msg.data);
+  // string: new TextDecoder().decode(msg.data)
+  // plain object: JSON.parse(new TextDecoder().decode(msg.data))
+});</pre>
+              </div>
+              <div class="case-actions"><st-button class="case-run">Send a message</st-button></div>
+            </div>
+          </article>
+
+          <article class="case-step" data-step="2">
+            <div class="case-panel">
+              <div class="case-step-kicker">Step 03</div>
+              <h2>Multiple tabs: claim + broadcast</h2>
+              <div class="case-copy">
+                <p>
+                  When several tabs open the same app, every tab receives remote messages by
+                  default. After <code>gameA.claim()</code>, only the owner tab receives remote
+                  <code>message</code> events; the owner uses <code>gameA.broadcast()</code> to
+                  sync state, and other tabs receive it via <code>gameA.on("tab")</code>. Open
+                  this case in a second tab and reach this step to watch owner takeover and
+                  local broadcasts.
+                </p>
+                <div class="case-callout">
+                  <code>claim()</code> is cross-tab exclusive (Web Locks). When the owner tab
+                  closes, a waiting <code>claim({ wait: true })</code> takes over.
+                </div>
+              </div>
+              <div class="case-actions"><st-button class="case-run">Claim owner and broadcast</st-button></div>
+            </div>
+          </article>
+
+          <div class="case-actions" style="margin-top: 14px">
+            <st-button id="case-prev" variant="text">Previous</st-button>
+            <st-button id="case-next">Next</st-button>
+          </div>
+        </section>
+
+        <aside class="case-side">
+          <section class="case-side-card">
+            <div class="case-side-head">App channel <span id="case-status" class="case-status">Waiting</span></div>
+            <div class="case-result" id="case-result"><div class="case-result-empty">Connect to see the app channel.</div></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import { PeerUser } from "/nos/peer/index.js";
+      import { createCaseWizard, createCodeHistory, createStepResults, setStatus } from "/showcase/en/cases/wizard.js";
+
+      const RELAY = "ws://localhost:8081";
+      const APP_ID = "noneos-case-realtime";
+      const codeHistory = createCodeHistory($("#case-code"));
+      const status = $("#case-status");
+      const resultSteps = createStepResults($("#case-result"), "Connect to see the app channel.");
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const escapeHtml = (value) => String(value ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+      let userA;
+      let userB;
+      let gameA;
+      let gameB;
+      let listening = false;
+      let messages = [];
+      let tabMessages = [];
+      let ownerEvents = [];
+
+      function attachHandlers() {
+        if (listening) return;
+        gameB.on("message", (msg) => {
+          messages.push({
+            from: msg.from,
+            channel: msg.channel,
+            data: [...msg.data],
+            meta: msg.meta,
+            reliable: msg.reliable,
+            via: msg.via,
+          });
+        });
+        gameA.on("tab", (msg) => {
+          tabMessages.push({
+            fromTab: msg.fromTab,
+            data: [...msg.data],
+            meta: msg.meta,
+          });
+        });
+        gameA.on("owner", ({ owner }) => ownerEvents.push(owner));
+        listening = true;
+      }
+
+      async function connect() {
+        if (userA && userB && gameA && gameB) return;
+        userA = userA ?? await PeerUser.ensure("case-realtime-a");
+        userB = userB ?? await PeerUser.ensure("case-realtime-b");
+        await Promise.all([userA.connect(RELAY), userB.connect(RELAY)]);
+        gameA = gameA ?? userA.openApp(APP_ID);
+        gameB = gameB ?? userB.openApp(APP_ID);
+        attachHandlers();
+        await sleep(80);
+      }
+
+      async function waitFor(predicate, timeout = 2500) {
+        const started = Date.now();
+        while (!predicate()) {
+          if (Date.now() - started > timeout) return false;
+          await sleep(30);
+        }
+        return true;
+      }
+
+      async function showConnect() {
+        await connect();
+        resultSteps.set(0, "App channel is open", `
+          <div class="case-profile">
+            <div class="case-profile-name">${escapeHtml(APP_ID)}</div>
+            <div class="case-code-inline">A · ${escapeHtml(userA.id.slice(0, 18))}…</div>
+            <div class="case-code-inline">B · ${escapeHtml(userB.id.slice(0, 18))}…</div>
+            <div class="case-code-inline">maxMessageBytes · ${escapeHtml(gameA.limits.maxMessageBytes)}</div>
+            <div class="case-code-inline">A owner · ${gameA.owner ? "true" : "false"}</div>
+          </div>`);
+      }
+
+      async function send() {
+        await connect();
+        messages = [];
+        await gameA.send(userB.id, new Uint8Array([1, 2, 3, 4]), {
+          channel: "state",
+          reliable: true,
+          meta: { region: "north", tick: 1 },
+        });
+        if (!(await waitFor(() => messages.length > 0))) {
+          throw new Error("B did not receive the app message within 2.5s");
+        }
+        const msg = messages.at(-1);
+        resultSteps.set(1, "B received an app message", `
+          <div class="case-profile">
+            <div class="case-profile-name">message</div>
+            <div class="case-code-inline">from · ${escapeHtml(msg.from.slice(0, 18))}…</div>
+            <div class="case-code-inline">channel · ${escapeHtml(msg.channel)}</div>
+            <div class="case-code-inline">data · [${escapeHtml(msg.data.join(", "))}]</div>
+            <div class="case-code-inline">meta · ${escapeHtml(JSON.stringify(msg.meta))}</div>
+            <div class="case-code-inline">reliable · ${msg.reliable} · via ${escapeHtml(msg.via)}</div>
+          </div>`);
+      }
+
+      async function claimAndBroadcast() {
+        await connect();
+        tabMessages = [];
+        ownerEvents = [];
+        const claim = await gameA.claim();
+        gameA.broadcast(new Uint8Array([9, 9]), { meta: { sync: true } });
+        await sleep(150);
+        resultSteps.set(2, "Owner and local broadcast", `
+          <div class="case-profile">
+            <div class="case-profile-name">claim()</div>
+            <div class="case-code-inline">owner · ${claim.owner ? "true" : "false"}(this tab)</div>
+            <div class="case-code-inline">gameA.owner · ${gameA.owner ? "true" : "false"}</div>
+            <div class="case-code-inline">owner events · ${escapeHtml(ownerEvents.join(", ") || "—")}</div>
+            <div class="case-code-inline">local tab broadcasts received · ${tabMessages.length}</div>
+            <div class="case-code-inline"><a href="/showcase/en/cases/peer-app-realtime/index.html" target="_blank" rel="noopener">Open this case in a new tab ↗</a></div>
+          </div>`);
+      }
+
+      const wizard = createCaseWizard({
+        steps: [
+          { title: "Connect and open the app", description: "openApp(appId)" },
+          { title: "Send binary + meta", description: "send / on message" },
+          { title: "Multi-tab collaboration", description: "claim + broadcast" },
+        ],
+        railElement: $("#case-rail"),
+        stepElements: document.querySelectorAll(".case-step"),
+        prevButton: $("#case-prev"),
+        nextButton: $("#case-next"),
+        progressElement: $("#case-progress"),
+        counterElement: $("#case-counter"),
+        async onEnter(index) {
+          try {
+            setStatus(status, "Running", "busy");
+            if (index === 0) {
+              await showConnect();
+              codeHistory.set(index, "Open the app channel", `const userA = await PeerUser.ensure("case-realtime-a");
+const userB = await PeerUser.ensure("case-realtime-b");
+await Promise.all([
+  userA.connect("ws://localhost:8081"),
+  userB.connect("ws://localhost:8081"),
+]);
+
+const gameA = userA.openApp("noneos-case-realtime");
+const gameB = userB.openApp("noneos-case-realtime");
+
+console.log(gameA.limits.maxMessageBytes); // 16384`);
+              setStatus(status, "App channel is open", "ok");
+              return;
+            }
+            if (index === 1) {
+              await send();
+              codeHistory.set(index, "Send binary + meta", `gameB.on("message", (msg) => {
+  // msg.data is always a Uint8Array, msg.meta is a plain object
+  console.log(msg.channel, msg.meta, [...msg.data]);
+  // text message: new TextDecoder().decode(msg.data)
+});
+
+// payload supports Uint8Array / ArrayBuffer / string / plain object (JSON encoded)
+const receipt = await gameA.send(userB.id, new Uint8Array([1, 2, 3, 4]), {
+  channel: "state",
+  reliable: true,
+  meta: { region: "north", tick: 1 },
+});
+
+console.log(receipt.acked);`);
+              setStatus(status, "Message delivered", "ok");
+              return;
+            }
+            if (index === 2) {
+              await claimAndBroadcast();
+              codeHistory.set(index, "claim + broadcast", `const { owner } = await gameA.claim();
+
+gameA.on("owner", ({ owner }) => {
+  console.log("this tab owner:", owner);
+});
+
+gameA.broadcast(new Uint8Array([9, 9]), { meta: { sync: true } });
+
+// Other tabs on this machine
+gameA.on("tab", (msg) => {
+  console.log(msg.data, msg.meta);
+});`);
+              setStatus(status, "Claim done", "ok");
+              return;
+            }
+          } catch (error) {
+            setStatus(status, error?.message || String(error), "err");
+            resultSteps.set(index, "Failed", `<div class="case-result-empty">${escapeHtml(error?.message || error)}</div>`);
+          }
+        },
+      });
+
+      wizard.start();
+    </script>
+  </body>
+</html>

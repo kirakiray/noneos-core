@@ -11,6 +11,7 @@
 | `peer-user/` | 一个 `PeerUser` 连接多条 Relay，RTT 评分、手动重连与意外断线自动重连 |
 | `signature/` | ECDSA 签名、原内容验证、篡改内容验证失败 |
 | `credential/` | PeerCredential 可验证凭证、自定义 data、自验证与篡改检测 |
+| `peer-app-realtime/` | openApp 应用级实时消息：send 二进制 + meta、on("message")、claim + broadcast 多标签页协作 |
 
 更细的 Store 分页、删除案例保留作参考，不再在首页推荐。
 
@@ -34,6 +35,7 @@ http://localhost:3002/showcase/cn/cases/peer-user/index.html
 http://localhost:3002/showcase/cn/cases/nos-version/index.html
 http://localhost:3002/showcase/cn/cases/locale-text/index.html
 http://localhost:3002/showcase/cn/cases/n-icon/index.html
+http://localhost:3002/showcase/cn/cases/peer-app-realtime/index.html
 ```
 
 Store 案例默认使用本地 Relay，不需要额外配置。
@@ -46,8 +48,9 @@ API 结构图与各 API 文档：[`/showcase/cn/api/index.html`](/showcase/cn/ap
 - 案例 02 的用户由 `PeerUser.ensure("account")` 管理，卡片直接挂在 `user.card` 上。
 - 案例 03 是第一层：两个 `PeerUser` 连接 Relay，查看节点并直接发送消息。
 - 案例 04 是第二层：作者发布 Store 记录并 `serve()`，读者 `find()` 后 `queryPage()` 拉取并验证签名记录。
-- 案例 06 演示 identity 级 `PeerUser` 和双 Relay、手动断开/重连与意外断线自动重连；需要同时启动 8081 / 8082。
-- 案例 07 演示 `identity.sign()` 与 `verifySignature()`，包括篡改失败。
-- 案例 08 演示 `PeerCredential.issue()` / `verify()`：对象自带公钥，可授予 subject 权限或勋章。
+- 案例 05 演示 identity 级 `PeerUser` 和双 Relay、手动断开/重连与意外断线自动重连；需要同时启动 8081 / 8082。
+- 案例 06 演示 `identity.sign()` 与 `verifySignature()`，包括篡改失败。
+- 案例 07 演示 `PeerCredential.issue()` / `verify()`：对象自带公钥，可授予 subject 权限或勋章。
+- 案例 08 演示 `openApp` 的应用级实时消息：`send()` 发送二进制 + `meta`、`on("message")` 按 appId 接收，以及 `claim()` / `broadcast()` 的多标签页协作。
 - Store 分页、删除等更细案例保留在目录中作参考。
 - 案例使用模块化 SharedWorker，建议 Chrome / Edge。

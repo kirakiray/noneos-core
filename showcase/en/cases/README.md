@@ -11,6 +11,7 @@ Progressive, user-facing demos. Each case has its own directory and page, and ev
 | `peer-user/` | One `PeerUser` connected to multiple Relays: RTT scoring, manual reconnect, and automatic reconnect after an unexpected disconnect |
 | `signature/` | ECDSA signatures, verifying original content, and verification failing on tampered content |
 | `credential/` | PeerCredential verifiable credentials, custom data, self-verification, and tamper detection |
+| `peer-app-realtime/` | App-level realtime messages on openApp: send binary + meta, on("message"), and multi-tab claim + broadcast collaboration |
 
 More detailed Store pagination and deletion cases are kept for reference and are no longer recommended on the home page.
 
@@ -34,6 +35,7 @@ http://localhost:3002/showcase/en/cases/peer-user/index.html
 http://localhost:3002/showcase/en/cases/nos-version/index.html
 http://localhost:3002/showcase/en/cases/locale-text/index.html
 http://localhost:3002/showcase/en/cases/n-icon/index.html
+http://localhost:3002/showcase/en/cases/peer-app-realtime/index.html
 ```
 
 Store cases use a local Relay by default; no extra configuration is required.
@@ -46,8 +48,9 @@ API structure diagram and API docs: [`/showcase/en/api/index.html`](/showcase/en
 - The user in case 02 is managed by `PeerUser.ensure("account")`, and the card is attached directly to `user.card`.
 - Case 03 is layer one: two `PeerUser` instances connect to Relay, inspect nodes, and send messages directly.
 - Case 04 is layer two: the author publishes Store records and calls `serve()`; the reader calls `find()` and then `queryPage()` to fetch and verify signed records.
-- Case 06 demonstrates an identity-level `PeerUser` with dual Relays, manual disconnect/reconnect, and automatic reconnect after an unexpected disconnect; it requires starting both 8081 and 8082.
-- Case 07 demonstrates `identity.sign()` and `verifySignature()`, including verification failure after tampering.
-- Case 08 demonstrates `PeerCredential.issue()` / `verify()`: the object carries its own public key and can grant permissions or badges to a subject.
+- Case 05 demonstrates an identity-level `PeerUser` with dual Relays, manual disconnect/reconnect, and automatic reconnect after an unexpected disconnect; it requires starting both 8081 and 8082.
+- Case 06 demonstrates `identity.sign()` and `verifySignature()`, including verification failure after tampering.
+- Case 07 demonstrates `PeerCredential.issue()` / `verify()`: the object carries its own public key and can grant permissions or badges to a subject.
+- Case 08 demonstrates app-level realtime messages on `openApp`: `send()` with binary + `meta`, receiving by appId via `on("message")`, and multi-tab collaboration with `claim()` / `broadcast()`.
 - More detailed Store pagination, deletion, and similar cases are kept in the directory for reference.
 - The cases use modular SharedWorkers; Chrome / Edge is recommended.
