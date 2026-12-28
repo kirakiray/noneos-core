@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · nos/crypto | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/cn/">← NoneOS Core</a>
+        <a href="/showcase/cn/api/index.html">API 文档</a>
+        <span class="spread">Core API / Crypto</span>
+
+        <div class="lang-switch" role="group" aria-label="语言"><a href="/showcase/cn/api/crypto.html" aria-current="true">中文</a><a href="/showcase/en/api/crypto.html">EN</a></div>
+      </header>
+
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>nos/crypto</h1>
+        <p>
+          基于浏览器 Web Crypto API 的加密与签名工具集：密码加密、ECDSA 签名、
+          RSA 加密、对象验签，以及底层 E2EE 辅助函数。
+        </p>
+      </section>
+
+      <div class="api-layout">
+        <nav class="api-nav" aria-label="Crypto API 导航">
+          <strong>Core API</strong>
+          <a href="/showcase/cn/api/storage.html">Storage</a>
+          <a href="/showcase/cn/api/crypto.html" aria-current="page">Crypto</a>
+          <strong>本页</strong>
+          <a href="#overview">模块一览</a>
+          <a href="#aes">AES 密码加密</a>
+          <a href="#ecdsa">ECDSA 签名</a>
+          <a href="#rsa">RSA 加密</a>
+          <a href="#verify">数据验签</a>
+          <a href="#e2ee">E2EE 辅助函数</a>
+          <a href="#notes">注意事项</a>
+        </nav>
+
+        <article class="api-doc">
+          <section id="overview">
+            <st-markdown>
+## 模块一览
+
+`nos/crypto` 基于浏览器原生 Web Crypto API（`crypto.subtle`），没有第三方依赖。它没有统一的入口文件，请按能力从对应模块直接导入。
+
+> 业务中已经通过 `PeerIdentity` / `PeerUser` 完成的身份签名，优先直接使用它们；需要自己的密码加密、密钥对、通用验签或数据加密时，再使用 `nos/crypto`。
+
+| 模块 | 导出 | 作用 |
+| --- | --- | --- |
+| `/nos/crypto/crypto-aes.js` | `encryptWithPassword`、`decryptWithPassword` | PBKDF2 + AES-256-GCM 密码加解密（base64 文本） |
+| `/nos/crypto/crypto-ecdsa.js` | `generateKeyPair`、`importPrivateKey`、`importPublicKey`、`createSigner`、`createVerifier` | ECDSA P-256 密钥生成、导入、签名与验签 |
+| `/nos/crypto/crypto-rsa.js` | `generateRSAKeyPair`、`encryptMessage`、`decryptMessage` | RSA-OAEP 2048 加解密（base64 文本） |
+| `/nos/crypto/crypto-verify.js` | `verifyData` | 对带 `publicKey` 的对象数据做 ECDSA 验签 |
+| `/nos/crypto/crypto-e2ee.js` | `tryEncryptBinary`、`tryDecryptBinary`、`tryEncryptBytes`、`tryDecryptBytes` | ECDH + AES-GCM 二进制 E2EE 辅助函数 |
+            </st-markdown>
+          </section>
+
+          <section id="aes">
+            <st-markdown>
+## AES 密码加密
+
+```js
+import {
+  encryptWithPassword,
+  decryptWithPassword,
+} from "/nos/crypto/crypto-aes.js";
+
+const encrypted = await encryptWithPassword("my-password", "hello NoneOS");
+const plain = await decryptWithPassword("my-password", encrypted);
+
+console.log(plain); // "hello NoneOS"
+```
+
+- 密码通过 PBKDF2-SHA256（100,000 次迭代）派生 AES-256-GCM 密钥。
+- 输入数据是字符串；对象先 `JSON.stringify`，解密后再 `JSON.parse`：
+
+```js
+const payload = await encryptWithPassword(
+  "my-password",
+  JSON.stringify({ theme: "dark" }),
+);
+const data = JSON.parse(await decryptWithPassword("my-password", payload));
+```
+
+- 返回值是 base64 文本，格式为 `salt(16 字节) + iv(12 字节) + 密文(含 GCM 认证标签)`；每次加密都会重新生成随机 salt 与 iv。
+- 密码错误或密文被篡改时，`decryptWithPassword` 会抛错（AES-GCM 认证失败）。
+            </st-markdown>
+          </section>
+
+          <section id="ecdsa">
+            <st-markdown>
+## ECDSA 签名
+
+```js
+import {
+  generateKeyPair,
+  createSigner,
+  createVerifier,
+} from "/nos/crypto/crypto-ecdsa.js";
+
+const { publicKey, privateKey } = await generateKeyPair();
+
+const sign = await createSigner(privateKey);
+const verify = await createVerifier(publicKey);
+
+const signature = await sign("hello NoneOS"); // ArrayBuffer
+console.log(await verify("hello NoneOS", signature)); // true
+console.log(await verify("hell0 NoneOS", signature)); // false
+```
+
+也可以只导入底层密钥对象：
+
+```js
+import {
+  importPrivateKey,
+  importPublicKey,
+} from "/nos/crypto/crypto-ecdsa.js";
+
+const priv = await importPrivateKey(privateKey);
+const pub = await importPublicKey(publicKey);
+```
+
+- `generateKeyPair()` 返回 `{ publicKey, privateKey }`，均为 base64 字符串：公钥为 SPKI 格式，私钥为 PKCS8 格式，曲线 ECDSA P-256。
+- `createSigner(privateKeyBase64)` 返回异步签名函数 `sign(message)`，内部使用 SHA-256 对 `message` 签名，结果为 `ArrayBuffer`。
+- `createVerifier(publicKeyBase64)` 返回异步验证函数 `verify(message, signature)`，`signature` 为 `ArrayBuffer`，结果为 `boolean`。
+- 需要把签名保存或传输时，自行转换为 base64：
+
+```js
+const signatureBase64 = btoa(String.fromCharCode(...new Uint8Array(signature)));
+```
+
+> 如果只是要验证 `PeerUser` / `PeerIdentity` 的身份签名，使用 `/nos/peer/index.js` 提供的 `verifySignature()`（签名是 base64 字符串），不需要直接操作 `nos/crypto`。
+            </st-markdown>
+          </section>
+
+          <section id="rsa">
+            <st-markdown>
+## RSA 加密
+
+```js
+import {
+  generateRSAKeyPair,
+  encryptMessage,
+  decryptMessage,
+} from "/nos/crypto/crypto-rsa.js";
+
+const { publicKey, privateKey } = await generateRSAKeyPair();
+
+const encrypted = await encryptMessage(publicKey, "hello NoneOS");
+const plain = await decryptMessage(privateKey, encrypted);
+
+console.log(plain); // "hello NoneOS"
+```
+
+- 算法为 RSA-OAEP，模长 2048 位，哈希 SHA-256，公钥指数 65537。
+- `generateRSAKeyPair()` 返回 base64 的 SPKI 公钥与 PKCS8 私钥。
+- `encryptMessage(publicKeyBase64, message)` 与 `decryptMessage(privateKeyBase64, encryptedMessage)` 的文本、密文都是字符串（密文为 base64）。
+- RSA-OAEP 2048 + SHA-256 只适合加密较短的数据（单块上限约 190 字节）；较大内容请先用 AES 加密，再用 RSA 保护密钥。
+- 密钥不匹配或密文损坏时，解密会抛错。
+            </st-markdown>
+          </section>
+
+          <section id="verify">
+            <st-markdown>
+## 数据验签
+
+`verifyData` 会取出对象中的 `signature` 字段，把其余字段（必须包含 `publicKey`）做 `JSON.stringify` 后用 ECDSA 验签。`signature` 是 base64 编码的签名。
+
+```js
+import { generateKeyPair, createSigner } from "/nos/crypto/crypto-ecdsa.js";
+import { verifyData } from "/nos/crypto/crypto-verify.js";
+
+const { publicKey, privateKey } = await generateKeyPair();
+const sign = await createSigner(privateKey);
+
+const data = { publicKey, type: "demo", value: 42 };
+const signatureBuffer = await sign(JSON.stringify(data));
+const signature = btoa(String.fromCharCode(...new Uint8Array(signatureBuffer)));
+
+const record = { ...data, signature };
+
+console.log(await verifyData(record)); // true
+console.log(await verifyData({ ...record, value: 43 })); // false
+```
+
+注意事项：
+
+- 签名方必须对“去掉 `signature` 后的同一个对象”执行 `JSON.stringify` 再签名；对象的字段顺序与新增/缺少的字段都会影响验证结果。
+- `publicKey` 必须在被签对象中，`verifyData` 会从该字段读取公钥。
+- 验签失败或签名格式错误时返回 `false`；如果 `publicKey` 本身无法导入，可能直接抛出异常。
+- `nos.json`、根证书 `nos/root-cert.json` 与 `nlib/<pkg>/nos-pkg.json` 都使用这一验签口径。
+            </st-markdown>
+          </section>
+
+          <section id="e2ee">
+            <st-markdown>
+## E2EE 辅助函数
+
+| 函数 | 返回 | 说明 |
+| --- | --- | --- |
+| `tryEncryptBinary(localUser, remoteUserId, data)` | `Promise<Uint8Array \| null>` | 将 JSON 可序列化数据加密为二进制载荷 |
+| `tryEncryptBytes(localUser, remoteUserId, bytes)` | `Promise<Uint8Array \| null>` | 加密任意原始字节 |
+| `tryDecryptBinary(localUser, fromUserId, payload)` | `Promise<any \| null>` | 解密 JSON 数据载荷 |
+| `tryDecryptBytes(localUser, fromUserId, payload)` | `Promise<Uint8Array \| null>` | 解密原始字节载荷 |
+
+机制与约定：
+
+- 使用 ECDH P-256 从本地私钥与对方公钥派生 256 位共享密钥，再以 AES-256-GCM 加解密；共享密钥按排序后的用户 id 对缓存。
+- 二进制载荷格式为 `[iv(12 字节)][密文(含 GCM 认证标签)]`，不使用 base64，适合 WebSocket 二进制帧。
+- 本地缺少私钥、对方资料/公钥不存在、载荷过短、认证失败或加密失败时返回 `null`，不抛错。
+- `localUser` 需要提供旧版 `LocalUser` 兼容接口：`_getPrivateKey()`、`cred.getProfileByDB(userId)` 与 `userId`。
+- 当前 Peer 5.1 在 `PeerCore` / `SecureLink` 内部完成端到端加密；普通应用应直接使用 `PeerUser` / `Peer`，不要自行调用这些底层辅助函数。
+            </st-markdown>
+          </section>
+
+          <section id="notes">
+            <st-markdown>
+## 注意事项
+
+- 所有函数都是异步的，需要 `await`；`crypto.subtle` 只在安全上下文（HTTPS 或 localhost）可用。
+- 私钥不要写入日志或暴露给页面外部；需要持久化时使用 `nos/storage` 的独立存储空间（见 [Storage API](/showcase/cn/api/storage.html)）。
+- 密码加密用 `crypto-aes.js`，短消息加密用 `crypto-rsa.js`；大块数据应使用 AES 类对称加密。
+- 身份与用户资料相关的签名、验签优先使用 `PeerIdentity` / `PeerUser` / `PeerCard`，避免重复实现。
+
+返回顶部：[Crypto API](#overview) · [API 文档首页](/showcase/cn/api/index.html) · [nos/storage](/showcase/cn/api/storage.html)
+            </st-markdown>
+          </section>
+        </article>
+      </div>
+    </main>
+    <script type="module" src="/showcase/shared/api-scrollspy.js"></script>
+  </body>
+</html>

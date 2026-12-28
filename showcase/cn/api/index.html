@@ -16,23 +16,111 @@
       <header class="api-topbar">
         <a href="/cn/">← NoneOS Core</a>
         <a href="/showcase/cn/cases/peer-store/index.html">案例</a>
-        <span class="spread">Peer API</span>
+        <span class="spread">Core API</span>
       
         <div class="lang-switch" role="group" aria-label="语言"><a href="/showcase/cn/api/index.html" aria-current="true">中文</a><a href="/showcase/en/api/index.html">EN</a></div>
       </header>
 
       <section class="api-hero">
         <div class="api-eyebrow">API reference</div>
-        <h1>Peer API 结构</h1>
+        <h1>Core API 结构</h1>
         <p>
           业务从 <code>PeerUser</code> 进入：它拥有身份、Store 和多条 Relay 连接。
+          本地持久化使用 <code>nos/storage</code>，通用加密与签名使用 <code>nos/crypto</code>；
           下面按使用频率排列所有公开 API。
         </p>
       </section>
 
       <section class="api-layout" style="grid-template-columns: 1fr">
         <div>
-          <div class="api-mind">
+          <section class="api-overview-block" aria-labelledby="overview-api-heading">
+            <div class="api-module-heading">
+              <div>
+                <div class="api-eyebrow">Overview</div>
+                <h2 id="overview-api-heading">API 总览与依赖关系</h2>
+              </div>
+            </div>
+            <p class="api-module-lead">
+              下面按模块展开所有 API。先按包归属区分层级：
+              <code>nos/</code> 是随系统安装的核心层，<code>nlib/</code> 是 CDN 分发的官方在线库；
+              <code>Peer API</code>、<code>nos/storage</code>、<code>nos/crypto</code> 属于核心层，
+              试验性的 <code>Sns</code> 属于 <code>nlib/sns1</code>，建立在 <code>nos/peer</code>
+              与签名 Store 之上。
+            </p>
+
+            <div class="api-mindmap">
+              <div class="api-mindmap-root">
+                <strong>NoneOS Core</strong>
+                <small>API 总览</small>
+              </div>
+
+              <div class="api-mindmap-tree">
+                <div class="api-mindmap-group api-mindmap-group--core">
+                  <div class="api-mindmap-group-node">
+                    <span class="api-package-path">nos/</span>
+                    <strong>核心层</strong>
+                    <small>随系统安装 · 进入 nos.tgz 签名包</small>
+                  </div>
+                  <div class="api-mindmap-leaves">
+                    <a class="api-mindmap-leaf" href="#peer-api">
+                      <span class="api-package-path">nos/peer</span>
+                      <strong>Peer API</strong>
+                      <small>PeerUser 入口：身份、Store、Relay 连接与互联会话</small>
+                    </a>
+                    <a class="api-mindmap-leaf" href="#storage-api">
+                      <span class="api-package-path">nos/storage</span>
+                      <strong>Storage</strong>
+                      <small>异步键值存储；PeerIdentity、PeerProfile、StoreCollection 的本地持久化依赖</small>
+                    </a>
+                    <a class="api-mindmap-leaf" href="#crypto-api">
+                      <span class="api-package-path">nos/crypto</span>
+                      <strong>Crypto</strong>
+                      <small>AES / ECDSA / RSA / 验签；PeerIdentity 签名与安装校验使用</small>
+                    </a>
+                  </div>
+                </div>
+
+                <div class="api-mindmap-group api-mindmap-group--nlib">
+                  <div class="api-mindmap-group-node">
+                    <span class="api-package-path">nlib/</span>
+                    <strong>官方在线库</strong>
+                    <small>CDN 分发 · 独立包签名 · 不进入 nos.tgz</small>
+                  </div>
+                  <div class="api-mindmap-leaves">
+                    <a class="api-mindmap-leaf" href="#sns-api">
+                      <span class="api-package-path">nlib/sns1</span>
+                      <strong>Sns（试验性）</strong>
+                      <small>依赖 nos/peer 的 PeerUser 与签名 Store，组合资料、博客、关注、点赞</small>
+                    </a>
+                    <div class="api-mindmap-leaf api-mindmap-leaf--info">
+                      <span class="api-package-path">nlib/_install</span>
+                      <strong>安装引导</strong>
+                      <small>使用 nos/storage 缓存信任集，使用 nos/crypto 的 verifyData 校验安装与清单签名</small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="api-map-notes">
+              <span>依赖关系：nos/peer → nos/storage、nos/crypto；nlib/sns1 → nos/peer；nlib/_install → nos/storage、nos/crypto。</span>
+              <span>nlib 还包含 locale-text / n-icon / nos-version 等通用组件，不在此 API 文档范围内。</span>
+            </div>
+          </section>
+
+          <section class="api-module-block" id="peer-api" aria-labelledby="peer-api-heading">
+            <div class="api-module-heading">
+              <div>
+                <div class="api-eyebrow">Core module</div>
+                <h2 id="peer-api-heading">Peer API 结构</h2>
+              </div>
+            </div>
+            <p class="api-module-lead">
+              <code>PeerUser</code> 是业务入口：它拥有身份、Store、服务发现和多条 Relay 连接，
+              连接、加密与选路由账号级 <code>PeerCore</code> 负责。
+            </p>
+
+            <div class="api-mind">
             <div class="api-mind-root" data-api="PeerUser">
               <strong>PeerUser</strong>
               <small>本地用户聚合根</small>
@@ -88,6 +176,7 @@
             <strong>悬停 API 查看说明</strong>
             <span>悬停或聚焦节点，会在节点旁显示 tooltip；点击节点进入具体用法和示例。</span>
           </div>
+          </section>
 
           <div class="api-links">
             <a href="/showcase/cn/api/peer-user.html">PeerUser</a>
@@ -99,6 +188,8 @@
             <a href="/showcase/cn/api/peer-service.html">PeerService / Store</a>
             <a href="/showcase/cn/api/peer-session.html">PeerSession</a>
             <a href="/showcase/cn/api/peer.html">Peer / Message</a>
+            <a href="/showcase/cn/api/storage.html">Storage</a>
+            <a href="/showcase/cn/api/crypto.html">Crypto</a>
             <a href="/showcase/cn/api/sns.html">Sns（试验性）</a>
           </div>
 
@@ -107,7 +198,134 @@
             SharedWorker）负责连接、加密与选路；<code>PeerSession</code> 属于底层实现。
           </div>
 
-          <section class="api-sns-block" aria-labelledby="sns-api-heading">
+          <section class="api-module-block" id="storage-api" aria-labelledby="storage-api-heading">
+            <div class="api-module-heading">
+              <div>
+                <div class="api-eyebrow">Core module</div>
+                <h2 id="storage-api-heading">nos/storage 模块关系</h2>
+              </div>
+            </div>
+            <p class="api-module-lead">
+              官方异步键值存储，基于 IndexedDB，提供类 <code>localStorage</code> 接口，
+              支持复杂类型、<code>nos/fs</code> 句柄和跨标签页同步。点击节点查看具体用法与示例。
+            </p>
+
+            <div class="api-mind">
+              <a class="api-mind-root" data-api="storage" href="/showcase/cn/api/storage.html">
+                <strong>storage</strong>
+                <small>nos/storage · 异步键值存储</small>
+              </a>
+
+              <div class="api-mind-rows">
+                <div class="api-mind-row">
+                  <span class="api-key">空间</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="getStorage" href="/showcase/cn/api/storage.html#spaces">getStorage(id)</a>
+                  <a class="api-chip" data-api="deleteStorage" href="/showcase/cn/api/storage.html#spaces">deleteStorage(id)</a>
+                  <a class="api-chip" href="/showcase/cn/api/storage.html#spaces">NosStorage</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">读写</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="setItem" href="/showcase/cn/api/storage.html#crud">setItem()</a>
+                  <a class="api-chip" data-api="getItem" href="/showcase/cn/api/storage.html#crud">getItem()</a>
+                  <a class="api-chip" data-api="hasItem" href="/showcase/cn/api/storage.html#crud">has()</a>
+                  <a class="api-chip" data-api="removeItem" href="/showcase/cn/api/storage.html#crud">removeItem()</a>
+                  <a class="api-chip" href="/showcase/cn/api/storage.html#crud">clear()</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">遍历</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="storageEntries" href="/showcase/cn/api/storage.html#iterating">entries()</a>
+                  <a class="api-chip" href="/showcase/cn/api/storage.html#iterating">keys()</a>
+                  <a class="api-chip" href="/showcase/cn/api/storage.html#iterating">values()</a>
+                  <a class="api-chip" href="/showcase/cn/api/storage.html#iterating">key(index)</a>
+                  <a class="api-chip" href="/showcase/cn/api/storage.html#iterating">length</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">扩展</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="storageProxy" href="/showcase/cn/api/storage.html#proxy">代理语法</a>
+                  <a class="api-chip" data-api="storageHandle" href="/showcase/cn/api/storage.html#fs-handles">nos/fs 句柄</a>
+                  <a class="api-chip" data-api="storageChange" href="/showcase/cn/api/storage.html#sync">nos-storage-change</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="api-module-actions">
+              <a class="api-detail-link" href="/showcase/cn/api/storage.html">查看 Storage 用法与示例 →</a>
+            </div>
+          </section>
+
+          <section class="api-module-block" id="crypto-api" aria-labelledby="crypto-api-heading">
+            <div class="api-module-heading">
+              <div>
+                <div class="api-eyebrow">Core module</div>
+                <h2 id="crypto-api-heading">nos/crypto 模块关系</h2>
+              </div>
+            </div>
+            <p class="api-module-lead">
+              基于 Web Crypto API 的加密与签名工具集：密码加密、ECDSA 签名、RSA 加密、
+              对象验签与底层 E2EE 辅助函数。点击节点查看具体用法与示例。
+            </p>
+
+            <div class="api-mind">
+              <a class="api-mind-root" data-api="crypto" href="/showcase/cn/api/crypto.html">
+                <strong>nos/crypto</strong>
+                <small>Web Crypto 加密与签名工具</small>
+              </a>
+
+              <div class="api-mind-rows">
+                <div class="api-mind-row">
+                  <span class="api-key">AES</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="encryptWithPassword" href="/showcase/cn/api/crypto.html#aes">encryptWithPassword()</a>
+                  <a class="api-chip" data-api="decryptWithPassword" href="/showcase/cn/api/crypto.html#aes">decryptWithPassword()</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">ECDSA</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="generateKeyPair" href="/showcase/cn/api/crypto.html#ecdsa">generateKeyPair()</a>
+                  <a class="api-chip" data-api="createSigner" href="/showcase/cn/api/crypto.html#ecdsa">createSigner()</a>
+                  <a class="api-chip" data-api="createVerifier" href="/showcase/cn/api/crypto.html#ecdsa">createVerifier()</a>
+                  <a class="api-chip" data-api="importEcdsaKeys" href="/showcase/cn/api/crypto.html#ecdsa">importPrivateKey() / importPublicKey()</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">RSA</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="generateRSAKeyPair" href="/showcase/cn/api/crypto.html#rsa">generateRSAKeyPair()</a>
+                  <a class="api-chip" data-api="encryptMessage" href="/showcase/cn/api/crypto.html#rsa">encryptMessage()</a>
+                  <a class="api-chip" data-api="decryptMessage" href="/showcase/cn/api/crypto.html#rsa">decryptMessage()</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">验签</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="verifyData" href="/showcase/cn/api/crypto.html#verify">verifyData()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/cn/api/peer-identity.html">PeerIdentity</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">E2EE</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="e2ee" href="/showcase/cn/api/crypto.html#e2ee">tryEncryptBinary() / tryDecryptBinary()</a>
+                  <a class="api-chip" data-api="e2eeBytes" href="/showcase/cn/api/crypto.html#e2ee">tryEncryptBytes() / tryDecryptBytes()</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="api-module-actions">
+              <a class="api-detail-link" href="/showcase/cn/api/crypto.html">查看 Crypto 用法与示例 →</a>
+            </div>
+          </section>
+
+          <section class="api-sns-block" id="sns-api" aria-labelledby="sns-api-heading">
             <div class="api-sns-heading">
               <div>
                 <div class="api-eyebrow">Domain module</div>
@@ -204,6 +422,126 @@
     </main>
     <script type="module">
       const API_INFO = {
+        storage: {
+          desc: "官方异步键值存储（IndexedDB）。",
+          meta: "storage · getStorage(id) · deleteStorage(id) · NosStorage",
+          detail: "提供类 localStorage 接口，支持复杂类型、nos/fs 句柄和跨标签页同步。默认实例 storage 等价于 getStorage(\"public\")。",
+        },
+        getStorage: {
+          desc: "获取指定 id 的存储空间实例。",
+          meta: "getStorage(id?) → NosStorage",
+          detail: "同一 id 复用同一个实例；省略 id 默认为 \"public\"。每个 id 对应独立的 IndexedDB 数据库。",
+        },
+        deleteStorage: {
+          desc: "删除指定 id 的整个存储空间。",
+          meta: "await deleteStorage(id)",
+          detail: "会先关闭该 id 下所有活跃实例，再删除整个 IndexedDB 数据库，不可恢复。",
+        },
+        setItem: {
+          desc: "写入一个键值，支持复杂类型。",
+          meta: "await storage.setItem(key, value) → true",
+          detail: "值支持结构化克隆类型与 nos/fs 句柄；每次操作是独立事务。需要错误处理时请使用方法调用而非代理语法。",
+        },
+        getItem: {
+          desc: "读取一个键值。",
+          meta: "await storage.getItem(key) → any",
+          detail: "键不存在时返回 null；nos/fs 句柄会自动还原为可用实例，目标已失效时降级为 null。",
+        },
+        hasItem: {
+          desc: "判断键是否存在。",
+          meta: "await storage.has(key) → boolean",
+          detail: "不读取值，比 getItem 更快，且能区分值为 null 与键不存在两种情况。",
+        },
+        removeItem: {
+          desc: "删除指定键。",
+          meta: "await storage.removeItem(key) → true",
+          detail: "删除后会派发 nos-storage-change 事件并广播到其他标签页。",
+        },
+        storageEntries: {
+          desc: "遍历存储空间中的键值。",
+          meta: "storage.entries() · keys({ start? }) · values() · key(index) · length",
+          detail: "entries/keys/values 都是异步生成器，内部按批读取；只需键名时用 keys()，它走键游标不读值。length 是必须 await 的异步属性。",
+        },
+        storageProxy: {
+          desc: "像普通对象一样直接读写存储。",
+          meta: "storage.key = value · await storage.key · delete storage.key",
+          detail: "写入是异步的，且代理语法中的错误会被静默忽略；需要错误处理或确定时序时请改用 setItem/getItem/removeItem。",
+        },
+        storageHandle: {
+          desc: "直接存储和还原 nos/fs 文件/目录句柄。",
+          meta: "await storage.setItem(key, fileHandle)",
+          detail: "句柄以路径引用形式保存，仅在普通对象和数组（含嵌套）中被识别；open() 打开的目录必须先 mount() 才能存储，且 mount 仅 Chrome 支持。",
+        },
+        storageChange: {
+          desc: "存储变更事件，支持跨标签页同步。",
+          meta: "window.addEventListener(\"nos-storage-change\", handler)",
+          detail: "e.detail 包含 key、oldValue、newValue、storageId。setItem、removeItem、clear 及其他标签页的变化都会触发。",
+        },
+        crypto: {
+          desc: "基于 Web Crypto API 的加密与签名工具集。",
+          meta: "crypto-aes · crypto-ecdsa · crypto-rsa · crypto-verify · crypto-e2ee",
+          detail: "没有统一入口文件，按能力从对应模块直接导入。身份相关签名优先使用 PeerIdentity / PeerUser。",
+        },
+        encryptWithPassword: {
+          desc: "用密码加密字符串。",
+          meta: "await encryptWithPassword(password, data) → base64 string",
+          detail: "PBKDF2-SHA256（100,000 次迭代）派生 AES-256-GCM 密钥；返回 salt(16B) + iv(12B) + 密文的 base64 文本。对象请先 JSON.stringify。",
+        },
+        decryptWithPassword: {
+          desc: "用密码解密字符串。",
+          meta: "await decryptWithPassword(password, encryptedData) → string",
+          detail: "与 encryptWithPassword 配套；密码错误或密文被篡改时会因 AES-GCM 认证失败而抛错。",
+        },
+        generateKeyPair: {
+          desc: "生成 ECDSA P-256 密钥对。",
+          meta: "await generateKeyPair() → { publicKey, privateKey }",
+          detail: "公钥为 SPKI、私钥为 PKCS8 的 base64 字符串，可用于 createSigner/createVerifier 或 Peer 身份相关场景。",
+        },
+        createSigner: {
+          desc: "用 ECDSA 私钥创建签名函数。",
+          meta: "await createSigner(privateKeyBase64) → sign(message)",
+          detail: "sign(message) 使用 SHA-256 对字符串消息签名，返回 Promise<ArrayBuffer>；需要保存或传输时自行转 base64。",
+        },
+        createVerifier: {
+          desc: "用 ECDSA 公钥创建验证函数。",
+          meta: "await createVerifier(publicKeyBase64) → verify(message, signature)",
+          detail: "verify 接收原始消息与 ArrayBuffer 签名，返回 Promise<boolean>；只验证签名匹配，不检查公钥归属。",
+        },
+        importEcdsaKeys: {
+          desc: "导入 ECDSA 私钥/公钥为 CryptoKey。",
+          meta: "await importPrivateKey(privateKeyBase64) · importPublicKey(publicKeyBase64)",
+          detail: "分别返回可用于 Web Crypto 底层 sign/verify 操作的 CryptoKey 对象；一般场景直接用 createSigner/createVerifier 即可。",
+        },
+        generateRSAKeyPair: {
+          desc: "生成 RSA-OAEP 2048 密钥对。",
+          meta: "await generateRSAKeyPair() → { publicKey, privateKey }",
+          detail: "使用 RSA-OAEP、2048 位模长、SHA-256 与公钥指数 65537；返回 base64 的 SPKI 公钥与 PKCS8 私钥。",
+        },
+        encryptMessage: {
+          desc: "用 RSA 公钥加密消息。",
+          meta: "await encryptMessage(publicKeyBase64, message) → base64 string",
+          detail: "加密短字符串并返回 base64 密文；RSA-OAEP 2048 + SHA-256 单块上限约 190 字节，大块数据请改用 AES。",
+        },
+        decryptMessage: {
+          desc: "用 RSA 私钥解密消息。",
+          meta: "await decryptMessage(privateKeyBase64, encryptedMessage) → string",
+          detail: "与 encryptMessage 配套；密钥不匹配或密文损坏时会抛错。",
+        },
+        verifyData: {
+          desc: "验证带 publicKey 的对象数据签名。",
+          meta: "await verifyData({ ...data, publicKey, signature }) → boolean",
+          detail: "取出 signature 后，对其余字段（必须包含 publicKey）JSON.stringify 并用 ECDSA 验签；字段顺序和内容必须与签名时一致。验签失败返回 false。",
+        },
+        e2ee: {
+          desc: "基于 ECDH + AES-GCM 的二进制 E2EE 辅助函数。",
+          meta: "tryEncryptBinary · tryDecryptBinary · tryEncryptBytes · tryDecryptBytes",
+          detail: "载荷格式为 [iv(12B)][密文+认证标签]，缺少密钥/资料或认证失败时返回 null。localUser 需提供旧版 LocalUser 兼容接口；Peer 5.1 已由 PeerCore/SecureLink 内部完成加密。",
+        },
+        e2eeBytes: {
+          desc: "加密/解密任意原始字节的 E2EE 辅助函数。",
+          meta: "tryEncryptBytes(localUser, remoteUserId, bytes) · tryDecryptBytes(localUser, fromUserId, payload)",
+          detail: "使用 ECDH P-256 派生共享 AES-256-GCM 密钥，载荷为 [iv(12B)][密文+认证标签]；失败时返回 null，不抛错。",
+        },
         Sns: {
           desc: "SNS 领域层（试验性模块）。",
           meta: "Sns.open(user) · sns.serve() · sns.profile · sns.close()",

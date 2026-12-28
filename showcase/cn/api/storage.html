@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · nos/storage | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/cn/">← NoneOS Core</a>
+        <a href="/showcase/cn/api/index.html">API 文档</a>
+        <span class="spread">Core API / Storage</span>
+
+        <div class="lang-switch" role="group" aria-label="语言"><a href="/showcase/cn/api/storage.html" aria-current="true">中文</a><a href="/showcase/en/api/storage.html">EN</a></div>
+      </header>
+
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>nos/storage</h1>
+        <p>
+          官方异步键值存储：基于 IndexedDB，提供类 <code>localStorage</code> 接口，
+          支持复杂类型、<code>nos/fs</code> 句柄与跨标签页同步。
+        </p>
+      </section>
+
+      <div class="api-layout">
+        <nav class="api-nav" aria-label="Storage API 导航">
+          <strong>Core API</strong>
+          <a href="/showcase/cn/api/storage.html" aria-current="page">Storage</a>
+          <a href="/showcase/cn/api/crypto.html">Crypto</a>
+          <strong>本页</strong>
+          <a href="#quick-start">快速开始</a>
+          <a href="#spaces">存储空间</a>
+          <a href="#crud">基础读写</a>
+          <a href="#iterating">遍历与数量</a>
+          <a href="#proxy">代理语法</a>
+          <a href="#fs-handles">存储 fs 句柄</a>
+          <a href="#sync">跨标签页同步</a>
+          <a href="#types">数据类型</a>
+          <a href="#performance">性能建议</a>
+          <a href="#compatibility">浏览器兼容性</a>
+        </nav>
+
+        <article class="api-doc">
+          <section id="quick-start">
+            <st-markdown>
+## 快速开始
+
+`nos/storage` 是 NoneOS Core 官方的异步键值存储模块，底层基于 IndexedDB，容量远大于 `localStorage`，并且可以直接存储对象、数组、`Date`、`Blob`、`Map`、`Set`、`ArrayBuffer` 等可结构化克隆的值。
+
+> 涉及本地数据持久化时，优先使用 `nos/storage`，不要用原生 `localStorage` 或手写 IndexedDB。
+
+```js
+import { storage } from "/nos/storage/main.js";
+
+await storage.setItem("user-settings", { theme: "dark", language: "cn" });
+
+const settings = await storage.getItem("user-settings");
+console.log(settings); // { theme: "dark", language: "cn" }
+
+await storage.removeItem("user-settings");
+```
+
+`getItem(key)` 在键不存在时返回 `null`；`setItem`、`removeItem`、`clear` 都返回 `Promise<true>`。所有操作都是异步的，需要 `await` 或 `.then()`。
+            </st-markdown>
+          </section>
+
+          <section id="spaces">
+            <st-markdown>
+## 存储空间
+
+不同业务使用独立的存储空间，避免键名冲突。每个 id 对应一份完全隔离的 IndexedDB 数据库，各自拥有独立事务与连接。
+
+```js
+import {
+  storage,        // 默认实例，等价 getStorage("public")
+  getStorage,
+  deleteStorage,
+  NosStorage,
+} from "/nos/storage/main.js";
+
+const appStore = getStorage("my-app");
+const cacheStore = getStorage("my-app-cache");
+
+await appStore.setItem("token", "abc");
+await cacheStore.setItem("token", "xyz"); // 与 appStore 互不影响
+```
+
+- `getStorage(id)` 对同一 id 返回**同一个实例**，多处调用不会重复连接；省略 id 时默认为 `"public"`。
+- `storage` 等价于 `getStorage("public")`。
+- 推荐使用 `getStorage(id)`，不要直接 `new NosStorage(id)`：直接 `new` 会为同一 id 建立重复连接与广播通道。
+- `deleteStorage(id)` 会先关闭该 id 下所有活跃实例，再删除整个数据库。
+
+```js
+await deleteStorage("my-app-cache");
+```
+
+实例本身也可以 `await close()` 关闭连接与广播通道；关闭后仍可继续使用，下次操作会自动重新连接。
+            </st-markdown>
+          </section>
+
+          <section id="crud">
+            <st-markdown>
+## 基础读写
+
+| 方法/属性 | 返回 | 说明 |
+| --- | --- | --- |
+| `setItem(key, value)` | `Promise<true>` | 存储数据；支持复杂类型与 `nos/fs` 句柄 |
+| `getItem(key)` | `Promise<any>` | 读取数据；键不存在返回 `null` |
+| `has(key)` | `Promise<boolean>` | 判断键是否存在；不读取值，可区分“值为 `null`”与“键不存在” |
+| `removeItem(key)` | `Promise<true>` | 删除指定键 |
+| `clear()` | `Promise<true>` | 清空当前存储空间 |
+| `close()` | `Promise<void>` | 关闭连接与广播通道，之后仍可自动重连 |
+| `id` | `string` | 当前实例的存储标识符 |
+
+```js
+await storage.setItem("k", null);
+
+console.log(await storage.has("k"));       // true
+console.log(await storage.has("missing")); // false
+console.log(await storage.getItem("k"));   // null
+
+await storage.removeItem("k");
+await storage.clear(); // 清空当前存储空间
+```
+
+需要错误处理或确定时序时，请使用方法调用而不是代理语法：
+
+```js
+try {
+  await storage.setItem("key", value);
+} catch (error) {
+  console.error("保存失败:", error);
+}
+```
+            </st-markdown>
+          </section>
+
+          <section id="iterating">
+            <st-markdown>
+## 遍历与数量
+
+`length` 是**异步属性**，必须 `await`：
+
+```js
+const count = await storage.length;
+const firstKey = await storage.key(0); // 按索引取键名；越界返回 undefined
+```
+
+提供三个异步生成器；内部按批读取（每批 50 条），适合大数据量：
+
+```js
+for await (const [key, value] of storage.entries()) {
+  console.log(key, value);
+}
+
+for await (const key of storage.keys()) {
+  console.log(key);
+}
+
+for await (const value of storage.values()) {
+  console.log(value);
+}
+```
+
+只需要键名时用 `keys()`，它走键游标、不读取值，比 `entries()` 快得多。传入 `start` 可从指定键开始按字典序扫描：
+
+```js
+for await (const key of storage.keys({ start: "order:app-a:" })) {
+  if (!key.startsWith("order:app-a:")) break;
+  console.log(key);
+}
+```
+            </st-markdown>
+          </section>
+
+          <section id="proxy">
+            <st-markdown>
+## 代理语法
+
+实例支持像普通对象一样直接读写、删除：
+
+```js
+storage.myKey = { name: "John" }; // 写入
+const data = await storage.myKey; // 读取，返回 Promise
+delete storage.myKey;             // 删除
+```
+
+> ⚠️ 代理语法中的错误会被**静默忽略**，且写入是异步的（赋值后不保证立即落库）。需要错误处理或确定时序时，请改用 `setItem` / `getItem` / `removeItem` 方法调用。
+            </st-markdown>
+          </section>
+
+          <section id="fs-handles">
+            <st-markdown>
+## 存储 nos/fs 句柄
+
+可以直接存储 `nos/fs` 的文件/目录句柄，读取时自动还原为可用的句柄实例：
+
+```js
+import { init } from "/nos/fs/main.js";
+import { storage } from "/nos/storage/main.js";
+
+const root = await init("my-app");
+const file = await root.get("data.txt", { create: "file" });
+
+await storage.setItem("last-opened", file);
+
+const handle = await storage.getItem("last-opened");
+console.log(await handle.text()); // 读回来仍是可用的文件句柄
+```
+
+句柄也可以嵌在普通对象、数组及任意嵌套结构中，会被递归处理：
+
+```js
+await storage.setItem("project", {
+  title: "demo",
+  entry: file,
+  files: [file],
+  meta: { nested: { handle: file } },
+});
+
+const project = await storage.getItem("project");
+await project.entry.text();
+await project.files[0].text();
+await project.meta.nested.handle.text();
+```
+
+### 注意事项
+
+- 句柄以**路径引用**形式存储（记录 `path` 与 `kind`），读取时通过 `fs.get(path)` 重新获取。
+- ⚠️ **`open()` 打开的本地目录必须先 `mount()`** 才能存储。未挂载的句柄 `path` 只是目录名，`setItem` 会直接抛错；该限制同样作用于它的子孙句柄。
+  ```js
+  import { open, mount } from "/nos/fs/main.js";
+
+  const handle = await open();
+  await mount(handle);                 // 或 open({ mount: true })
+  await storage.setItem("ws", handle); // ✅
+  ```
+  `mount()` 依赖 IndexedDB 持久化 `FileSystemHandle`，**仅 Chrome 支持**。
+- ⚠️ **存储的是路径而非文件内容**。目标文件/目录之后被删除或卸载时，读取时对应字段会降级为 `null`（伴随 `console.warn`），键内其他数据仍可正常读出，不抛错。`keys()` 不读取值，因此仍能正常列出键名。
+- ⚠️ **句柄只在普通对象与数组中被识别**。放在 `Map`、`Set` 或自定义类实例内部的句柄不会被转换，读回来是丢失原型的空对象。需要时请改存 `handle.path` 字符串，读取后自行 `fs.get(path)`。
+            </st-markdown>
+          </section>
+
+          <section id="sync">
+            <st-markdown>
+## 跨标签页同步
+
+数据变化会通过 `BroadcastChannel` 广播到其他标签页，并在 `window` 上派发 `nos-storage-change` 事件：
+
+```js
+window.addEventListener("nos-storage-change", (e) => {
+  const { key, oldValue, newValue, storageId } = e.detail;
+  console.log(`[${storageId}] ${key}: ${oldValue} -> ${newValue}`);
+});
+```
+
+事件 `detail` 结构：
+
+| 字段 | 说明 |
+| --- | --- |
+| `key` | 变更的键名；`clear()` 时为 `null` |
+| `oldValue` | 旧值；键原本不存在时为 `null` |
+| `newValue` | 新值；`removeItem()` / `clear()` 时为 `null` |
+| `storageId` | 发生变更的存储空间 id |
+
+触发场景：`setItem`、`removeItem`、`clear`，以及其他标签页的数据变化。需要区分存储空间时，请判断 `e.detail.storageId`，否则会收到所有存储空间的事件。
+            </st-markdown>
+          </section>
+
+          <section id="types">
+            <st-markdown>
+## 支持的数据类型
+
+支持所有可结构化克隆的类型：
+
+- **基本类型**：String、Number、Boolean、`null`、`undefined`
+- **日期**：`Date`
+- **二进制**：`ArrayBuffer`、TypedArray、`DataView`、`Blob`、`File`
+- **集合**：`Array`、普通 `Object`（可嵌套）、`Map`、`Set`、`RegExp`
+- **NoneOS 扩展**：`nos/fs` 文件/目录句柄（见上文）
+
+**不支持**：函数、DOM 节点、Symbol、`WeakMap`、`WeakSet` 等不可序列化的值（会抛 `DataCloneError`）。自定义类实例可以存入，但会丢失原型与私有字段，读回来是普通对象。
+            </st-markdown>
+          </section>
+
+          <section id="performance">
+            <st-markdown>
+## 性能建议
+
+- 遍历大量数据用 `entries()`，不要在循环中反复 `getItem()`
+- 只需键名时用 `keys()`，避免读取和还原值
+- 只需判断存在性时用 `has()`，而非 `getItem() !== null`
+- 每次操作是独立事务，批量写入量大时注意性能开销
+
+```js
+// 推荐：一次遍历取全部
+const all = {};
+for await (const [key, value] of storage.entries()) {
+  all[key] = value;
+}
+
+// 避免：循环中多次 getItem，会创建大量独立事务
+for (let i = 0; i < 100; i++) {
+  await storage.getItem(`item-${i}`);
+}
+```
+            </st-markdown>
+          </section>
+
+          <section id="compatibility">
+            <st-markdown>
+## 浏览器兼容性
+
+| 特性 | Chrome | Firefox | Edge | Safari |
+| --- | --- | --- | --- | --- |
+| IndexedDB | 23+ | 10+ | 12+ | 10+ |
+| BroadcastChannel | 54+ | 38+ | 79+ | 15.4+ |
+
+不支持 `BroadcastChannel` 时跨标签页同步不可用，但存储功能正常。
+
+返回顶部：[Storage API](#quick-start) · [API 文档首页](/showcase/cn/api/index.html) · [nos/crypto](/showcase/cn/api/crypto.html)
+            </st-markdown>
+          </section>
+        </article>
+      </div>
+    </main>
+    <script type="module" src="/showcase/shared/api-scrollspy.js"></script>
+  </body>
+</html>

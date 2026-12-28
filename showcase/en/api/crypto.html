@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · nos/crypto | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/api/index.html">API Docs</a>
+        <span class="spread">Core API / Crypto</span>
+
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/crypto.html" aria-current="true">EN</a><a href="/showcase/cn/api/crypto.html">中文</a></div>
+      </header>
+
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>nos/crypto</h1>
+        <p>
+          A toolbox of encryption and signing helpers built on the browser Web Crypto API:
+          password encryption, ECDSA signatures, RSA encryption, object verification, and
+          low-level E2EE helpers.
+        </p>
+      </section>
+
+      <div class="api-layout">
+        <nav class="api-nav" aria-label="Crypto API navigation">
+          <strong>Core API</strong>
+          <a href="/showcase/en/api/storage.html">Storage</a>
+          <a href="/showcase/en/api/crypto.html" aria-current="page">Crypto</a>
+          <strong>On this page</strong>
+          <a href="#overview">Modules</a>
+          <a href="#aes">AES password encryption</a>
+          <a href="#ecdsa">ECDSA signatures</a>
+          <a href="#rsa">RSA encryption</a>
+          <a href="#verify">Data verification</a>
+          <a href="#e2ee">E2EE helpers</a>
+          <a href="#notes">Notes</a>
+        </nav>
+
+        <article class="api-doc">
+          <section id="overview">
+            <st-markdown>
+## Modules
+
+`nos/crypto` is built on the browser's native Web Crypto API (`crypto.subtle`) with no third-party dependencies. It has no single entry file; import directly from the module that provides the capability you need.
+
+> For identity signing already handled by `PeerIdentity` / `PeerUser`, use those APIs first. Use `nos/crypto` when you need your own password encryption, key pairs, general verification, or data encryption.
+
+| Module | Exports | Purpose |
+| --- | --- | --- |
+| `/nos/crypto/crypto-aes.js` | `encryptWithPassword`, `decryptWithPassword` | PBKDF2 + AES-256-GCM password encryption (base64 text) |
+| `/nos/crypto/crypto-ecdsa.js` | `generateKeyPair`, `importPrivateKey`, `importPublicKey`, `createSigner`, `createVerifier` | ECDSA P-256 key generation, import, signing, and verification |
+| `/nos/crypto/crypto-rsa.js` | `generateRSAKeyPair`, `encryptMessage`, `decryptMessage` | RSA-OAEP 2048 encryption/decryption (base64 text) |
+| `/nos/crypto/crypto-verify.js` | `verifyData` | ECDSA verification for object data that carries `publicKey` |
+| `/nos/crypto/crypto-e2ee.js` | `tryEncryptBinary`, `tryDecryptBinary`, `tryEncryptBytes`, `tryDecryptBytes` | ECDH + AES-GCM binary E2EE helpers |
+            </st-markdown>
+          </section>
+
+          <section id="aes">
+            <st-markdown>
+## AES password encryption
+
+```js
+import {
+  encryptWithPassword,
+  decryptWithPassword,
+} from "/nos/crypto/crypto-aes.js";
+
+const encrypted = await encryptWithPassword("my-password", "hello NoneOS");
+const plain = await decryptWithPassword("my-password", encrypted);
+
+console.log(plain); // "hello NoneOS"
+```
+
+- The password is stretched with PBKDF2-SHA256 (100,000 iterations) into an AES-256-GCM key.
+- The input is a string; `JSON.stringify` objects before encryption and `JSON.parse` after decryption:
+
+```js
+const payload = await encryptWithPassword(
+  "my-password",
+  JSON.stringify({ theme: "dark" }),
+);
+const data = JSON.parse(await decryptWithPassword("my-password", payload));
+```
+
+- The return value is base64 text with layout `salt(16 bytes) + iv(12 bytes) + ciphertext (including the GCM authentication tag)`. A fresh random salt and iv are generated for every encryption.
+- A wrong password or tampered ciphertext makes `decryptWithPassword` throw (AES-GCM authentication failure).
+            </st-markdown>
+          </section>
+
+          <section id="ecdsa">
+            <st-markdown>
+## ECDSA signatures
+
+```js
+import {
+  generateKeyPair,
+  createSigner,
+  createVerifier,
+} from "/nos/crypto/crypto-ecdsa.js";
+
+const { publicKey, privateKey } = await generateKeyPair();
+
+const sign = await createSigner(privateKey);
+const verify = await createVerifier(publicKey);
+
+const signature = await sign("hello NoneOS"); // ArrayBuffer
+console.log(await verify("hello NoneOS", signature)); // true
+console.log(await verify("hell0 NoneOS", signature)); // false
+```
+
+You can also import the low-level key objects directly:
+
+```js
+import {
+  importPrivateKey,
+  importPublicKey,
+} from "/nos/crypto/crypto-ecdsa.js";
+
+const priv = await importPrivateKey(privateKey);
+const pub = await importPublicKey(publicKey);
+```
+
+- `generateKeyPair()` returns `{ publicKey, privateKey }`, both base64 strings: the public key is SPKI and the private key is PKCS8, using the ECDSA P-256 curve.
+- `createSigner(privateKeyBase64)` returns an async signing function `sign(message)`. It signs `message` with SHA-256 and resolves to an `ArrayBuffer`.
+- `createVerifier(publicKeyBase64)` returns an async verification function `verify(message, signature)`. `signature` is an `ArrayBuffer`, and the result is a `boolean`.
+- When storing or transmitting a signature, convert it to base64 yourself:
+
+```js
+const signatureBase64 = btoa(String.fromCharCode(...new Uint8Array(signature)));
+```
+
+> To verify `PeerUser` / `PeerIdentity` identity signatures, use `verifySignature()` from `/nos/peer/index.js` (whose signature is a base64 string) rather than calling `nos/crypto` directly.
+            </st-markdown>
+          </section>
+
+          <section id="rsa">
+            <st-markdown>
+## RSA encryption
+
+```js
+import {
+  generateRSAKeyPair,
+  encryptMessage,
+  decryptMessage,
+} from "/nos/crypto/crypto-rsa.js";
+
+const { publicKey, privateKey } = await generateRSAKeyPair();
+
+const encrypted = await encryptMessage(publicKey, "hello NoneOS");
+const plain = await decryptMessage(privateKey, encrypted);
+
+console.log(plain); // "hello NoneOS"
+```
+
+- Algorithm: RSA-OAEP, 2048-bit modulus, SHA-256 hash, public exponent 65537.
+- `generateRSAKeyPair()` returns base64 SPKI public and PKCS8 private keys.
+- Both `encryptMessage(publicKeyBase64, message)` and `decryptMessage(privateKeyBase64, encryptedMessage)` take and return strings (ciphertext is base64).
+- RSA-OAEP 2048 + SHA-256 is only suitable for short data (a single block holds about 190 bytes); for larger content, encrypt with AES first and use RSA to protect the key.
+- Decryption throws when the key does not match or the ciphertext is corrupted.
+            </st-markdown>
+          </section>
+
+          <section id="verify">
+            <st-markdown>
+## Data verification
+
+`verifyData` extracts the `signature` field from an object, `JSON.stringify`s the remaining fields (which must include `publicKey`), and verifies them with ECDSA. `signature` is a base64-encoded signature.
+
+```js
+import { generateKeyPair, createSigner } from "/nos/crypto/crypto-ecdsa.js";
+import { verifyData } from "/nos/crypto/crypto-verify.js";
+
+const { publicKey, privateKey } = await generateKeyPair();
+const sign = await createSigner(privateKey);
+
+const data = { publicKey, type: "demo", value: 42 };
+const signatureBuffer = await sign(JSON.stringify(data));
+const signature = btoa(String.fromCharCode(...new Uint8Array(signatureBuffer)));
+
+const record = { ...data, signature };
+
+console.log(await verifyData(record)); // true
+console.log(await verifyData({ ...record, value: 43 })); // false
+```
+
+Notes:
+
+- The signer must `JSON.stringify` and sign the same object without `signature`; field order and any added or missing fields affect verification.
+- `publicKey` must be present in the signed object; `verifyData` reads the public key from that field.
+- Returns `false` on verification failure or malformed signature; an unimportable `publicKey` may throw directly.
+- `nos.json`, the root certificate `nos/root-cert.json`, and `nlib/<pkg>/nos-pkg.json` all use this verification convention.
+            </st-markdown>
+          </section>
+
+          <section id="e2ee">
+            <st-markdown>
+## E2EE helpers
+
+| Function | Returns | Description |
+| --- | --- | --- |
+| `tryEncryptBinary(localUser, remoteUserId, data)` | `Promise<Uint8Array \| null>` | Encrypt JSON-serializable data into a binary payload |
+| `tryEncryptBytes(localUser, remoteUserId, bytes)` | `Promise<Uint8Array \| null>` | Encrypt arbitrary raw bytes |
+| `tryDecryptBinary(localUser, fromUserId, payload)` | `Promise<any \| null>` | Decrypt a JSON data payload |
+| `tryDecryptBytes(localUser, fromUserId, payload)` | `Promise<Uint8Array \| null>` | Decrypt a raw byte payload |
+
+Mechanism and conventions:
+
+- Derives a 256-bit shared key from the local private key and the peer's public key using ECDH P-256, then encrypts/decrypts with AES-256-GCM. The shared key is cached by the sorted user id pair.
+- The binary payload layout is `[iv(12 bytes)][ciphertext (including the GCM authentication tag)]`, with no base64, suitable for binary WebSocket frames.
+- Returns `null` instead of throwing when the local private key is missing, the peer profile/public key is unavailable, the payload is too short, authentication fails, or encryption fails.
+- `localUser` must expose the legacy `LocalUser`-compatible interface: `_getPrivateKey()`, `cred.getProfileByDB(userId)`, and `userId`.
+- Peer 5.1 performs end-to-end encryption inside `PeerCore` / `SecureLink`; regular applications should use `PeerUser` / `Peer` directly and not call these low-level helpers themselves.
+            </st-markdown>
+          </section>
+
+          <section id="notes">
+            <st-markdown>
+## Notes
+
+- All functions are async and need `await`; `crypto.subtle` is available only in secure contexts (HTTPS or localhost).
+- Do not log private keys or expose them outside the page. For persistence, use a dedicated `nos/storage` space (see [Storage API](/showcase/en/api/storage.html)).
+- Use `crypto-aes.js` for password encryption and `crypto-rsa.js` for short messages; large data should use symmetric AES-style encryption.
+- Prefer `PeerIdentity` / `PeerUser` / `PeerCard` for identity and profile signing and verification to avoid reimplementing them.
+
+Back to top: [Crypto API](#overview) · [API Docs Home](/showcase/en/api/index.html) · [nos/storage](/showcase/en/api/storage.html)
+            </st-markdown>
+          </section>
+        </article>
+      </div>
+    </main>
+    <script type="module" src="/showcase/shared/api-scrollspy.js"></script>
+  </body>
+</html>

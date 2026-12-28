@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API · nos/storage | NoneOS Core</title>
+    <link rel="stylesheet" href="/showcase/shared/case.css" />
+    <link rel="stylesheet" href="/showcase/shared/api.css" />
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/boot/st-boot.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/ofajs/ofa.js@5/dist/ofa.min.js"></script>
+    <l-m src="https://cdn.jsdelivr.net/gh/ofajs/senti-ui@latest/packages/markdown/markdown.html"></l-m>
+    <script type="module" src="/showcase/shared/lang.js"></script>
+  </head>
+  <body>
+    <main class="api-page">
+      <header class="api-topbar">
+        <a href="/en/">← NoneOS Core</a>
+        <a href="/showcase/en/api/index.html">API Docs</a>
+        <span class="spread">Core API / Storage</span>
+
+        <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/storage.html" aria-current="true">EN</a><a href="/showcase/cn/api/storage.html">中文</a></div>
+      </header>
+
+      <section class="api-hero">
+        <div class="api-eyebrow">API reference</div>
+        <h1>nos/storage</h1>
+        <p>
+          The official asynchronous key-value store: built on IndexedDB with a
+          <code>localStorage</code>-like API, complex value support, <code>nos/fs</code>
+          handles, and cross-tab synchronization.
+        </p>
+      </section>
+
+      <div class="api-layout">
+        <nav class="api-nav" aria-label="Storage API navigation">
+          <strong>Core API</strong>
+          <a href="/showcase/en/api/storage.html" aria-current="page">Storage</a>
+          <a href="/showcase/en/api/crypto.html">Crypto</a>
+          <strong>On this page</strong>
+          <a href="#quick-start">Quick start</a>
+          <a href="#spaces">Storage spaces</a>
+          <a href="#crud">Basic operations</a>
+          <a href="#iterating">Iteration and count</a>
+          <a href="#proxy">Proxy syntax</a>
+          <a href="#fs-handles">Storing fs handles</a>
+          <a href="#sync">Cross-tab sync</a>
+          <a href="#types">Supported types</a>
+          <a href="#performance">Performance tips</a>
+          <a href="#compatibility">Browser compatibility</a>
+        </nav>
+
+        <article class="api-doc">
+          <section id="quick-start">
+            <st-markdown>
+## Quick start
+
+`nos/storage` is the official asynchronous key-value store of NoneOS Core. It is built on IndexedDB, has far more capacity than `localStorage`, and can directly store objects, arrays, `Date`, `Blob`, `Map`, `Set`, `ArrayBuffer`, and other structured-cloneable values.
+
+> For local data persistence, prefer `nos/storage` over native `localStorage` or hand-written IndexedDB code.
+
+```js
+import { storage } from "/nos/storage/main.js";
+
+await storage.setItem("user-settings", { theme: "dark", language: "cn" });
+
+const settings = await storage.getItem("user-settings");
+console.log(settings); // { theme: "dark", language: "cn" }
+
+await storage.removeItem("user-settings");
+```
+
+`getItem(key)` returns `null` when the key does not exist; `setItem`, `removeItem`, and `clear` return `Promise<true>`. All operations are asynchronous—use `await` or `.then()`.
+            </st-markdown>
+          </section>
+
+          <section id="spaces">
+            <st-markdown>
+## Storage spaces
+
+Use separate storage spaces for different features to avoid key collisions. Each id maps to a fully isolated IndexedDB database with its own transactions and connection.
+
+```js
+import {
+  storage,        // default instance, equivalent to getStorage("public")
+  getStorage,
+  deleteStorage,
+  NosStorage,
+} from "/nos/storage/main.js";
+
+const appStore = getStorage("my-app");
+const cacheStore = getStorage("my-app-cache");
+
+await appStore.setItem("token", "abc");
+await cacheStore.setItem("token", "xyz"); // independent of appStore
+```
+
+- `getStorage(id)` returns **the same instance** for the same id, so repeated calls do not open duplicate connections; the default id is `"public"`.
+- `storage` is equivalent to `getStorage("public")`.
+- Prefer `getStorage(id)` over `new NosStorage(id)`: directly calling `new` creates duplicate connections and broadcast channels for the same id.
+- `deleteStorage(id)` first closes all active instances for that id, then deletes the whole database.
+
+```js
+await deleteStorage("my-app-cache");
+```
+
+An instance can also call `await close()` to close its connection and broadcast channel. The instance remains usable afterward: the next operation reconnects automatically.
+            </st-markdown>
+          </section>
+
+          <section id="crud">
+            <st-markdown>
+## Basic operations
+
+| Method / property | Returns | Description |
+| --- | --- | --- |
+| `setItem(key, value)` | `Promise<true>` | Store a value; supports complex types and `nos/fs` handles |
+| `getItem(key)` | `Promise<any>` | Read a value; returns `null` when missing |
+| `has(key)` | `Promise<boolean>` | Check whether a key exists without reading its value; distinguishes “value is `null`” from “missing” |
+| `removeItem(key)` | `Promise<true>` | Remove a key |
+| `clear()` | `Promise<true>` | Empty the current storage space |
+| `close()` | `Promise<void>` | Close the connection and channel; later operations reconnect automatically |
+| `id` | `string` | Identifier of the current storage space |
+
+```js
+await storage.setItem("k", null);
+
+console.log(await storage.has("k"));       // true
+console.log(await storage.has("missing")); // false
+console.log(await storage.getItem("k"));   // null
+
+await storage.removeItem("k");
+await storage.clear(); // empty the current storage space
+```
+
+For error handling or deterministic timing, use method calls instead of proxy syntax:
+
+```js
+try {
+  await storage.setItem("key", value);
+} catch (error) {
+  console.error("Save failed:", error);
+}
+```
+            </st-markdown>
+          </section>
+
+          <section id="iterating">
+            <st-markdown>
+## Iteration and count
+
+`length` is an **async property** and must be awaited:
+
+```js
+const count = await storage.length;
+const firstKey = await storage.key(0); // key name by index; undefined when out of range
+```
+
+Three async generators iterate over data; they read in batches (50 entries per batch), which suits large datasets:
+
+```js
+for await (const [key, value] of storage.entries()) {
+  console.log(key, value);
+}
+
+for await (const key of storage.keys()) {
+  console.log(key);
+}
+
+for await (const value of storage.values()) {
+  console.log(value);
+}
+```
+
+When you only need key names, use `keys()`: it uses a key cursor and does not read values, so it is much faster than `entries()`. Pass `start` to scan from a key in lexicographic order:
+
+```js
+for await (const key of storage.keys({ start: "order:app-a:" })) {
+  if (!key.startsWith("order:app-a:")) break;
+  console.log(key);
+}
+```
+            </st-markdown>
+          </section>
+
+          <section id="proxy">
+            <st-markdown>
+## Proxy syntax
+
+Instances support direct reads, writes, and deletes like a plain object:
+
+```js
+storage.myKey = { name: "John" }; // write
+const data = await storage.myKey; // read, returns a Promise
+delete storage.myKey;             // delete
+```
+
+> ⚠️ Errors in proxy syntax are **silently ignored**, and writes are asynchronous (the assignment does not guarantee the value is persisted immediately). Use `setItem` / `getItem` / `removeItem` when you need error handling or deterministic ordering.
+            </st-markdown>
+          </section>
+
+          <section id="fs-handles">
+            <st-markdown>
+## Storing nos/fs handles
+
+You can store `nos/fs` file/directory handles directly; reading them back restores usable handle instances:
+
+```js
+import { init } from "/nos/fs/main.js";
+import { storage } from "/nos/storage/main.js";
+
+const root = await init("my-app");
+const file = await root.get("data.txt", { create: "file" });
+
+await storage.setItem("last-opened", file);
+
+const handle = await storage.getItem("last-opened");
+console.log(await handle.text()); // still a usable file handle
+```
+
+Handles can also be nested in plain objects, arrays, and arbitrary combinations; they are processed recursively:
+
+```js
+await storage.setItem("project", {
+  title: "demo",
+  entry: file,
+  files: [file],
+  meta: { nested: { handle: file } },
+});
+
+const project = await storage.getItem("project");
+await project.entry.text();
+await project.files[0].text();
+await project.meta.nested.handle.text();
+```
+
+### Notes
+
+- Handles are stored as **path references** (`path` and `kind`), and restored via `fs.get(path)` on read.
+- ⚠️ **A local directory opened with `open()` must be `mount()`-ed before storing.** An unmounted handle's `path` is only a bare directory name, and `setItem` throws directly; the same restriction applies to its descendant handles.
+  ```js
+  import { open, mount } from "/nos/fs/main.js";
+
+  const handle = await open();
+  await mount(handle);                 // or open({ mount: true })
+  await storage.setItem("ws", handle); // ✅
+  ```
+  `mount()` relies on storing `FileSystemHandle` in IndexedDB, which is **Chrome-only**.
+- ⚠️ **The stored value is the path, not the file content.** If the target file/directory is later deleted or unmounted, the handle field degrades to `null` on read (with a `console.warn`); other fields in the same key still load without throwing. `keys()` does not read values, so it still lists the key name.
+- ⚠️ **Handles are only recognized inside plain objects and arrays.** Handles inside `Map`, `Set`, or custom class instances are not converted and come back as prototype-less empty objects. In that case store `handle.path` as a string and call `fs.get(path)` yourself after reading.
+            </st-markdown>
+          </section>
+
+          <section id="sync">
+            <st-markdown>
+## Cross-tab sync
+
+Changes are broadcast to other tabs through `BroadcastChannel`, and a `nos-storage-change` event is dispatched on `window`:
+
+```js
+window.addEventListener("nos-storage-change", (e) => {
+  const { key, oldValue, newValue, storageId } = e.detail;
+  console.log(`[${storageId}] ${key}: ${oldValue} -> ${newValue}`);
+});
+```
+
+Event `detail` structure:
+
+| Field | Description |
+| --- | --- |
+| `key` | Changed key name; `null` for `clear()` |
+| `oldValue` | Previous value; `null` when the key did not exist |
+| `newValue` | New value; `null` for `removeItem()` / `clear()` |
+| `storageId` | Id of the storage space where the change happened |
+
+Triggered by `setItem`, `removeItem`, `clear`, and changes made in other tabs. Check `e.detail.storageId` when you need to distinguish storage spaces; otherwise you receive events from all spaces.
+            </st-markdown>
+          </section>
+
+          <section id="types">
+            <st-markdown>
+## Supported types
+
+All structured-cloneable types are supported:
+
+- **Primitives**: String, Number, Boolean, `null`, `undefined`
+- **Dates**: `Date`
+- **Binary**: `ArrayBuffer`, TypedArray, `DataView`, `Blob`, `File`
+- **Collections**: `Array`, plain `Object` (nestable), `Map`, `Set`, `RegExp`
+- **NoneOS extension**: `nos/fs` file/directory handles (see above)
+
+**Not supported**: functions, DOM nodes, Symbol, `WeakMap`, `WeakSet`, and other non-serializable values (they throw `DataCloneError`). Custom class instances can be stored, but lose their prototype and private fields and come back as plain objects.
+            </st-markdown>
+          </section>
+
+          <section id="performance">
+            <st-markdown>
+## Performance tips
+
+- Iterate large datasets with `entries()` instead of repeatedly calling `getItem()` in a loop
+- Use `keys()` when you only need key names, avoiding value reads and handle restoration
+- Use `has()` instead of `getItem() !== null` to check existence
+- Each operation is its own transaction; watch overhead when writing large batches
+
+```js
+// Recommended: read everything in one iteration
+const all = {};
+for await (const [key, value] of storage.entries()) {
+  all[key] = value;
+}
+
+// Avoid: repeated getItem calls in a loop create many separate transactions
+for (let i = 0; i < 100; i++) {
+  await storage.getItem(`item-${i}`);
+}
+```
+            </st-markdown>
+          </section>
+
+          <section id="compatibility">
+            <st-markdown>
+## Browser compatibility
+
+| Feature | Chrome | Firefox | Edge | Safari |
+| --- | --- | --- | --- | --- |
+| IndexedDB | 23+ | 10+ | 12+ | 10+ |
+| BroadcastChannel | 54+ | 38+ | 79+ | 15.4+ |
+
+Without `BroadcastChannel`, cross-tab sync is unavailable, but storage still works normally.
+
+Back to top: [Storage API](#quick-start) · [API Docs Home](/showcase/en/api/index.html) · [nos/crypto](/showcase/en/api/crypto.html)
+            </st-markdown>
+          </section>
+        </article>
+      </div>
+    </main>
+    <script type="module" src="/showcase/shared/api-scrollspy.js"></script>
+  </body>
+</html>

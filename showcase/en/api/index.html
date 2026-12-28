@@ -16,24 +16,114 @@
       <header class="api-topbar">
         <a href="/en/">← NoneOS Core</a>
         <a href="/showcase/en/cases/peer-store/index.html">Cases</a>
-        <span class="spread">Peer API</span>
+        <span class="spread">Core API</span>
       
         <div class="lang-switch" role="group" aria-label="Language"><a href="/showcase/en/api/index.html" aria-current="true">EN</a><a href="/showcase/cn/api/index.html">中文</a></div>
       </header>
 
       <section class="api-hero">
         <div class="api-eyebrow">API reference</div>
-        <h1>Peer API Structure</h1>
+        <h1>Core API Structure</h1>
         <p>
           Applications enter through <code>PeerUser</code>: it owns identity, stores, and
-          multiple Relay connections. All public APIs are listed below in order of
-          frequency of use.
+          multiple Relay connections. Use <code>nos/storage</code> for local persistence and
+          <code>nos/crypto</code> for general-purpose encryption and signing; all public APIs
+          are listed below in order of frequency of use.
         </p>
       </section>
 
       <section class="api-layout" style="grid-template-columns: 1fr">
         <div>
-          <div class="api-mind">
+          <section class="api-overview-block" aria-labelledby="overview-api-heading">
+            <div class="api-module-heading">
+              <div>
+                <div class="api-eyebrow">Overview</div>
+                <h2 id="overview-api-heading">API overview and relationships</h2>
+              </div>
+            </div>
+            <p class="api-module-lead">
+              All APIs are expanded by module below. First, here is how packages are layered:
+              <code>nos/</code> is the core layer installed with the system, while
+              <code>nlib/</code> is the official online library distributed by CDN.
+              <code>Peer API</code>, <code>nos/storage</code>, and <code>nos/crypto</code> belong
+              to the core layer; the experimental <code>Sns</code> lives in
+              <code>nlib/sns1</code> and is built on <code>nos/peer</code> and signed stores.
+            </p>
+
+            <div class="api-mindmap">
+              <div class="api-mindmap-root">
+                <strong>NoneOS Core</strong>
+                <small>API overview</small>
+              </div>
+
+              <div class="api-mindmap-tree">
+                <div class="api-mindmap-group api-mindmap-group--core">
+                  <div class="api-mindmap-group-node">
+                    <span class="api-package-path">nos/</span>
+                    <strong>Core layer</strong>
+                    <small>Installed with the system · included in the signed nos.tgz</small>
+                  </div>
+                  <div class="api-mindmap-leaves">
+                    <a class="api-mindmap-leaf" href="#peer-api">
+                      <span class="api-package-path">nos/peer</span>
+                      <strong>Peer API</strong>
+                      <small>PeerUser entry: identity, stores, Relay connections, and peer sessions</small>
+                    </a>
+                    <a class="api-mindmap-leaf" href="#storage-api">
+                      <span class="api-package-path">nos/storage</span>
+                      <strong>Storage</strong>
+                      <small>Async key-value store; local persistence for PeerIdentity, PeerProfile, and StoreCollection</small>
+                    </a>
+                    <a class="api-mindmap-leaf" href="#crypto-api">
+                      <span class="api-package-path">nos/crypto</span>
+                      <strong>Crypto</strong>
+                      <small>AES / ECDSA / RSA / verification; used by PeerIdentity signing and install verification</small>
+                    </a>
+                  </div>
+                </div>
+
+                <div class="api-mindmap-group api-mindmap-group--nlib">
+                  <div class="api-mindmap-group-node">
+                    <span class="api-package-path">nlib/</span>
+                    <strong>Official online library</strong>
+                    <small>CDN-distributed · per-package signatures · not included in nos.tgz</small>
+                  </div>
+                  <div class="api-mindmap-leaves">
+                    <a class="api-mindmap-leaf" href="#sns-api">
+                      <span class="api-package-path">nlib/sns1</span>
+                      <strong>Sns (experimental)</strong>
+                      <small>Built on nos/peer's PeerUser and signed stores for profiles, posts, follows, and likes</small>
+                    </a>
+                    <div class="api-mindmap-leaf api-mindmap-leaf--info">
+                      <span class="api-package-path">nlib/_install</span>
+                      <strong>Installer</strong>
+                      <small>Uses nos/storage to cache trust data and nos/crypto verifyData to verify installation and manifest signatures</small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="api-map-notes">
+              <span>Dependencies: nos/peer → nos/storage, nos/crypto; nlib/sns1 → nos/peer; nlib/_install → nos/storage, nos/crypto.</span>
+              <span>nlib also contains shared components such as locale-text / n-icon / nos-version, which are outside this API reference.</span>
+            </div>
+          </section>
+
+          <section class="api-module-block" id="peer-api" aria-labelledby="peer-api-heading">
+            <div class="api-module-heading">
+              <div>
+                <div class="api-eyebrow">Core module</div>
+                <h2 id="peer-api-heading">Peer API structure</h2>
+              </div>
+            </div>
+            <p class="api-module-lead">
+              <code>PeerUser</code> is the application entry point: it owns identity, stores,
+              service discovery, and multiple Relay connections; the account-level
+              <code>PeerCore</code> handles connections, encryption, and routing.
+            </p>
+
+            <div class="api-mind">
             <div class="api-mind-root" data-api="PeerUser">
               <strong>PeerUser</strong>
               <small>Local user aggregate root</small>
@@ -89,6 +179,7 @@
             <strong>Hover over an API to see its description</strong>
             <span>Hovering over or focusing a node shows a tooltip next to it; clicking a node opens its usage and examples.</span>
           </div>
+          </section>
 
           <div class="api-links">
             <a href="/showcase/en/api/peer-user.html">PeerUser</a>
@@ -100,6 +191,8 @@
             <a href="/showcase/en/api/peer-service.html">PeerService / Store</a>
             <a href="/showcase/en/api/peer-session.html">PeerSession</a>
             <a href="/showcase/en/api/peer.html">Peer / Message</a>
+            <a href="/showcase/en/api/storage.html">Storage</a>
+            <a href="/showcase/en/api/crypto.html">Crypto</a>
             <a href="/showcase/en/api/sns.html">Sns (experimental)</a>
           </div>
 
@@ -109,7 +202,135 @@
             <code>PeerSession</code> is a low-level implementation detail.
           </div>
 
-          <section class="api-sns-block" aria-labelledby="sns-api-heading">
+          <section class="api-module-block" id="storage-api" aria-labelledby="storage-api-heading">
+            <div class="api-module-heading">
+              <div>
+                <div class="api-eyebrow">Core module</div>
+                <h2 id="storage-api-heading">nos/storage module relationships</h2>
+              </div>
+            </div>
+            <p class="api-module-lead">
+              The official asynchronous key-value store, built on IndexedDB with a
+              <code>localStorage</code>-like API, complex value support, <code>nos/fs</code>
+              handles, and cross-tab synchronization. Click a node to view its usage and examples.
+            </p>
+
+            <div class="api-mind">
+              <a class="api-mind-root" data-api="storage" href="/showcase/en/api/storage.html">
+                <strong>storage</strong>
+                <small>nos/storage · async key-value store</small>
+              </a>
+
+              <div class="api-mind-rows">
+                <div class="api-mind-row">
+                  <span class="api-key">Spaces</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="getStorage" href="/showcase/en/api/storage.html#spaces">getStorage(id)</a>
+                  <a class="api-chip" data-api="deleteStorage" href="/showcase/en/api/storage.html#spaces">deleteStorage(id)</a>
+                  <a class="api-chip" href="/showcase/en/api/storage.html#spaces">NosStorage</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">Read/write</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="setItem" href="/showcase/en/api/storage.html#crud">setItem()</a>
+                  <a class="api-chip" data-api="getItem" href="/showcase/en/api/storage.html#crud">getItem()</a>
+                  <a class="api-chip" data-api="hasItem" href="/showcase/en/api/storage.html#crud">has()</a>
+                  <a class="api-chip" data-api="removeItem" href="/showcase/en/api/storage.html#crud">removeItem()</a>
+                  <a class="api-chip" href="/showcase/en/api/storage.html#crud">clear()</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">Iterate</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="storageEntries" href="/showcase/en/api/storage.html#iterating">entries()</a>
+                  <a class="api-chip" href="/showcase/en/api/storage.html#iterating">keys()</a>
+                  <a class="api-chip" href="/showcase/en/api/storage.html#iterating">values()</a>
+                  <a class="api-chip" href="/showcase/en/api/storage.html#iterating">key(index)</a>
+                  <a class="api-chip" href="/showcase/en/api/storage.html#iterating">length</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">Extras</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="storageProxy" href="/showcase/en/api/storage.html#proxy">Proxy syntax</a>
+                  <a class="api-chip" data-api="storageHandle" href="/showcase/en/api/storage.html#fs-handles">nos/fs handles</a>
+                  <a class="api-chip" data-api="storageChange" href="/showcase/en/api/storage.html#sync">nos-storage-change</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="api-module-actions">
+              <a class="api-detail-link" href="/showcase/en/api/storage.html">View Storage usage and examples →</a>
+            </div>
+          </section>
+
+          <section class="api-module-block" id="crypto-api" aria-labelledby="crypto-api-heading">
+            <div class="api-module-heading">
+              <div>
+                <div class="api-eyebrow">Core module</div>
+                <h2 id="crypto-api-heading">nos/crypto module relationships</h2>
+              </div>
+            </div>
+            <p class="api-module-lead">
+              A Web Crypto API toolbox for password encryption, ECDSA signatures, RSA encryption,
+              object verification, and low-level E2EE helpers. Click a node to view its usage and examples.
+            </p>
+
+            <div class="api-mind">
+              <a class="api-mind-root" data-api="crypto" href="/showcase/en/api/crypto.html">
+                <strong>nos/crypto</strong>
+                <small>Web Crypto encryption and signing toolkit</small>
+              </a>
+
+              <div class="api-mind-rows">
+                <div class="api-mind-row">
+                  <span class="api-key">AES</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="encryptWithPassword" href="/showcase/en/api/crypto.html#aes">encryptWithPassword()</a>
+                  <a class="api-chip" data-api="decryptWithPassword" href="/showcase/en/api/crypto.html#aes">decryptWithPassword()</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">ECDSA</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="generateKeyPair" href="/showcase/en/api/crypto.html#ecdsa">generateKeyPair()</a>
+                  <a class="api-chip" data-api="createSigner" href="/showcase/en/api/crypto.html#ecdsa">createSigner()</a>
+                  <a class="api-chip" data-api="createVerifier" href="/showcase/en/api/crypto.html#ecdsa">createVerifier()</a>
+                  <a class="api-chip" data-api="importEcdsaKeys" href="/showcase/en/api/crypto.html#ecdsa">importPrivateKey() / importPublicKey()</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">RSA</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="generateRSAKeyPair" href="/showcase/en/api/crypto.html#rsa">generateRSAKeyPair()</a>
+                  <a class="api-chip" data-api="encryptMessage" href="/showcase/en/api/crypto.html#rsa">encryptMessage()</a>
+                  <a class="api-chip" data-api="decryptMessage" href="/showcase/en/api/crypto.html#rsa">decryptMessage()</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">Verify</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="verifyData" href="/showcase/en/api/crypto.html#verify">verifyData()</a>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" href="/showcase/en/api/peer-identity.html">PeerIdentity</a>
+                </div>
+
+                <div class="api-mind-row">
+                  <span class="api-key">E2EE</span>
+                  <span class="api-arrow">→</span>
+                  <a class="api-chip" data-api="e2ee" href="/showcase/en/api/crypto.html#e2ee">tryEncryptBinary() / tryDecryptBinary()</a>
+                  <a class="api-chip" data-api="e2eeBytes" href="/showcase/en/api/crypto.html#e2ee">tryEncryptBytes() / tryDecryptBytes()</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="api-module-actions">
+              <a class="api-detail-link" href="/showcase/en/api/crypto.html">View Crypto usage and examples →</a>
+            </div>
+          </section>
+
+          <section class="api-sns-block" id="sns-api" aria-labelledby="sns-api-heading">
             <div class="api-sns-heading">
               <div>
                 <div class="api-eyebrow">Domain module</div>
@@ -206,6 +427,126 @@
     </main>
     <script type="module">
       const API_INFO = {
+        storage: {
+          desc: "Official asynchronous key-value store (IndexedDB).",
+          meta: "storage · getStorage(id) · deleteStorage(id) · NosStorage",
+          detail: "Provides a localStorage-like API with complex types, nos/fs handles, and cross-tab sync. The default storage instance is equivalent to getStorage(\"public\").",
+        },
+        getStorage: {
+          desc: "Get the storage space instance for an id.",
+          meta: "getStorage(id?) → NosStorage",
+          detail: "Reuses the same instance for the same id; the default id is \"public\". Each id maps to its own IndexedDB database.",
+        },
+        deleteStorage: {
+          desc: "Delete an entire storage space by id.",
+          meta: "await deleteStorage(id)",
+          detail: "Closes all active instances for that id first, then deletes the whole IndexedDB database. This cannot be undone.",
+        },
+        setItem: {
+          desc: "Write a key-value entry, supporting complex types.",
+          meta: "await storage.setItem(key, value) → true",
+          detail: "Values can be structured-cloneable types or nos/fs handles; each operation is its own transaction. Use method calls instead of proxy syntax when you need error handling.",
+        },
+        getItem: {
+          desc: "Read a key-value entry.",
+          meta: "await storage.getItem(key) → any",
+          detail: "Returns null when the key is missing. nos/fs handles are restored to usable instances, or degrade to null when the target no longer exists.",
+        },
+        hasItem: {
+          desc: "Check whether a key exists.",
+          meta: "await storage.has(key) → boolean",
+          detail: "Does not read the value, so it is faster than getItem and distinguishes a null value from a missing key.",
+        },
+        removeItem: {
+          desc: "Delete a key.",
+          meta: "await storage.removeItem(key) → true",
+          detail: "Dispatches a nos-storage-change event and broadcasts the change to other tabs.",
+        },
+        storageEntries: {
+          desc: "Iterate over entries in the storage space.",
+          meta: "storage.entries() · keys({ start? }) · values() · key(index) · length",
+          detail: "entries/keys/values are async generators that read in batches. Use keys() when you only need key names; it uses a key cursor and skips values. length is an async property and must be awaited.",
+        },
+        storageProxy: {
+          desc: "Read and write storage directly like a plain object.",
+          meta: "storage.key = value · await storage.key · delete storage.key",
+          detail: "Writes are asynchronous and errors in proxy syntax are silently ignored; use setItem/getItem/removeItem for error handling or deterministic timing.",
+        },
+        storageHandle: {
+          desc: "Store and restore nos/fs file/directory handles directly.",
+          meta: "await storage.setItem(key, fileHandle)",
+          detail: "Handles are stored as path references and recognized only inside plain objects and arrays (including nested ones). A directory opened with open() must be mount()-ed before storing; mount is Chrome-only.",
+        },
+        storageChange: {
+          desc: "Storage change event with cross-tab sync.",
+          meta: "window.addEventListener(\"nos-storage-change\", handler)",
+          detail: "e.detail contains key, oldValue, newValue, and storageId. Triggered by setItem, removeItem, clear, and changes in other tabs.",
+        },
+        crypto: {
+          desc: "Web Crypto API encryption and signing toolkit.",
+          meta: "crypto-aes · crypto-ecdsa · crypto-rsa · crypto-verify · crypto-e2ee",
+          detail: "There is no single entry file; import directly from the module providing the capability. Prefer PeerIdentity / PeerUser for identity signing.",
+        },
+        encryptWithPassword: {
+          desc: "Encrypt a string with a password.",
+          meta: "await encryptWithPassword(password, data) → base64 string",
+          detail: "Derives an AES-256-GCM key with PBKDF2-SHA256 (100,000 iterations) and returns base64 of salt(16B) + iv(12B) + ciphertext. JSON.stringify objects first.",
+        },
+        decryptWithPassword: {
+          desc: "Decrypt a string with a password.",
+          meta: "await decryptWithPassword(password, encryptedData) → string",
+          detail: "Companion to encryptWithPassword; a wrong password or tampered ciphertext throws because AES-GCM authentication fails.",
+        },
+        generateKeyPair: {
+          desc: "Generate an ECDSA P-256 key pair.",
+          meta: "await generateKeyPair() → { publicKey, privateKey }",
+          detail: "The public key is SPKI and the private key is PKCS8, both base64 strings; usable with createSigner/createVerifier or Peer identity scenarios.",
+        },
+        createSigner: {
+          desc: "Create a signing function from an ECDSA private key.",
+          meta: "await createSigner(privateKeyBase64) → sign(message)",
+          detail: "sign(message) signs a string message with SHA-256 and resolves to an ArrayBuffer; convert to base64 yourself when storing or transmitting.",
+        },
+        createVerifier: {
+          desc: "Create a verification function from an ECDSA public key.",
+          meta: "await createVerifier(publicKeyBase64) → verify(message, signature)",
+          detail: "verify takes the original message and an ArrayBuffer signature and resolves to a boolean; it only checks the signature, not who owns the public key.",
+        },
+        importEcdsaKeys: {
+          desc: "Import ECDSA private/public keys as CryptoKeys.",
+          meta: "await importPrivateKey(privateKeyBase64) · importPublicKey(publicKeyBase64)",
+          detail: "Returns CryptoKey objects for low-level Web Crypto sign/verify operations; createSigner/createVerifier is enough for most cases.",
+        },
+        generateRSAKeyPair: {
+          desc: "Generate an RSA-OAEP 2048 key pair.",
+          meta: "await generateRSAKeyPair() → { publicKey, privateKey }",
+          detail: "Uses RSA-OAEP with a 2048-bit modulus, SHA-256, and public exponent 65537; returns base64 SPKI public and PKCS8 private keys.",
+        },
+        encryptMessage: {
+          desc: "Encrypt a message with an RSA public key.",
+          meta: "await encryptMessage(publicKeyBase64, message) → base64 string",
+          detail: "Encrypts a short string and returns base64 ciphertext. RSA-OAEP 2048 + SHA-256 has a single-block limit of about 190 bytes; use AES for larger data.",
+        },
+        decryptMessage: {
+          desc: "Decrypt a message with an RSA private key.",
+          meta: "await decryptMessage(privateKeyBase64, encryptedMessage) → string",
+          detail: "Companion to encryptMessage; throws when the key does not match or the ciphertext is corrupted.",
+        },
+        verifyData: {
+          desc: "Verify the signature of object data carrying publicKey.",
+          meta: "await verifyData({ ...data, publicKey, signature }) → boolean",
+          detail: "Extracts signature, JSON.stringifies the remaining fields (which must include publicKey), and verifies with ECDSA. Field order and content must match signing time. Returns false on failed verification.",
+        },
+        e2ee: {
+          desc: "Binary E2EE helpers based on ECDH + AES-GCM.",
+          meta: "tryEncryptBinary · tryDecryptBinary · tryEncryptBytes · tryDecryptBytes",
+          detail: "Payload layout is [iv(12B)][ciphertext+tag]; returns null when keys/profile are missing or authentication fails. localUser must expose the legacy LocalUser-compatible interface; Peer 5.1 encrypts internally via PeerCore/SecureLink.",
+        },
+        e2eeBytes: {
+          desc: "E2EE helpers for encrypting/decrypting arbitrary raw bytes.",
+          meta: "tryEncryptBytes(localUser, remoteUserId, bytes) · tryDecryptBytes(localUser, fromUserId, payload)",
+          detail: "Derives a shared AES-256-GCM key via ECDH P-256; payload is [iv(12B)][ciphertext+tag]. Returns null on failure without throwing.",
+        },
         Sns: {
           desc: "SNS domain layer (experimental module).",
           meta: "Sns.open(user) · sns.serve() · sns.profile · sns.close()",
