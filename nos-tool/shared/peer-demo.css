@@ -1,0 +1,23 @@
+/* nos-tool 网络实验页面共用基础样式（M3 角色变量，深浅色自动适配） */
+:host {
+  display: block;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+* { box-sizing: border-box; }
+.page { max-width: 980px; margin: 0 auto; padding: 28px 20px 64px; }
+h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 1.4rem; }
+.sub { margin: 0 0 18px; color: var(--md-sys-color-on-surface-variant); font-size: .78rem; line-height: 1.7; }
+.tag { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface-variant); font-size: .63rem; }
+.card { padding: 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; background: var(--md-sys-color-surface-container-lowest); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.spacer { flex: 1; }
+.hint { color: var(--md-sys-color-on-surface-variant); font-size: .68rem; line-height: 1.6; }
+.error { color: var(--md-sys-color-error); font-size: .72rem; margin-top: 8px; }
+.section-title { margin: 0 0 10px; font-size: .78rem; font-weight: 750; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (max-width: 760px) {
+  .page { padding: 18px 12px 48px; }
+}

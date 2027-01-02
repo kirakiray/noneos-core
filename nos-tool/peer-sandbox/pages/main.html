@@ -146,10 +146,9 @@
       }
 
       async function createUser(index) {
-        const { PeerUser } = await load("/nos/peer/index.js");
-        const user = await PeerUser.ensure(`lab-${index}`);
+        const { connectPeerUser } = await load("/nos-tool/shared/peer-demo.js");
+        const user = await connectPeerUser(`lab-${index}`, RELAY);
         await user.updateCard({ name: `实验用户 ${index}` });
-        await user.connect(RELAY);
         users.push(user);
       }
 

@@ -131,11 +131,10 @@
       }
 
       async function createUser(index) {
-        const { PeerUser } = await load("/nos/peer/index.js");
-        const user = await PeerUser.ensure(`store-lab-${index}`);
+        const { connectPeerUser } = await load("/nos-tool/shared/peer-demo.js");
+        const user = await connectPeerUser(`store-lab-${index}`, RELAY);
         const suffix = user.id.slice(-4).toUpperCase();
         await user.updateCard({ name: `用户 ${suffix}` });
-        await user.connect(RELAY);
         users.push(user);
         return user;
       }
